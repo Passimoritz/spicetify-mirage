@@ -128,6 +128,13 @@ class Win {
     this.wc.sendInputEvent({ type: "mouseUp", x: p.x, y: p.y, button: "left", clickCount: 1 });
     await wait(30);
   }
+  // neu laden und warten, bis die Seite wirklich da ist (location.reload() per Skript kehrt sofort zurück; unter
+  // Last lief der Test dann schon gegen die alte oder eine halb geladene Seite)
+  async reload() {
+    const done = new Promise((r) => this.wc.once("did-finish-load", r));
+    this.wc.reload();
+    await done;
+  }
   async shot(file) {
     try {
       fs.writeFileSync(file, (await this.wc.capturePage()).toPNG());
@@ -709,15 +716,16 @@ async function guestProfile() {
   try {
     await guestProfileSteps();
   } finally {
-    await P[2].js(`localStorage.setItem("mlName", "Gamma"); localStorage.setItem("mlProf", "1"); localStorage.removeItem("mlCol"); location.reload(); 1`).catch(() => {});
-    await wait(1500);
+    await P[2].js(`localStorage.setItem("mlName", "Gamma"); localStorage.setItem("mlProf", "1"); localStorage.removeItem("mlCol"); 1`).catch(() => {});
+    await P[2].reload();
+    await until(() => P[2].js(`document.body.classList.contains("on")`).catch(() => false), 10000, "profil: Gamma ist wieder verbunden").catch(() => {});
   }
 }
 async function guestProfileSteps() {
   const Z = P[2];
   await ensurePhones("guest-profile");
-  await Z.js(`for (const k of ["mlName", "mlCol", "mlProf"]) localStorage.removeItem(k); location.reload(); 1`).catch(() => {});
-  await wait(500);
+  await Z.js(`for (const k of ["mlName", "mlCol", "mlProf"]) localStorage.removeItem(k); 1`);
+  await Z.reload();
   await until(() => Z.js(`!document.getElementById("prof").hidden`).catch(() => false), 10000, "profil: beim ersten Mal wird nach Name und Farbe gefragt");
   await Z.click("#pName");
   // erst tippen, wenn das Feld den Fokus hat, und weiter, wenn der Name drinsteht (ein langsames Handy hängt hinterher)
