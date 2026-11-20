@@ -515,9 +515,13 @@ async function inbound(m) {
   // für einen schon offenen Wunsch geht immer. Antworten höchstens alle 2 s je Handy.
   const mine = wishes.filter((x) => x.by === id && x.st === "open").length;
   if (cfg.wishMax > 0 && mine >= cfg.wishMax && !wishes.some((x) => x.i === tid && x.st === "open")) {
+    // die Kopien von sendSure fallen in die 2 s – darum selbst zweimal antworten (Antworten gehen ohne Wiederholung
+    // über den Relay; ging die eine verloren, erfuhr der Gast nie, warum sein Wunsch nicht ankam)
     if (Date.now() - (refused.get(id) || 0) > 2000) {
       refused.set(id, Date.now());
-      reply(id, { r: -1, wr: "max", n: cfg.wishMax });
+      const msg = { r: -1, wr: "max", n: cfg.wishMax };
+      reply(id, msg);
+      setTimeout(() => reply(id, msg), 700);
     }
     return;
   }

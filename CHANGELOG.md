@@ -10,6 +10,11 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 <!-- Filled in by the theme author: add Added / Changed / Fixed / Removed entries here before tagging the next release. -->
 
+### Fixed
+
+- Phone remote and the wish list on guests' phones: a tap no longer gets lost when an update from your PC arrives at the same moment.
+- A guest with too many open wishes now always learns why the new wish didn't go through, even on a patchy connection.
+
 ## [1.28.0] – 2026-11-20
 
 ### Added
