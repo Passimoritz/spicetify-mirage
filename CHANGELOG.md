@@ -14,6 +14,7 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 - Phone remote and the wish list on guests' phones: a tap no longer gets lost when an update from your PC arrives at the same moment.
 - A guest with too many open wishes now always learns why the new wish didn't go through, even on a patchy connection.
+- Long parties on slower PCs no longer slowly use more and more memory while games run in immersive mode.
 
 ## [1.28.0] – 2026-11-20
 
