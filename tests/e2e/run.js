@@ -1573,11 +1573,14 @@ async function karaokeGame() {
   ok(!(await phoneState(S)).emoji, "karaoke: keine Emojis am Handy");
   const b0 = await big.state();
   ok(b0.lock && b0.playing && b0.vol === 0.7, `karaoke: Musik läuft normal und ist gesperrt (${JSON.stringify({ lock: b0.lock, playing: b0.playing, vol: b0.vol })})`);
-  // die Datei passend zur Stelle, ab dem Klick gerechnet (PC-Uhr wie das Handy sie kennt)
+  const lead = await S.js(`cur.g.at - (Date.now() - skew)`);
+  ok(lead > 4000 && lead < 13000, `karaoke: Vorlauf vor der Stelle reicht fürs Mikro und den Grundpegel (${lead} ms)`);
+  // die Stelle (Einsätze, Tonhöhen) kommt mit dem „ready“-Stand. Kam Spotifys Analyse erst nach der Wahl der Stelle,
+  // reicht der PC die Tonhöhen nach (karTick): erst dann die Stelle lesen. Früher las der Test sie vorher – ohne
+  // Tonhöhen sang die Stimme überall C, und die Wertung der Töne fiel auf GitHub auf ~30.
+  await until(() => S.js(`!!(kPart?.d?.ch?.length && kPart.d.on?.length >= 3)`), 8000, "karaoke: das Handy hat Einsätze und Tonhöhen der Stelle");
+  // die Datei passend zur Stelle, ab dem Klick gerechnet (PC-Uhr wie das Handy sie kennt), direkt vor dem Klick gelesen
   const info = await S.js(`({ at: cur.g.at, kp: kPart.d, pc: Date.now() - skew })`);
-  ok(info.at - info.pc > 4000 && info.at - info.pc < 13000, `karaoke: Vorlauf vor der Stelle reicht fürs Mikro und den Grundpegel (${info.at - info.pc} ms)`);
-  // die Stelle (Einsätze, Tonhöhen) kommt mit dem „ready“-Stand; unter Last (CI) einen Moment später
-  await until(() => S.js(`!!(kPart?.d?.ch?.length && kPart.d.on?.length >= 3)`), 4000, "karaoke: das Handy hat Einsätze und Tonhöhen der Stelle");
   const open = info.pc + 120;
   writeWav(MIC_WAV, 48000, (info.at + info.kp.len + 1500 - open) / 1000, karaokeVoice(info.kp, info.at, open));
   await S.click("#game .gkmic");
