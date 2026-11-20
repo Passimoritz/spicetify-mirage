@@ -1593,6 +1593,8 @@ async function karaokeGame() {
   const info = await S.js(`({ at: cur.g.at, kp: kPart.d, pc: Date.now() - skew })`);
   const open = info.pc + 120;
   writeWav(MIC_WAV, 48000, (info.at + info.kp.len + 1500 - open) / 1000, karaokeVoice(info.kp, info.at, open));
+  // Mitschrift fürs Protokoll: wie viel Ton in wie viel Zeit ankam (fehlende Blöcke) und ob der PC die Startzeit verschob
+  await S.js(`(() => { window.__kd = { at0: cur.g.at, ats: [], n: 0, w0: 0, w1: 0, sr: 0 }; const kh = kHop; kHop = (r, b) => { const d = __kd; if (!d.w0) d.w0 = Date.now(); d.w1 = Date.now(); d.n += b.length; d.sr = r.sr; if (r.at !== d.ats[d.ats.length - 1]) d.ats.push(r.at); return kh(r, b); }; })(); 1`);
   await S.click("#game .gkmic");
   const rec = await until(() => S.js(`kRec && kRec.t0 ? { t0: kRec.t0, worklet: !!kRec.node?.port } : null`), 5000, "karaoke: Mikro ist an");
   console.log(`    karaoke: Mikro liest ab ${Math.round(rec.t0 - open)} ms nach der angenommenen Zeit, AudioWorklet: ${rec.worklet}`);
@@ -1609,6 +1611,8 @@ async function karaokeGame() {
   ok(sent.length >= 1 && sent.every((v) => Array.isArray(v) && v.length === 4 && v.every((x) => typeof x === "number")), "karaoke: vom Handy kommen nur vier Zahlen: " + JSON.stringify(sent));
   const [s, t, p, d] = sent[0];
   console.log(`    karaoke: gesamt ${s}, Timing ${t}, Töne ${p}, Dabei ${d}`);
+  const kd = await S.js(`(() => { const d = __kd; return { at: d.ats.map((x) => x - d.at0), ton: Math.round(d.n / d.sr * 1000), zeit: d.w1 - d.w0 }; })()`);
+  console.log(`    karaoke: ${kd.ton} ms Ton in ${kd.zeit} ms, Startzeit vom PC verschoben um ${kd.at.join("/")} ms`);
   // Chromium beginnt die Datei beim Öffnen des Geräts, das Handy zählt ab dem ersten Block, der bei ihm ankommt: unter
   // Last liegen dazwischen bis zu einige hundert Millisekunden, die nur hier im Test als Verspätung zählen. Darum ist
   // die Grenze fürs Timing weit; wie fein es unterscheidet, prüfen die Unit-Tests (tests/unit/karaoke.test.js).
@@ -1766,10 +1770,13 @@ async function reactions() {
   // dasselbe Handy tippt zehnmal schnell hintereinander: höchstens eine Reaktion je 0,7 s kommt an
   await wait(1000);
   await T.js(`__rw.length = 0; 1`);
-  await P[1].js(`for (let i = 0; i < 10; i++) setTimeout(() => sendUp({ k: "react", r: "fire" }), i * 60); 1`);
+  await P[1].js(`window.__rt = []; for (let i = 0; i < 10; i++) setTimeout(() => (__rt.push(Date.now()), sendUp({ k: "react", r: "fire" })), i * 60); 1`);
   await wait(2200);
   const same = await T.js(`__rw.reduce((a, w) => a + w.n, 0)`);
-  ok(same === 1, "reaktion: ein Handy, zehn Taps in 0,6 s – angekommen: " + same);
+  // ein langsames Handy verschleppt die Zeitgeber: liegen die zehn Taps doch über 0,7 s auseinander, darf je
+  // angefangene 0,7 s eine durch
+  const span = await P[1].js(`__rt[__rt.length - 1] - __rt[0]`), most = span < 600 ? 1 : 1 + Math.ceil(span / 700);
+  ok(same >= 1 && same <= most, `reaktion: ein Handy, zehn Taps in ${span} ms – angekommen: ${same} (höchstens ${most})`);
   // 30 Gäste auf einmal: eine große Welle (höchstens zwei) statt 30 einzelner Zeichen
   await T.js(`__rw.length = 0; 1`);
   await P[2].js(`for (let i = 0; i < 30; i++) sendUp({ k: "react", r: ["heart", "fire", "clap", "wow"][i % 4], id: "crowd-" + i + "-abcdef" }); 1`);
