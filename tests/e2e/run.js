@@ -2472,8 +2472,13 @@ async function imPolish() {
   await toMode("cover");
   // Tasten 1–6 so schnell wie möglich: am Ende steht genau die zuletzt gedrückte Ansicht, ohne Reste der Überblendung
   // gezählt wird ab dem letzten Tastendruck: auf einem langsamen Rechner kommt der Zeitgeber langsamer hinterher
-  const burst = (keys, every) => T.js(`(() => { window.__burst = false; const k = ${JSON.stringify(keys)}; let i = 0; const t = setInterval(() => { __sp.press(...k[i]); if (++i >= k.length) { clearInterval(t); window.__burst = true; } }, ${every}); })(); 1`);
-  const burstDone = (what) => until(() => T.js(`window.__burst`), 6000, what);
+  const burst = (keys, every) => T.js(`(() => { window.__burst = false; const k = ${JSON.stringify(keys)}; let i = 0; const t = window.__burstT = setInterval(() => { __sp.press(...k[i]); if (++i >= k.length) { clearInterval(t); window.__burst = true; } }, ${every}); })(); 1`);
+  // jeder Wechsel kostet unter Last einige hundert Millisekunden: der Zeitgeber kommt entsprechend später ans Ende;
+  // bricht der Fall ab, hört er auf (sonst wechselt er im nächsten Fall noch die Ansicht)
+  const burstDone = (what) => until(() => T.js(`window.__burst`), 20000, what).catch(async (e) => {
+    await T.js(`clearInterval(window.__burstT); 1`);
+    throw e;
+  });
   await burst(Array.from({ length: 32 }, (_, i) => ["Digit" + ((i * 5) % 6 + 1)]), 45);
   await burstDone("polish: 32 schnelle Ansichtswechsel gedrückt");
   await wait(1500);
