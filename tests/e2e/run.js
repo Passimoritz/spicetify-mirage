@@ -5,6 +5,7 @@
 //   E2E_ONLY=quiz,bomb npm run test:games  nur diese
 //   E2E_RELAY=public npm run test:games    über die echten öffentlichen Relays statt lokal
 //   E2E_LANG=en npm run test:games         die Handys auf Englisch
+//   E2E_THROTTLE=4 E2E_SLOW=2 npm run test:games   wie auf einem langsamen GitHub-Rechner (siehe THROTTLE unten)
 const { app, BrowserWindow, session } = require("electron");
 const fs = require("fs"), path = require("path"), http = require("http");
 const { startBroker } = require("./broker.js");
@@ -42,6 +43,23 @@ function ok(cond, msg) {
 // GitHub-Rechner sind deutlich langsamer als ein Desktop: dort alle Wartezeiten doppelt so lang (E2E_SLOW setzt den
 // Faktor selbst). Mit 1,5 liefen seit 1.27 (56 Fälle, mehr Handy-Verkehr) einzelne Fälle knapp ins Zeitlimit.
 const SLOW = Number(process.env.E2E_SLOW) || (process.env.CI ? 2 : 1);
+// Langsame Rechner nachstellen: E2E_THROTTLE=4 bremst jedes Fenster per DevTools (Emulation.setCPUThrottlingRate)
+// auf ein Viertel, E2E_THROTTLE=6,2 das große Bild sechsfach und die Handys doppelt. Zusammen mit E2E_SLOW=2 kommen
+// so die Wackler zum Vorschein, die sonst nur auf GitHub auftreten (zwei langsame Kerne, xvfb).
+const [THROTTLE_BIG, THROTTLE_PHONE] = (() => {
+  const [b, p = b] = String(process.env.E2E_THROTTLE || "").split(",").map(Number);
+  return [b > 1 ? b : 0, p > 1 ? p : 0];
+})();
+// E2E_THROTTLE: gleich und nach jedem Laden (ein neuer Renderer vergisst die Bremse) wieder setzen
+function brake(wc, rate, name) {
+  if (!rate) return;
+  const set = () => {
+    if (!wc.debugger.isAttached()) wc.debugger.attach("1.3");
+    wc.debugger.sendCommand("Emulation.setCPUThrottlingRate", { rate }).catch((e) => console.log(`E2E_THROTTLE (${name}): ${e.message}`));
+  };
+  set();
+  wc.on("did-finish-load", set);
+}
 async function until(fn, ms, what) {
   const t0 = Date.now(), lim = ms * SLOW;
   let last;
@@ -2362,6 +2380,7 @@ async function updateNote() {
   session.fromPartition(part).webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(http|ws):\/\/(localhost|127\.0\.0\.1)|^data:|^blob:|^devtools:/.test(d.url) }));
   const W = new Win("Update", new BrowserWindow({ width: 1100, height: 760, useContentSize: true, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, sandbox: false, contextIsolation: false, partition: part } }));
   W.wc.setFrameRate(12);
+  brake(W.wc, THROTTLE_BIG, "Update");
   const note = () => W.js(`(() => {
     const n = document.querySelector(".m-updnote");
     return n && !n.classList.contains("is-gone") ? { text: n.innerText.replace(/\\s+/g, " "), warn: n.classList.contains("is-warn"), buttons: n.querySelectorAll(".m-updnote-btn").length } : null;
@@ -2677,6 +2696,7 @@ app.whenReady().then(async () => {
       dbg.sendCommand("Network.setUserAgentOverride", { userAgent: win.webContents.getUserAgent(), acceptLanguage: PHONE_LANG }).catch((e) => console.log("E2E_LANG geht nicht: " + e.message));
       dbg.sendCommand("Emulation.setLocaleOverride", { locale: PHONE_LANG }).catch(() => {});
     }
+    brake(win.webContents, name === "Big" ? THROTTLE_BIG : THROTTLE_PHONE, name);
     return new Win(name, win);
   };
   T = make("Big", 1280, 800, "e2e-theme");
@@ -2698,7 +2718,8 @@ app.whenReady().then(async () => {
   const hard = setTimeout(() => {
     console.log("Gesamt-Zeitlimit erreicht");
     process.exit(2);
-  }, 40 * 60e3);
+  }, 40 * 60e3 * SLOW * Math.max(1, THROTTLE_BIG / 2));
+  if (THROTTLE_BIG || THROTTLE_PHONE) console.log(`Gebremst: großes Bild ${THROTTLE_BIG || 1}×, Handys ${THROTTLE_PHONE || 1}× langsamer · Wartezeiten ×${SLOW}`);
   for (const [name, run] of list) {
     const t0 = Date.now();
     let error = "";
