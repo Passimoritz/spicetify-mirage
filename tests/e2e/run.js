@@ -119,6 +119,8 @@ class Win {
     ok(!p.miss, `${this.name}: „${sel}${opts.text ? " " + opts.text : ""}“ nicht sichtbar`);
     ok(!p.off, `${this.name}: „${sel}“ liegt außerhalb des Bildes`);
     ok(p.on, `${this.name}: „${sel}“ ist verdeckt von ${p.hit}`);
+    // opts.at: genau zu dieser Zeit tippen (Takt) – die Prüfung oben braucht unter Last unterschiedlich lange
+    if (opts.at) await wait(opts.at - Date.now());
     this.wc.sendInputEvent({ type: "mouseMove", x: p.x, y: p.y });
     await wait(15);
     this.wc.sendInputEvent({ type: "mouseDown", x: p.x, y: p.y, button: "left", clickCount: 1 });
@@ -147,6 +149,9 @@ const big = {
   hover: async () => {
     T.wc.sendInputEvent({ type: "mouseMove", x: 640, y: 300 + Math.floor(Math.random() * 40) });
     await wait(60);
+    // die Bewegung weckt die Bedienung aus dem Ruhemodus (Party): auf einem langsamen Rechner kommt sie erst einen
+    // Moment später an, bis dahin liegt nur der Verschiebe-Streifen oben
+    await until(() => T.js(`!document.getElementById("mirage-immersive")?.classList.contains("is-idle")`), 1500, "die Maus weckt die Bedienung");
   },
 };
 // Text der Zeile mit der goldenen Medaille (auf dem Podest oder in der Rangliste)
@@ -338,17 +343,18 @@ async function beatGame() {
   await allPhones((s) => s.k === "beat" && s.st === "go", 5000, "beat: läuft auf den Handys");
   const look = await T.js(`(async () => {
     const g = document.querySelector(".m-im-game"), seen = new Set();
-    for (let i = 0; i < 40; i++) { seen.add(g.querySelector(".m-g-light.is-on") ? [...g.querySelectorAll(".m-g-light")].findIndex((l) => l.classList.contains("is-on")) : -1); await new Promise((r) => setTimeout(r, 70)); }
+    // höchstens ~3 s hinsehen, aufhören, sobald die Lichter wandern: das Spiel dauert nur 10 s, getippt wird danach
+    for (let i = 0; i < 40 && seen.size < 2; i++) { seen.add(g.querySelector(".m-g-light.is-on") ? [...g.querySelectorAll(".m-g-light")].findIndex((l) => l.classList.contains("is-on")) : -1); await new Promise((r) => setTimeout(r, 70)); }
     return { lights: [...seen].length, ring: !!g.querySelector(".m-g-beat"), scale: g.querySelector(".m-g-beat")?.style.scale, bpm: g.querySelector(".m-g-bpm")?.textContent };
   })()`);
   ok(look.ring && look.lights >= 2, `beat: Ring und Lichter laufen auf dem großen Bild: ${JSON.stringify(look)}`);
   ok(/\d+ BPM/.test(look.bpm), `beat: Tempo wird angezeigt: ${look.bpm}`);
   const ms = 60000 / Number(look.bpm.split(" ")[0]);
-  for (let i = 0; i < 6; i++) {
-    await P[0].click(".gring");
-    await wait(Math.max(0, ms - 70));
-  }
-  const score = await P[0].js(`Number(document.getElementById("gBeatN")?.textContent || 0)`);
+  // im Takt: jeder Tipp zu seiner festen Zeit (früher Pause nach jedem Klick – dauerte der Klick selbst unter Last
+  // länger, lagen die Abstände neben dem Takt)
+  const t0 = Date.now() + 200;
+  for (let i = 0; i < 6; i++) await P[0].click(".gring", { at: t0 + i * ms });
+  const score = await until(() => P[0].js(`Number(document.getElementById("gBeatN")?.textContent || 0)`), 1500, "beat: Tippen im Takt bringt Punkte").catch(() => 0);
   ok(score > 0, `beat: Tippen im Takt bringt Punkte (${score})`);
   await until(async () => /Alpha/.test((await big.state()).text), 3000, "beat: Alpha erscheint im Rennen");
   await allPhones((s) => s.st === "end", 14000, "beat: Siegerehrung");
@@ -441,6 +447,9 @@ async function bombGame() {
         const b = await big.state();
         // schon explodiert, das Handy weiß es nur noch nicht
         if (b.st !== "go") break;
+        // das Handy zeigt noch die Bombe, der PC hat sie aber schon weitergegeben (der neue Stand ist unterwegs):
+        // ein Tipp darauf zählt zu Recht nicht – auf das Handy warten, das sie wirklich hat
+        if (!b.text.includes(ph.name + " hat")) continue;
         await ph.click("#game .gbombbtn");
         passes++;
         await until(async () => {
@@ -1222,7 +1231,8 @@ async function coverGame() {
       await P[1].click(...tile((right + 1) % 4));
       // später richtig: weniger Punkte, und das Bild ist inzwischen schärfer
       await wait(4000);
-      ok((await look()).n > first.n, "cover: das Bild wird mit der Zeit schärfer");
+      // die nächste Stufe setzt erst das nächste Zeichnen des großen Bilds: auf einem langsamen Rechner einen Moment später
+      await until(async () => (await look()).n > first.n, 1500, "cover: das Bild wird mit der Zeit schärfer");
       await P[2].click(...tile(right));
       const rev = await allPhones((s) => s.st === "rev" && s.round === `${r}/2`, 6000, `cover: Auflösung ${r}`);
       const plus = (s) => Number((/\+(\d+)/.exec(s.text) || [])[1] || 0);
@@ -1875,10 +1885,12 @@ async function idleHidden() {
   } finally {
     await T.js(`delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event("visibilitychange")); 1`);
   }
-  const n2 = await T.js("__rafN");
-  await wait(1000);
-  const n3 = await T.js("__rafN");
-  ok(n3 - n2 > 10, `wieder sichtbar: die Party zeichnet sofort weiter (${n3 - n2} Bilder in 1 s)`);
+  // mehr als 10 Bilder in der ersten Sekunde (auf langsamen Rechnern, E2E_SLOW, entsprechend länger: dort malt das
+  // Fenster weniger Bilder je Sekunde, gemeint ist nur, dass die Bildschleife sofort wieder läuft)
+  const n2 = await T.js("__rafN"), t2 = Date.now();
+  await until(async () => (await T.js("__rafN")) - n2 > 10, 1000, `wieder sichtbar: die Party zeichnet sofort weiter (mehr als 10 Bilder in ${SLOW} s)`).catch(async (e) => {
+    throw new Error(`${e.message}: ${(await T.js("__rafN")) - n2} Bilder in ${Date.now() - t2} ms`);
+  });
 }
 // Dauerlauf im Kleinen (1.27 perf): viele Songwechsel, Einstellungen auf und zu, Verdecken – danach dürfen Listener an
 // window/document, DOM-Knoten (auch abgehängte, die noch jemand festhält) und offene Objekt-URLs nicht mitwachsen.
@@ -1927,7 +1939,14 @@ async function soakLite() {
   const a = await snap();
   for (let i = 0; i < 12; i++) await cycle(i);
   await wait(1500);
-  const b = await snap();
+  let b = await snap();
+  // auf einem langsamen Rechner ist der letzte Songwechsel (Liedtext, Überblendung) nach 1,5 s noch nicht fertig:
+  // was dann noch hängt, ist unterwegs und keine Lücke – ein echtes Leck bleibt auch nach weiteren Sekunden
+  for (let i = 0; i < 4 && (b.nodes - a.nodes >= 2000 || b.win - a.win > 1 || b.doc - a.doc > 1); i++) {
+    console.log(`    soak: nach dem letzten Songwechsel noch +${b.nodes - a.nodes} Knoten, Listener +${b.win - a.win}/+${b.doc - a.doc} – noch einmal messen`);
+    await wait(1500);
+    b = await snap();
+  }
   const d = { win: b.win - a.win, doc: b.doc - a.doc, nodes: b.nodes - a.nodes, jsl: b.jsl - a.jsl, urls: b.urls - a.urls };
   ok(d.win <= 1 && d.doc <= 1, `soak: Listener an window/document wachsen nicht (${JSON.stringify(a)} -> ${JSON.stringify(b)})`);
   ok(d.nodes < 2000, `soak: keine festgehaltenen DOM-Bäume (+${d.nodes} Knoten nach 12 Songs und 4× Einstellungen)`);
@@ -2452,20 +2471,26 @@ async function imPolish() {
   if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
   await toMode("cover");
   // Tasten 1–6 so schnell wie möglich: am Ende steht genau die zuletzt gedrückte Ansicht, ohne Reste der Überblendung
-  await T.js(`(() => { let i = 0; const t = setInterval(() => { __sp.press("Digit" + ((i * 5) % 6 + 1)); if (++i >= 32) clearInterval(t); }, 45); })(); 1`);
-  await wait(1500 + 32 * 45);
+  // gezählt wird ab dem letzten Tastendruck: auf einem langsamen Rechner kommt der Zeitgeber langsamer hinterher
+  const burst = (keys, every) => T.js(`(() => { window.__burst = false; const k = ${JSON.stringify(keys)}; let i = 0; const t = setInterval(() => { __sp.press(...k[i]); if (++i >= k.length) { clearInterval(t); window.__burst = true; } }, ${every}); })(); 1`);
+  const burstDone = (what) => until(() => T.js(`window.__burst`), 6000, what);
+  await burst(Array.from({ length: 32 }, (_, i) => ["Digit" + ((i * 5) % 6 + 1)]), 45);
+  await burstDone("polish: 32 schnelle Ansichtswechsel gedrückt");
+  await wait(1500);
   let s = await st();
   ok(s.mode === "clock" && s.stored === "clock" && s.sel === "clock" && s.ind && !s.ghosts && s.clock === "visible", "polish: nach 32 schnellen Ansichtswechseln stimmt alles (Uhr): " + JSON.stringify(s));
   await T.js(`__sp.press("Digit1"); 1`);
   await until(async () => (await st()).mode === "cover", 2000, "polish: Taste 1 → Cover");
   // Ebene schnell auf und zu (ungerade oft: zu), dann wieder auf: Zustand wie vorher
-  await T.js(`(() => { let i = 0; const t = setInterval(() => { __sp.press("KeyM", { ctrlKey: true, shiftKey: true }); if (++i >= 9) clearInterval(t); }, 60); })(); 1`);
-  await wait(9 * 60 + 1200);
+  await burst(Array.from({ length: 9 }, () => ["KeyM", { ctrlKey: true, shiftKey: true }]), 60);
+  await burstDone("polish: neunmal Auf/Zu gedrückt");
+  await wait(1200);
   s = await st();
   ok(!s.open, "polish: nach neunmal Auf/Zu ist die Ebene zu: " + JSON.stringify(s));
   await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
-  await wait(1200);
-  s = await st();
+  // das Aufblenden dauert ~1 s; ein langsamer Rechner braucht länger, verlangt wird derselbe Endstand
+  const back = (x) => x.open && x.mode === "cover" && x.sel === "cover" && x.ind && !x.ghosts && x.clock === "hidden";
+  s = await until(async () => { const x = await st(); return back(x) && x; }, 1200, "polish: wieder offen").catch(() => st());
   ok(s.open && s.mode === "cover" && s.sel === "cover" && s.ind && !s.ghosts && s.clock === "hidden", "polish: wieder offen, Cover, Reiter stimmen: " + JSON.stringify(s));
   // kleine Fenster: Zurück, Ansichten und Knöpfe oben überdecken sich nicht (in jeder Ansicht)
   const [w0, h0] = T.win.getContentSize();
