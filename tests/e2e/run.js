@@ -704,14 +704,26 @@ const bigGuest = (sel, name) => T.js(`(() => {
   const c = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.includes(${JSON.stringify(name)}));
   return c ? { dot: c.querySelector(".m-g-dot")?.style.background || "" } : null;
 })()`);
+// wieder Gamma, für die Fälle danach – auch wenn der Fall unterwegs scheitert (sonst scheitern late-join & Co. mit)
 async function guestProfile() {
+  try {
+    await guestProfileSteps();
+  } finally {
+    await P[2].js(`localStorage.setItem("mlName", "Gamma"); localStorage.setItem("mlProf", "1"); localStorage.removeItem("mlCol"); location.reload(); 1`).catch(() => {});
+    await wait(1500);
+  }
+}
+async function guestProfileSteps() {
   const Z = P[2];
   await ensurePhones("guest-profile");
   await Z.js(`for (const k of ["mlName", "mlCol", "mlProf"]) localStorage.removeItem(k); location.reload(); 1`).catch(() => {});
   await wait(500);
   await until(() => Z.js(`!document.getElementById("prof").hidden`).catch(() => false), 10000, "profil: beim ersten Mal wird nach Name und Farbe gefragt");
   await Z.click("#pName");
+  // erst tippen, wenn das Feld den Fokus hat, und weiter, wenn der Name drinsteht (ein langsames Handy hängt hinterher)
+  await until(() => Z.js(`document.activeElement?.id === "pName"`), 2000, "profil: das Namensfeld hat den Fokus");
   await Z.wc.insertText("Zoë");
+  await until(() => Z.js(`document.getElementById("pName").value === "Zoë"`), 2000, "profil: der Name steht im Feld");
   await Z.click("#pSw .swb", { index: 5 });
   await Z.click("#pOk");
   const me = await Z.js(`({ n: localStorage.getItem("mlName"), c: localStorage.getItem("mlCol"), asked: localStorage.getItem("mlProf"), btn: document.getElementById("bMe").textContent, bg: document.getElementById("bMe").style.background, open: !document.getElementById("prof").hidden })`);
@@ -771,9 +783,6 @@ async function guestProfile() {
   await T.js(`document.querySelector(".m-im-wishtoast .m-im-wish-all")?.click(); 1`);
   await wait(400);
   await T.js(`document.querySelector(".m-im-wish-no")?.click(); document.querySelector(".m-im-side-x")?.click(); 1`);
-  // wieder Gamma, für die Fälle danach
-  await Z.js(`localStorage.setItem("mlName", "Gamma"); localStorage.removeItem("mlCol"); location.reload(); 1`).catch(() => {});
-  await wait(1500);
 }
 // Später einsteigen: ein Gast scannt mitten im Spiel, spielt ab sofort mit und behält seine Punkte auch nach dem Neuladen
 async function lateJoin() {
