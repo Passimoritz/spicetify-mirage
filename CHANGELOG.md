@@ -10,6 +10,45 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 <!-- Filled in by the theme author: add Added / Changed / Fixed / Removed entries here before tagging the next release. -->
 
+Each entry says what it was like before and what it is like now.
+
+### Added
+
+| | Before | Now |
+|---|---|---|
+| **Automatic look and performance** | You picked a preset (Full, Balanced, Light, Calm) and tuned a dozen switches yourself; Mirage checked the frame rate once at startup. | Mirage measures your PC once (about a second, while idle) and picks glass, light dust, motion and the rest itself, then adapts gently while it runs – never mid-song. A line in Settings names the level and the reason; every switch it controls carries an "Auto" tag. Default for new installs; existing users are asked once and nothing changes unless they switch. Anything you set yourself wins. |
+| **Automatic view in immersive mode** | The view you chose stayed, whatever was playing – a lyrics view with no lyrics, a visualizer for a podcast. | Lyrics when they are time-synced, the visualizer for songs without lyrics, the cover for podcasts and audiobooks, the clock after a two-minute pause. Pick a view yourself (tab or keys 1–6) and it stays; the new Auto chip or key 0 hands it back. Party is never entered or left automatically. |
+| **Local files** | No cover (or a tiny embedded one), no beat analysis, no genre, no canvas; file names shown as they were ("01 - Artist - Title (Official Video).mp3"); colours fell back to the scheme. | Mirage finds the same song on Spotify and uses its cover, real beat analysis, canvas and lyrics; otherwise cover, genre and tempo come from iTunes or Deezer. Nothing found? Mirage draws a cover – the same file always gets the same one. Names are cleaned up. Wrong match? "Wrong cover or song" in the song menu tries the next one. Everything is remembered on the device, so the second play is instant and works offline. Only title and artist are sent; switch "Complete local files online" in Settings → System. |
+| **Lyric style follows the genre** | Playful lyrics used one style for every song, shaped only by the song's structure. | Eight typographic hands: rap tight in mono with rhymes picked out, ballads large and soft in serif, rock slanted with brush-script key words, electronic on a mono grid, metal heavy and widely tracked, Latin and Afro bouncy and round, soul and jazz loose in serif, party anthems with big sing-along choruses. Unknown genres keep the familiar style. The chosen hand is shown under "Choose version". |
+| **Sing-along help** | After an intro or a long break the first line simply appeared; you had to guess the entry. | Three or four beat marks count you in, the next line lights up early so you can read ahead, and long held words get a thin progress line in the normal style. On in the Party view by default (Off / Party only / Everywhere). |
+| **Song changes** | The cover faded, colours jumped when the new cover had loaded, the title swapped its text. | One designed transition of about a second: the cover turns to the next one (direction follows next/previous), colours flow from the old palette to the new, title and artist cross with a short slide, and the visualizer ring settles and grows back with the new song – in Party on the first downbeat. Quick skips never queue up; the same album cover stays still. |
+| **Party stage** | Flat: beams as plain cones, the crowd as one dark band, nothing behind the stage. | Depth: beams with a soft edge, a bright core and a haze halo, pools of light behind the crowd, far crowd rows fading into the haze, LED walls and a horizon glow in the cover's colours. |
+| **Calm re-framing in Party** | Camera moves had been removed entirely (1.15) because constant motion annoyed. | One slow glide a touch closer (at most 2.8 %) when a chorus or drop begins and back afterwards, then at least half a minute of rest. Never on the beat, never in the Calm preset; cover, lyrics and controls stay put. One switch turns it off. |
+| **Empty right sidebar is recorded** | When Spotify's right sidebar (friends, Now Playing) opened empty, nothing was known about why. | Mirage notices, saves a compact technical snapshot and tries one gentle fix. The last three snapshots are part of "Copy diagnostics" – no names or texts from the sidebar are stored. |
+| **Nightly check against new Spotify versions** | The nightly watch only compared class names. | It also renders the key pages and the settings dialog against the newest Spotify clients and checks panels, glass plates, cut-off controls, text contrast and the search dropdown, with screenshots attached to the run. |
+
+### Changed
+
+| | Before | Now |
+|---|---|---|
+| **Spotify's own interface is lighter** | Restyling the home page cost 75 ms with Mirage (39 ms without); showing or hiding the right sidebar restyled the whole window (60 ms of style work). | 57 ms on the home page – Mirage's own share roughly halved (36 → 18 ms) – and 11 ms for the sidebar, as good as without Mirage (10 ms). Measured in Chromium 158 on a test page built from Spotify's real stylesheets. |
+| **"Adapt automatically"** | A single frame-rate check shortly after startup. | Watches real frame pacing all the time: steps down when frames keep dropping and, with Automatic, back up after a long calm stretch. |
+| **Playful lyrics** | On for every song or off. | Optional "only where it shines": songs with real word-by-word timing in a supported language. |
+| **Selection colour** | The accent colour was applied to every element of the page. | Only where text can actually be selected (text fields, podcast transcripts, immersive mode). |
+| **Party beams, wave field, instrument detection** | Built gradients and lists anew every frame. | Drawn from cached sprites; nothing is allocated per frame. |
+| **Overlay app: stored keys** | Hue, Nanoleaf and Home Assistant keys used Electron's old key store calls (a warning at every start; removed in the next Electron). | The new asynchronous key store; existing settings keep working. |
+| **Overlay app: releases** | Installers were built and published without ever being started. | Every release's app is started and checked (song announcement, settings window, clean quit) before it is published, and the app is start-tested on every push. |
+
+### Fixed
+
+| | Before | Now |
+|---|---|---|
+| **Overlay app notices on macOS** | Update and theme notices silently failed in the unsigned build. | They also appear inside the app: a dot on the tray icon, a tray menu entry and a status line in settings. |
+| **Overlay app on Linux** | With window buttons on the left, they collided with the settings and setup headers. | The header keeps clear of the buttons on either side. |
+| **Local files and long items** | A local file triggered pointless audio-feature requests; podcasts, audiobooks and hour-long files got a guessed beat grid. | No such requests; no guessed grid for anything but songs, and never beyond 20 minutes. |
+| **Neon street venue** | The neon signs flickered even with "No flashes". | They hold still. |
+| **Closing immersive mode** | If one clean-up step failed, the frame loop kept running. | The clean-up always finishes. |
+
 ## [1.34.0] – 2026-11-27
 
 ### Added
