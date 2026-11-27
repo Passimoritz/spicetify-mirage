@@ -51,11 +51,14 @@ body,
   color: #121212 !important;
 }
 /* Encore-Häkchen: Haken und Strich sind in der Hintergrundfarbe gezeichnet – bei Mirage durchsichtig.
-   Über den Teil des Namens ohne Versionsnummer (e-101040-…), die sich mit jedem Encore-Update ändert. */
-input:checked + label [class*="form-checkbox__indicator"]::before {
+   Über den Teil des Namens ohne Versionsnummer (e-101040-…), die sich mit jedem Encore-Update ändert.
+   Geschrieben als „span:not(:not([class*="x"]))“ – das heißt dasselbe wie „span[class*="x"]“, aber Chromium probiert
+   die Regel dann nur an <span> statt an jedem Element mit class-Attribut (ein Attribut am Ziel geht beim Einsortieren
+   vor dem Tag; gemessen mit npm run perf:selectors, tests/unit/selectorcost.test.js hält es fest). */
+input:checked + label span:not(:not([class*="form-checkbox__indicator"]))::before {
   border-color: var(--m-ink) !important;
 }
-input + label [class*="form-checkbox__indicator"][class*="Encore_indeterminate"]::before {
+input + label span:not(:not([class*="form-checkbox__indicator"])):not(:not([class*="Encore_indeterminate"]))::before {
   background-color: var(--m-ink) !important;
 }
 
@@ -318,19 +321,19 @@ html.mirage-no-tilt [data-encore-id="card"] {
 /* Weitere Spotify-Flächen, die mit --background-base etwas verdecken und auf Glas durchsichtig wären:
    Play-Symbol über einem Bild, Schalter-Knopf, Punkt im Auswahlkreis, Strich im halb gesetzten Kästchen */
 .main-actionBar-exploreButtonPlayIconWrapper,
-[class*="form-toggle__indicator"],
-input:checked + [class*="form-radio__label"] [class*="form-radio__indicator"]::before,
-input + label [class*="form-checkbox__indicator"][class*="indeterminate"]::before {
+span:not(:not([class*="form-toggle__indicator"])),
+input:checked + label span:not(:not([class*="form-radio__indicator"]))::before,
+input + label span:not(:not([class*="form-checkbox__indicator"])):not(:not([class*="indeterminate"]))::before {
   --background-base: rgba(var(--spice-rgb-main), 0.96) !important;
 }
 
 /* Chips/Filter */
 /* ohne eigenes Verwischen: sie liegen auf der Glasplatte des Hauptbereichs, die schon verwischt –
    ein zweites Mal sah man nicht, jede Chip war aber eine eigene Rechenfläche */
-[class*="chip__inner"] {
+span:not(:not([class*="chip__inner"])) {
   border-radius: 999px !important;
 }
-[class*="chip__inner--selected"] {
+span:not(:not([class*="chip__inner--selected"])) {
   background: linear-gradient(135deg, var(--m-c), var(--m-a)) !important;
   color: var(--m-ink) !important;
 }
@@ -342,8 +345,7 @@ button[class*="chip--"][aria-checked="true"] {
   color: var(--m-ink) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
 }
-[data-encore-id="chip"][aria-checked="true"] *,
-button[class*="chip--"][aria-checked="true"] * {
+[data-encore-id="chip"][aria-checked="true"] * {
   color: inherit !important;
 }
 
@@ -637,10 +639,31 @@ html.mirage-vinyl.mirage-playing .main-coverSlotCollapsed-container img {
 /* ==========================================================================
    SCROLLBALKEN, AUSWAHL, FOKUS
    ========================================================================== */
-/* deckend in der Leitfarbe mit passender Schrift: Weiß auf halbdurchsichtigem Gelb oder Grün war kaum lesbar */
-::selection {
+/* deckend in der Leitfarbe mit passender Schrift: Weiß auf halbdurchsichtigem Gelb oder Grün war kaum lesbar.
+   Nur dort, wo sich überhaupt Text auswählen lässt: Spotify stellt die Auswahl für die ganze Seite ab
+   (html { user-select: none }) – übrig sind Textfelder, der Mitlesetext von Podcasts und Mirages Immersiv-Modus
+   (TV-Code). „::selection“ allein galt für jedes Element der Seite, und jedes bekam dafür einen eigenen Auswahl-Stil
+   berechnet: der teuerste einzelne Selektor des Themes (gemessen in Chrome 158: 17 von 50 ms, die Mirage einen
+   Stil-Durchgang der Startseite verlängert; auch als „:root::selection“ noch 11 ms, weil die Auswahlfarben dann an
+   jedes Element vererbt werden). Unter #mirage-immersive erben die Kinder sie seit Chromium 134. */
+input::selection,
+textarea::selection,
+[contenteditable]::selection,
+#mirage-immersive::selection {
   background: var(--m-a);
   color: var(--m-ink);
+}
+/* Mitlesetext: die Fläche der Auswahl setzt Spotify dort selbst, von Mirage kommt wie bisher nur die Schriftfarbe */
+.FL2cZfI8kXkAG0OZJGOB::selection,
+.FgpRtwv3p6Qtg1cUyrJ0::selection {
+  color: var(--m-ink);
+}
+/* ältere Clients (Chromium vor 134 erbt die Auswahl nicht; dynamic-range-limit kam mit 136): wie bisher an jedem Element */
+@supports not (dynamic-range-limit: standard) {
+  ::selection {
+    background: var(--m-a);
+    color: var(--m-ink);
+  }
 }
 .os-scrollbar-handle,
 ::-webkit-scrollbar-thumb {
@@ -3225,14 +3248,14 @@ html[data-m-page="user"] .main-entityHeader-metaData a:hover {
 }
 
 /* Runde Bilder (Profile, Künstler, Follower) bleiben rund – mit Leuchtring */
-.main-card-card:has([class*="ircular"]) img,
-[data-encore-id="card"]:has([class*="ircular"]) img {
+.main-card-card .main-cardImage-circular img,
+[data-encore-id="card"] .main-cardImage-circular img {
   border-radius: 50% !important;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
   transition: box-shadow 0.4s var(--m-ease), transform 0.6s var(--m-ease);
 }
-.main-card-card:has([class*="ircular"]):hover img,
-[data-encore-id="card"]:has([class*="ircular"]):hover img {
+.main-card-card:hover .main-cardImage-circular img,
+[data-encore-id="card"]:hover .main-cardImage-circular img {
   box-shadow:
     0 0 0 3px rgba(var(--m-a-rgb), 0.9),
     0 0 30px 2px rgba(var(--m-a-rgb), 0.55);
@@ -3460,8 +3483,7 @@ html[data-m-page="artist"] h2 {
 /* Knöpfe: Hauptknopf in Coverfarbe, Nebenknöpfe als Glas-Kapsel.
    Eine Fläche, eine feine Lichtkante oben, ein kurzer dunkler und ein weicher farbiger Schatten – statt
    Verlauf, Glanzring und großem Hof übereinander. Beim Überfahren etwas heller statt größer zu springen. */
-[data-encore-id="buttonPrimary"] > span:first-child,
-[class*="legacy-button-primary"] > [class*="button-primary__inner"] {
+[data-encore-id="buttonPrimary"] > span:first-child {
   background: var(--m-a) !important;
   color: var(--m-ink) !important;
   box-shadow:
@@ -3474,16 +3496,14 @@ html[data-m-page="artist"] h2 {
     filter 0.2s var(--m-ease),
     --m-a 0.9s var(--m-ease) !important;
 }
-[data-encore-id="buttonPrimary"]:hover > span:first-child,
-[class*="legacy-button-primary"]:hover > [class*="button-primary__inner"] {
+[data-encore-id="buttonPrimary"]:hover > span:first-child {
   filter: brightness(1.07);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.36),
     0 1px 2px rgba(0, 0, 0, 0.3),
     0 12px 26px -10px rgba(var(--m-a-rgb), 0.95) !important;
 }
-[data-encore-id="buttonPrimary"]:active > span:first-child,
-[class*="legacy-button-primary"]:active > [class*="button-primary__inner"] {
+[data-encore-id="buttonPrimary"]:active > span:first-child {
   filter: brightness(0.95);
   transform: scale(0.97);
   box-shadow:
@@ -3525,39 +3545,34 @@ html[data-m-page="artist"] h2 {
   outline-offset: 3px !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-encore-id="buttonPrimary"] > span:first-child,
-  [class*="legacy-button-primary"] > [class*="button-primary__inner"] {
+  [data-encore-id="buttonPrimary"] > span:first-child {
     transition: none !important;
     transform: none !important;
   }
 }
-html.mirage-calm [data-encore-id="buttonPrimary"] > span:first-child,
-html.mirage-calm [class*="legacy-button-primary"] > [class*="button-primary__inner"] {
+html.mirage-calm [data-encore-id="buttonPrimary"] > span:first-child {
   transition: none !important;
   transform: none !important;
 }
-/* Nebenknöpfe („Folgen“ …): Client 1.3 erkennt man an Encores Klasse legacy-button-secondary,
-   data-encore-id bleibt als Rückfall für ältere Versionen */
-[data-encore-id="buttonSecondary"],
-[class*="legacy-button-secondary"] {
+/* Nebenknöpfe („Folgen“ …): über data-encore-id, das Encore an jeden Knopf setzt (auch Client 1.3: dort trägt
+   derselbe Knopf zusätzlich die Klasse e-…-legacy-button-secondary). Die Klasse per [class*="…"] daneben war doppelt
+   und teuer: sie wurde an jedem Element der Seite probiert. */
+[data-encore-id="buttonSecondary"] {
   border-radius: 999px !important;
   border-color: var(--m-line-strong) !important;
   background: rgba(255, 255, 255, 0.04) !important;
   transition: border-color 0.3s, background 0.3s, box-shadow 0.3s, transform 0.35s var(--m-spring) !important;
 }
-[data-encore-id="buttonSecondary"]:hover,
-[class*="legacy-button-secondary"]:hover {
+[data-encore-id="buttonSecondary"]:hover {
   border-color: rgba(var(--m-a-rgb), 0.8) !important;
   background: rgba(var(--m-a-rgb), 0.1) !important;
   box-shadow: 0 8px 20px -12px rgba(var(--m-a-rgb), 0.8);
 }
-:is(.Root__main-view, #main-view) [data-encore-id="buttonTertiary"],
-:is(.Root__main-view, #main-view) [class*="legacy-button-tertiary"] {
+:is(.Root__main-view, #main-view) [data-encore-id="buttonTertiary"] {
   border-radius: 999px !important;
   transition: background 0.3s, color 0.3s !important;
 }
-:is(.Root__main-view, #main-view) [data-encore-id="buttonTertiary"]:hover,
-:is(.Root__main-view, #main-view) [class*="legacy-button-tertiary"]:hover {
+:is(.Root__main-view, #main-view) [data-encore-id="buttonTertiary"]:hover {
   background: rgba(var(--m-a-rgb), 0.14) !important;
   color: var(--m-c) !important;
 }
@@ -3999,8 +4014,7 @@ html.mirage-light .main-entityHeader-imagePlaceholder {
 html.mirage-light[data-m-page="artist"] [role="grid"] [aria-colindex="1"] {
   color: var(--m-c) !important;
 }
-html.mirage-light :is(.Root__main-view, #main-view) [data-encore-id="buttonTertiary"]:hover,
-html.mirage-light :is(.Root__main-view, #main-view) [class*="legacy-button-tertiary"]:hover {
+html.mirage-light :is(.Root__main-view, #main-view) [data-encore-id="buttonTertiary"]:hover {
   color: var(--spice-text) !important;
 }
 

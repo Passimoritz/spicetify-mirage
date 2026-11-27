@@ -53,7 +53,12 @@ if (cssmap) {
 
 // eigene Klassen von Mirage und Zustände gehören nicht zu Spotify
 const OWN = /^(m|is|has|mirage|tabs)-|^mirage/i;
-const dead = (token) => !OWN.test(token) && !/^\d/.test(token) && !hay.includes(token);
+// Encores Bausteine (ButtonSecondary, Chip …) stehen seit Client 1.3 nur noch in xpui-modules.js. Die Datei zählt für
+// Klassennamen nicht (siehe oben), wohl aber für die Werte von data-encore-id: die schreibt Encore selbst hinein
+// („ButtonSecondary:"buttonSecondary"“), Spicetifys Namensliste berührt sie nicht.
+const modulesFile = path.join(xpui, "xpui-modules.js");
+const encoreIds = new Set(fs.existsSync(modulesFile) ? [...fs.readFileSync(modulesFile, "utf8").matchAll(/\b[A-Z]\w*:"([a-z][A-Za-z]+)"/g)].map((m) => m[1]) : []);
+const dead = (token) => !OWN.test(token) && !/^\d/.test(token) && !hay.includes(token) && !encoreIds.has(token);
 function tokens(selector) {
   const cls = [...selector.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map((m) => m[1]);
   const att = [...selector.matchAll(/\[(?:data-testid|data-encore-id)[*^$~|]?=["']?([^"'\]]+)/g)].map((m) => m[1]);

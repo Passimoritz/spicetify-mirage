@@ -45,6 +45,7 @@ spicetify watch -s   # re-applies the theme and reloads Spotify when Mirage/ cha
 | `npm run check:selectors` | checks Mirage's rules against your installed Spotify |
 | `npm run check:spotify` | compares the test's Spotify stand-in with your installed Spotify and Spicetify |
 | `npm run ui:shots` | renders Spotify's stylesheets with Mirage in a hidden window, without Spotify |
+| `npm run perf:selectors` | what Mirage's CSS costs in Spotify's own interface: time of a full style pass with and without Mirage, Chromium's selector statistics (which rules are tried on every element), right sidebar / page change / scrolling. `-- --chrome` measures in an installed Chrome instead of Electron's older Chromium, `-- --a old.css --b Mirage/user.css --only passes,diff` compares two versions and lists every element whose computed style differs |
 
 `lint` and `check` must pass before you push; CI runs the rest.
 
