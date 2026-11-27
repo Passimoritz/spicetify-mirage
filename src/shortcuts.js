@@ -16,6 +16,8 @@ const SHORTCUTS = [
   { id: "shuffle", codes: ["KeyS"], kbd: "S", label: "k_shuffle", group: "play" },
   { id: "repeat", codes: ["KeyR"], kbd: "R", label: "k_repeat", group: "play" },
   { id: "view", codes: [], kbd: "1 – 6", label: "k_view", group: "view" },
+  // 0: automatische Ansicht an/aus (autoview.js) – die Tasten 1 bis 6 legen eine Ansicht fest
+  { id: "autoView", codes: ["Digit0"], kbd: "0", label: "k_autoview", group: "view" },
   { id: "full", codes: ["KeyF", "F11"], kbd: "F / F11", label: "k_full", group: "view" },
   { id: "queue", codes: ["KeyQ"], kbd: "Q", label: "k_queue", group: "menu" },
   { id: "song", codes: ["KeyM", "ContextMenu"], kbd: "M", label: "k_song", group: "menu" },

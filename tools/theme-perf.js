@@ -42,7 +42,7 @@ const HAS_XPUI = fs.existsSync(path.join(XPUI, "xpui-snapshot.css"));
 const THEME = process.env.PERF_THEME || path.join(ROOT, "Mirage", "theme.js");
 const CSS = process.env.PERF_CSS || path.join(ROOT, "Mirage", "user.css");
 // Preset „Ausgewogen“ wie nach der Installation; autoPerf aus, damit die Stufe nicht mitten im Lauf wechselt
-const SETTINGS = { preset: "balanced", presetBase: "balanced", autoPerf: false, partyOnline: false, onlineLyrics: false, remoteFix: false, libBpm: false, ...JSON.parse(process.env.PERF_SET || "{}") };
+const SETTINGS = { preset: "balanced", presetBase: "balanced", autoPerf: false, autoIntro: "no", autoView: false, partyOnline: false, onlineLyrics: false, remoteFix: false, libBpm: false, ...JSON.parse(process.env.PERF_SET || "{}") };
 
 // Budget (--check): busy/style/layout/script als Vielfache der Eichung (ms je s geteilt durch ms des Eich-Durchgangs),
 // long als feste Zahl langer Aufgaben (> 50 ms). Gemessen nach den Verbesserungen in 1.32 (Eichung ~2,3 ms, Desktop

@@ -27,6 +27,7 @@ const W = 1600, H = 900;
 const BUDGET = { mainP95: 0.08, workerP95: 0.12, mainBusy: 10, longTask: 50 };
 const SETTINGS = {
   preset: "full", presetBase: "full", glass: true, particles: true, grain: true, beat: true, tilt: true, cascade: true, calm: false, lite: false,
+  autoIntro: "no", autoView: false, lyrPlayWhen: "always",
   noFlash: false, partyCrowd: true, lyrPlayful: true, lyrPlayLevel: "playful", partyLevel: LEVEL, partyLive: false, partyWishes: false,
   partyDirector: true, partyDJ: true, partyBlend: true, partyOnline: false, imMode: VIEW,
   // Vergleiche: PERF_SET='{"lyrPlayful":false}' schaltet einzelne Einstellungen um

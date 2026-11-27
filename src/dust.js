@@ -3,7 +3,7 @@ import { schemePalette, cfg, calmNow, motionMq } from "./config.js";
 import { current } from "./color.js";
 import { stage, onHaze } from "./stage.js";
 import { beat, audio } from "./audio.js";
-import { tier } from "./perf.js";
+import { tier, look } from "./perf.js";
 
 /* ---------------------------------------------------------------- Umgebungs-Hintergrund */
 // Cover-Licht (zwei gedrehte Lagen), Aurora-Bänder, Puls, Lichtstaub und Vignette – alles in
@@ -20,7 +20,8 @@ const SCALE = 0.25, FADE = 2200;
 // Bildrate je Preset: jedes Hintergrund-Bild zwingt Spotify, das ganze Fenster neu zusammenzusetzen.
 // Die Bilder liegen auf ganzen Bildschirm-Refreshes (gleichmäßige Abstände). „Eigene“ bleibt im Rahmen
 // des Presets, von dem man kam (aus „Leicht“ also weiter 10)
-const fps = () => (cfg.preset === "full" ? 20 : tier() === "light" ? 10 : 15);
+// (look(): bei „Automatisch“ die Stufe, die Automatik gerade gewählt hat)
+const fps = () => (look() === "full" ? 20 : tier() === "light" ? 10 : 15);
 const TAU = Math.PI * 2;
 const tri = (x) => 1 - Math.abs(2 * (x - Math.floor(x)) - 1); // 0 → 1 → 0 pro Periode
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
@@ -269,11 +270,15 @@ const dust = (() => {
       return void requestAnimationFrame(frame);
     }
     draw(now);
+    // 1.35 Automatik: echter Bildabstand gegen den Soll-Abstand (autorun.js zählt ausgefallene Bilder)
+    if (onPace && paceAt) onPace(now, now - paceAt, step);
+    paceAt = now;
     // im Raster bleiben; kam das Bild deutlich zu spät, ab hier neu zählen (kein Aufholen mit einem zu kurzen Abstand)
     drawnAt = Math.abs(now - drawnAt - step) < 8 ? drawnAt + step : now;
     if (active()) timer = setTimeout(tick, Math.max(0, drawnAt + step - performance.now() - 20));
-    else lastT = 0;
+    else lastT = paceAt = 0;
   }
+  let onPace = null, paceAt = 0;
   // nach Play, Sichtbarwerden, neuem Cover oder Schließen des Immersiv-Modus
   function wake() {
     if (!running || timer || inFrame) return;
@@ -329,7 +334,23 @@ const dust = (() => {
   });
   // „Bewegung reduzieren“ im System umgeschaltet: gleich neu zeichnen, damit das Treiben sofort steht oder weiterläuft
   motionMq?.addEventListener?.("change", () => running && ((aliveUntil = performance.now() + 50), wake()));
-  return { start, stop, recolor, pause, wake };
+  // 1.35 Automatik (autobench.js): n-mal dasselbe Bild zeichnen, das gerade zu sehen ist (die Uhr steht dabei, nichts
+  // bewegt sich weiter), und warten, bis die Grafikkarte fertig ist → ms je Bild. Gelesen wird aus einer Kopie in
+  // einem 1-Punkt-Canvas: läse man das Hintergrund-Canvas selbst wiederholt aus, nähme Chromium ihm die Grafikkarte.
+  function bench(n = 5) {
+    if (!running || !W) return NaN;
+    const keep = lastT, now = performance.now();
+    const probe = document.createElement("canvas");
+    probe.width = probe.height = 1;
+    const px = probe.getContext("2d", { willReadFrequently: true });
+    lastT = now;
+    for (let i = 0; i < n; i++) draw(now);
+    px.drawImage(cv, 0, 0, 1, 1);
+    px.getImageData(0, 0, 1, 1);
+    lastT = keep;
+    return (performance.now() - now) / n;
+  }
+  return { start, stop, recolor, pause, wake, bench, pace: (fn) => (onPace = fn) };
 })();
 
 export { dust };

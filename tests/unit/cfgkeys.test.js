@@ -22,6 +22,7 @@ const ALLOW = new Set([
   "lite", // gehört zu den Presets (PRESETS in perf.js setzt ihn immer)
   "zoomOff1155", "join2min", // einmalige Umstellungen beim Laden (config.js)
   "calmPreset128", // einmalige Umstellung „Ruhig“ nur noch als Preset (config.js)
+  "auto135", // einmalig: Bestand behält seine Standardwerte, „Automatisch“ gilt nur für neue Installationen (config.js)
 ]);
 
 const used = new Map();

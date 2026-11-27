@@ -777,6 +777,68 @@ html.mirage-vinyl.mirage-playing .main-coverSlotCollapsed-container img {
     transform 0.55s var(--m-spring),
     width 0.55s var(--m-spring);
 }
+/* === 1.35 automatische Ansicht === */
+/* „Auto“ sitzt vor den Ansichten in derselben Pille: leuchtet, solange der Immersiv-Modus die Ansicht selbst wählt
+   (autoview.js); ein Punkt am Balken zeigt dann, welche Ansicht die Automatik gerade nutzt. */
+#mirage-immersive .m-im-tablist {
+  display: flex;
+  gap: 2px;
+}
+#mirage-immersive .m-im-tabs .m-im-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 7px;
+  padding: 8px 12px 8px 11px;
+  color: rgb(255 255 255 / 0.62);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+#mirage-immersive .m-im-auto::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: -4px;
+  bottom: 8px;
+  width: 1px;
+  background: rgb(255 255 255 / 0.16);
+}
+#mirage-immersive .m-im-auto svg {
+  width: 14px;
+  height: 14px;
+  fill: currentcolor;
+  transition: fill 0.35s var(--m-ease), filter 0.35s var(--m-ease);
+}
+#mirage-immersive .m-im-auto:hover {
+  color: #fff;
+}
+#mirage-immersive .m-im-auto[aria-pressed="true"] {
+  color: #fff;
+}
+#mirage-immersive .m-im-auto[aria-pressed="true"] svg {
+  fill: var(--m-c);
+  filter: drop-shadow(0 0 5px rgba(var(--m-a-rgb), 0.95));
+}
+#mirage-immersive.is-av .m-im-ind::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgb(11 10 18 / 0.6), 0 0 10px rgba(var(--m-a-rgb), 0.9);
+}
+@media (max-width: 1060px) {
+  #mirage-immersive .m-im-tabs .m-im-auto {
+    padding: 8px 10px;
+  }
+  #mirage-immersive .m-im-auto span {
+    display: none;
+  }
+}
+/* === end === */
 
 /* Visualizer-Leinwand */
 /* Party-Location (Bühnenlicht, Dekor, Publikum) liegt als eigenes Canvas unter dem Visualizer */
@@ -3893,6 +3955,84 @@ html.mirage-calm .Root *::after {
   font: 500 12px / 1.3 var(--m-font);
   opacity: 0.85;
 }
+/* === 1.35 Automatik (Einstellungen) === */
+/* Zeile unter dem Schalter „Automatisch“: gewählte Stufe und der Grund in Klartext, rechts „Neu messen“ */
+.mirage-settings .m-autoline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, rgb(var(--m-a-rgb)) 38%, transparent);
+  border-radius: 12px;
+  color: var(--spice-text);
+  font: 500 13px / 1.45 var(--m-font);
+  background: color-mix(in srgb, rgb(var(--m-a-rgb)) 11%, transparent);
+}
+.mirage-settings .m-autoline-ic {
+  display: inline-flex;
+  flex: none;
+}
+.mirage-settings .m-autoline-ic svg {
+  width: 16px;
+  height: 16px;
+}
+.mirage-settings .m-autoline span {
+  flex: 1;
+  min-width: 0;
+}
+.mirage-settings .m-autoline-btn,
+.mirage-settings .m-autoback {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid var(--m-line);
+  border-radius: 99px;
+  color: var(--spice-text);
+  font: 600 12px var(--m-font);
+  background: var(--ms-ctl);
+  cursor: pointer;
+}
+.mirage-settings .m-autoline-btn:hover,
+.mirage-settings .m-autoback:hover {
+  border-color: color-mix(in srgb, rgb(var(--m-a-rgb)) 60%, transparent);
+}
+.mirage-settings .m-autoline-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mirage-settings .m-autoback {
+  margin-left: 8px;
+}
+/* im Regler steht er gleich hinter dem Namen, der Wert bleibt rechts */
+.mirage-settings .m-range-top .m-autoback {
+  margin-right: auto;
+}
+/* was Automatik gerade stellt: kleines „Auto“ am Namen, das Bedienelement etwas blasser – bedienbar bleibt es */
+.mirage-settings .m-auto-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, rgb(var(--m-a-rgb)) 45%, transparent);
+  border-radius: 99px;
+  font: 600 10.5px / 1.5 var(--m-font);
+  font-style: normal;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+  background: color-mix(in srgb, rgb(var(--m-a-rgb)) 14%, transparent);
+}
+.mirage-settings .m-row.is-auto input {
+  opacity: 0.6;
+}
+.mirage-settings .m-row.is-auto:hover input,
+.mirage-settings .m-row.is-auto input:focus-visible {
+  opacity: 1;
+}
+/* das Preset, das Automatik gerade gewählt hat: gestrichelter Rand in der Akzentfarbe (nicht „gewählt“ – ein Klick stellt fest ein) */
+.mirage-settings .m-presets button.is-autopick {
+  border-color: color-mix(in srgb, rgb(var(--m-a-rgb)) 75%, transparent);
+  border-style: dashed;
+}
+/* === end === */
 /* Leistungsbalken: drei Stufen wie eine Empfangsanzeige, gefüllt nach Bedarf (perf.js COST).
    Ein Element, drei Hintergründe: --b2/--b3 sind voll oder blass. */
 :is(.mirage-settings, #mirage-immersive) .m-meter {

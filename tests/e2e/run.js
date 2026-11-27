@@ -22,7 +22,9 @@ const [PHONE_W, PHONE_H] = (process.env.E2E_PHONE || "412x860").split("x").map(N
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Spiele, nach deren Fall afterGame aufräumt (früher eine Emoji-Tabelle; die Symbole sind jetzt SVG)
 const ICON = Object.fromEntries("quiz title intro gap next tf beat stop fast taps battle bomb likely sing wheel never dquiz alarm dlikely dwheel".split(" ").map((k) => [k, 1]));
-const SETTINGS = { ...(process.env.E2E_SCHEME ? { scheme: process.env.E2E_SCHEME } : {}), gameRounds: 2, gameAsk: 14, gameBreak: 2, gameDur: 10, gameClip: 6, gameJoin: 120, gameSfx: 0.7, partyLive: true, partyWishes: true, gameKarLen: 12 };
+const SETTINGS = { ...(process.env.E2E_SCHEME ? { scheme: process.env.E2E_SCHEME } : {}), gameRounds: 2, gameAsk: 14, gameBreak: 2, gameDur: 10, gameClip: 6, gameJoin: 120, gameSfx: 0.7, partyLive: true, partyWishes: true, gameKarLen: 12,
+  // 1.35: das große Bild ist ein Bestandsnutzer, der die Notiz zur Automatik schon beantwortet hat
+  autoIntro: "no" };
 
 app.on("window-all-closed", () => {});
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
@@ -3958,6 +3960,253 @@ async function playfulInk() {
 }
 CASES.push(["playful-ink", playfulInk]);
 
+// 1.35 Automatik: eigenes, verstecktes Fenster mit eigenem Speicher (wie update-note) – so beginnt der Fall als frische
+// Installation (Automatik ab Werk) und kann danach einen Bestandsnutzer nachstellen, ohne das große Bild umzustellen.
+// „e2e:ownSettings“ lässt die Testseite die Einstellungen dieses Fensters in Ruhe.
+async function autoWindow(part, w, h) {
+  session.fromPartition(part).webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(http|ws):\/\/(localhost|127\.0\.0\.1)|^data:|^blob:|^devtools:/.test(d.url) }));
+  const W = new Win("Auto", new BrowserWindow({ width: w, height: h, useContentSize: true, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, sandbox: false, contextIsolation: false, partition: part } }));
+  W.wc.setFrameRate(24);
+  // leere Seite derselben Herkunft: dort den Speicher vorbereiten, bevor das Theme zum ersten Mal lädt
+  await W.win.loadURL(PAGE + "__blank").catch(() => {});
+  await W.js(`localStorage.clear(); localStorage.setItem("e2e:ownSettings", "1"); 1`);
+  W.load = async (settings) => {
+    if (settings) await W.js(`localStorage.setItem("mirage:settings", ${JSON.stringify(JSON.stringify(settings))}); localStorage.setItem("mirage:welcomed", "1"); 1`);
+    await W.win.loadURL(PAGE + "__theme");
+    await until(() => W.js(`document.readyState === "complete" && typeof __sp === "object" && typeof __menu === "object" && !!__menu.brightness`), 8000, "auto: Theme geladen");
+    // die Einführung der frischen Installation (kommt nach 5 s) soll hier nichts verdecken
+    await W.js(`document.head.append(Object.assign(document.createElement("style"), { textContent: ".mirage-welcome{display:none!important}" })); 1`);
+  };
+  W.stored = () => W.js(`JSON.parse(localStorage.getItem("mirage:settings") || "{}")`);
+  W.im = () => W.js(`(() => {
+    const im = document.getElementById("mirage-immersive");
+    if (!im) return null;
+    const a = im.querySelector(".m-im-auto"), sel = im.querySelector('.m-im-tablist [aria-selected="true"]'), ind = im.querySelector(".m-im-ind");
+    return { on: im.classList.contains("is-on"), mode: im.dataset.mode, auto: a?.getAttribute("aria-pressed"), label: a?.getAttribute("aria-label") || "", av: im.classList.contains("is-av"),
+      sel: sel?.dataset.mode || "", tabs: im.querySelectorAll('.m-im-tablist [role="tab"]').length, list: im.querySelector(".m-im-tablist")?.getAttribute("role"),
+      indOff: sel && ind ? Math.round(Math.abs(ind.getBoundingClientRect().left - sel.getBoundingClientRect().left)) : -1, title: __sp.now().title, i: __sp.now().i };
+  })()`);
+  W.mode = (m, ms, what) => until(async () => { const s = await W.im(); return s && s.mode === m && s.sel === m && s; }, ms, what);
+  return W;
+}
+async function autoView() {
+  const W = await autoWindow("e2e-autoview", 1000, 700);
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    fs.mkdirSync(SHOTS, { recursive: true });
+    await wait(900);
+    await W.shot(path.join(SHOTS, name + ".png"));
+  };
+  try {
+    // ---- frische Installation: Automatik ab Werk, die Ansicht wählt sich selbst
+    await W.load();
+    await W.js(`document.querySelector(".mirage-welcome")?.remove(); __sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+    // Song 0 hat zeitgenauen Liedtext; das Fenster ist für die zwei Spalten des Mix zu schmal → Liedtext
+    let s = await W.mode("lyrics", 6000, "auto-view: zeitgenauer Liedtext → Ansicht Liedtext");
+    ok(s.auto === "true" && s.av && /Liedtext/.test(s.label), "auto-view: „Auto“ ist an und nennt die Ansicht: " + JSON.stringify(s));
+    ok(s.tabs === 6 && s.list === "tablist", "auto-view: sechs Reiter in der Reiterliste, „Auto“ gehört nicht dazu: " + JSON.stringify(s));
+    await wait(900);
+    s = await W.im();
+    ok(s.indOff >= 0 && s.indOff <= 2, "auto-view: der Balken sitzt auf dem gewählten Reiter: " + s.indOff + " px");
+    await shot("auto-tabs-1000x700");
+    // nächste Songs mit Text: bleibt; Song 3 hat keinen Text → Visualizer
+    for (let k = 0; k < 2; k++) {
+      await W.js(`Spicetify.Player.next(); 1`);
+      await wait(1500);
+      s = await W.im();
+      ok(s.mode === "lyrics", "auto-view: mit Text bleibt die Ansicht: " + JSON.stringify(s));
+    }
+    await W.js(`Spicetify.Player.next(); 1`);
+    s = await W.mode("viz", 8000, "auto-view: Song ohne Liedtext → Visualizer");
+    ok(s.i === 3 && s.auto === "true", "auto-view: der Song ohne Text ist Song 3: " + JSON.stringify(s));
+    await wait(900);
+    ok((await W.im()).indOff <= 2, "auto-view: Balken auf „Visualizer“");
+    // wieder ein Song mit Text: der Visualizer passt noch – erst beim zweiten in Folge zurück zum Liedtext
+    await W.js(`Spicetify.Player.next(); 1`);
+    await wait(2500);
+    ok((await W.im()).mode === "viz", "auto-view: ein einzelner Song mit Text wechselt nicht gleich zurück");
+    await W.js(`Spicetify.Player.next(); 1`);
+    await W.mode("lyrics", 8000, "auto-view: zweiter Song mit Text in Folge → Liedtext");
+    // Taste 1 legt fest: Cover, „Auto“ geht aus – und bleibt bei den nächsten Songs
+    await W.js(`__sp.press("Digit1"); 1`);
+    s = await W.mode("cover", 3000, "auto-view: Taste 1 → Cover");
+    ok(s.auto === "false" && !s.av && /Cover/.test(s.label), "auto-view: festgelegt, „Auto“ ist aus: " + JSON.stringify(s));
+    for (let k = 0; k < 2; k++) {
+      await W.js(`Spicetify.Player.next(); 1`);
+      await wait(1800);
+      ok((await W.im()).mode === "cover", "auto-view: festgelegte Ansicht bleibt beim Songwechsel");
+    }
+    await shot("auto-tabs-pinned-1000x700");
+    // Taste 0: Automatik wieder an → gleich zur passenden Ansicht
+    await W.js(`__sp.press("Digit0"); 1`);
+    s = await until(async () => { const x = await W.im(); return x.auto === "true" && x.mode !== "cover" && x; }, 6000, "auto-view: Taste 0 schaltet „Auto“ wieder ein");
+    ok(["lyrics", "viz"].includes(s.mode), "auto-view: nach „Auto“ die passende Ansicht: " + JSON.stringify(s));
+    // Klick auf einen Reiter legt ebenfalls fest; Klick auf „Auto“ gibt zurück
+    await W.click('#mirage-immersive .m-im-tablist [data-mode="mix"]');
+    s = await W.mode("mix", 3000, "auto-view: Reiter Mix");
+    ok(s.auto === "false", "auto-view: Klick auf einen Reiter legt fest");
+    await W.click("#mirage-immersive .m-im-auto");
+    s = await until(async () => { const x = await W.im(); return x.auto === "true" && x; }, 3000, "auto-view: Klick auf „Auto“");
+    // Podcast-Folge: Cover; danach Musik: zurück
+    await W.js(`__sp.playSpecial("episode"); 1`);
+    await W.mode("cover", 6000, "auto-view: Podcast → Cover");
+    await W.js(`Spicetify.Player.next(); 1`);
+    s = await until(async () => { const x = await W.im(); return x.mode !== "cover" && x; }, 8000, "auto-view: nach dem Podcast wieder Musik");
+    ok(["lyrics", "viz"].includes(s.mode), "auto-view: Musik nach dem Podcast: " + JSON.stringify(s));
+    // Party wird nie von selbst verlassen
+    await W.click('#mirage-immersive .m-im-tablist [data-mode="party"]');
+    await W.mode("party", 4000, "auto-view: Party");
+    await W.js(`document.querySelector("#mirage-immersive .m-im-auto").click(); 1`);
+    await until(async () => (await W.im()).auto === "true", 3000, "auto-view: „Auto“ in der Party an");
+    for (let k = 0; k < 2; k++) {
+      await W.js(`Spicetify.Player.next(); 1`);
+      await wait(1800);
+      ok((await W.im()).mode === "party", "auto-view: Party bleibt Party");
+    }
+    // breites Fenster: Bild der Reiterleiste; mit Analyse und Platz für zwei Spalten wählt die Automatik den Mix
+    await W.js(`document.querySelector('#mirage-immersive .m-im-tablist [data-mode="cover"]').click(); 1`);
+    await W.mode("cover", 3000, "auto-view: zurück zum Cover");
+    W.win.setContentSize(1600, 900);
+    await wait(600);
+    await W.js(`__sp.allAnalysis(true); Spicetify.Player.next(); 1`);
+    await wait(1500);
+    while ((await W.js(`__sp.lyrics(__sp.now().uri).length`)) === 0) { await W.js(`Spicetify.Player.next(); 1`); await wait(1500); }
+    await W.js(`__sp.press("Digit0"); 1`);
+    await W.mode("mix", 8000, "auto-view: breites Fenster mit Analyse → Mix");
+    await shot("auto-tabs-1600x900");
+    W.win.setContentSize(820, 620);
+    await wait(900);
+    s = await W.im();
+    ok(s.indOff <= 2, "auto-view: Balken stimmt auch im kleinen Fenster: " + s.indOff);
+    await shot("auto-tabs-820x620");
+    ok(!W.errors.length, "auto-view: Fehler in der Konsole:\n  " + W.errors.slice(0, 5).join("\n  "));
+
+    // ---- Bestandsnutzer: nichts stellt sich still um
+    W.win.setContentSize(1000, 700);
+    await W.js(`localStorage.removeItem("mirage:auto"); 1`);
+    await W.load({ preset: "full", presetBase: "full", glass: true, particles: true, lyrSize: 120, imMode: "cover" });
+    await W.js(`document.hasFocus = () => true; __sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+    await until(async () => (await W.im())?.on, 5000, "auto-view: Immersiv offen (Bestand)");
+    await wait(3000);
+    s = await W.im();
+    ok(s.mode === "cover" && s.auto === "false", "auto-view: Bestandsnutzer bleibt bei seiner Ansicht, „Auto“ ist aus: " + JSON.stringify(s));
+    await W.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+    // die Notiz kommt einmal, mit zwei Knöpfen; „behalten“ ändert nichts
+    const note = () => W.js(`(() => { const n = document.querySelector(".m-autonote:not(.is-gone)"); return n && { text: n.innerText.replace(/\\s+/g, " "), buttons: [...n.querySelectorAll(".m-updnote-btn")].map((b) => b.textContent) }; })()`);
+    let n = await until(note, 24000, "auto-view: Notiz für Bestandsnutzer");
+    ok(n.buttons.length === 2 && n.buttons[0] === "Auf Automatisch umstellen" && n.buttons[1] === "Meine Einstellungen behalten", "auto-view: Notiz mit zwei Knöpfen: " + JSON.stringify(n));
+    await shot("auto-note-1000x700");
+    await W.click(".m-autonote .m-updnote-btn", { index: 1 });
+    await until(async () => (await W.stored()).autoIntro === "no", 3000, "auto-view: „behalten“ gemerkt");
+    let st = await W.stored();
+    ok(st.preset === "full" && st.glass === true && st.lyrSize === 120 && st.autoView === false, "auto-view: nach „behalten“ ist alles wie vorher: " + JSON.stringify({ p: st.preset, g: st.glass, l: st.lyrSize, v: st.autoView }));
+    // noch einmal als Bestandsnutzer, diesmal umstellen: Automatik an, eigene Werte bleiben
+    await W.load({ preset: "full", presetBase: "full", glass: true, particles: true, lyrSize: 120, imMode: "cover" });
+    await W.js(`document.hasFocus = () => true; 1`);
+    n = await until(note, 24000, "auto-view: Notiz (zweiter Anlauf)");
+    await W.click(".m-autonote .m-updnote-btn", { index: 0 });
+    await until(async () => (await W.stored()).preset === "auto", 3000, "auto-view: umgestellt auf Automatisch");
+    st = await W.stored();
+    ok(st.autoIntro === "yes" && st.autoView === true && st.lyrSize === 120 && st.autoTouched?.lyrSize === true, "auto-view: umgestellt, der eigene Wert (Liedtext 120 %) bleibt: " + JSON.stringify({ i: st.autoIntro, v: st.autoView, l: st.lyrSize, t: st.autoTouched }));
+    // nächster Start: keine Notiz mehr
+    await W.load();
+    await W.js(`document.hasFocus = () => true; 1`);
+    await wait(17000);
+    ok(!(await note()), "auto-view: die Notiz kommt kein zweites Mal");
+    ok(!W.errors.length, "auto-view: Fehler in der Konsole:\n  " + W.errors.slice(0, 5).join("\n  "));
+  } finally {
+    W.win.destroy();
+  }
+}
+CASES.push(["auto-view", autoView]);
+
+// 1.35 Automatik im Einstellungs-Dialog: Schalter, Zeile mit Stufe und Grund, „Auto“ an den Schaltern, ein Griff zu einem
+// Schalter führt zu „Eigene“, eigene Werte gehen vor.
+async function autoSettings() {
+  const W = await autoWindow("e2e-autosettings", 1000, 760);
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    fs.mkdirSync(SHOTS, { recursive: true });
+    await wait(700);
+    await W.shot(path.join(SHOTS, name + ".png"));
+  };
+  const open = async () => {
+    await W.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`);
+    await until(() => W.js(`!!document.querySelector(".mirage-settings .m-search")`), 3000, "auto-settings: Einstellungen gehen auf");
+  };
+  const dlg = () => W.js(`(() => {
+    const d = document.querySelector(".mirage-settings"), a = d.querySelector("input[data-auto]"), l = d.querySelector(".m-autoline");
+    const tag = (k) => { const x = d.querySelector('[data-key="' + k + '"]'), r = x?.closest(".m-row"); return r ? (r.querySelector(".m-auto-tag") ? "auto" : r.querySelector(".m-autoback") ? "own" : "") : "none"; };
+    return { auto: a?.checked, line: l ? l.querySelector("span").textContent : "", tier: l?.dataset.tier || "", re: !!l?.querySelector(".m-autoline-btn"), pick: d.querySelector(".m-presets .is-autopick")?.dataset.preset || "",
+      pressed: [...d.querySelectorAll('.m-presets [aria-pressed="true"]')].map((b) => b.dataset.preset).join(), custom: !!d.querySelector(".m-presets ~ .m-note"),
+      tags: Object.fromEntries(["glass", "particles", "grain", "tilt", "vizBars", "canvas", "lyrSize", "lyrGap", "vizHeight", "partyLevel", "noFlash", "vinyl"].map((k) => [k, tag(k)])),
+      noFlashDisabled: d.querySelector('input[data-key="noFlash"]').disabled };
+  })()`);
+  try {
+    await W.load();
+    await W.js(`document.querySelector(".mirage-welcome")?.remove(); 1`);
+    await open();
+    let s = await dlg();
+    ok(s.auto === true && s.pressed === "" && !s.custom, "auto-settings: frische Installation steht auf „Automatisch“, kein Preset fest gewählt: " + JSON.stringify(s));
+    ok(/^(Voll|Ausgewogen|Leicht) – .{12,}/.test(s.line) && s.re, "auto-settings: Zeile mit Stufe und Grund, dazu „Neu messen“: " + s.line);
+    ok(s.pick === s.tier, "auto-settings: das gewählte Preset ist markiert: " + s.pick + " / " + s.tier);
+    for (const k of ["glass", "particles", "grain", "tilt", "vizBars", "canvas", "lyrSize", "lyrGap", "vizHeight", "partyLevel"]) ok(s.tags[k] === "auto", "auto-settings: „Auto“ an " + k + ": " + s.tags[k]);
+    ok(s.tags.noFlash === "" && s.tags.vinyl === "" && !s.noFlashDisabled, "auto-settings: „Keine Blitze“ und andere Schalter gehören nicht der Automatik");
+    // vor der Messung: sichere Mitte; nach der Messung (im Test ohne Grafikkarte) nennt die Zeile den Grund
+    if (/Messung/.test(s.line)) {
+      await until(() => W.js(`!!JSON.parse(localStorage.getItem("mirage:auto") || "{}").tier`), 30000, "auto-settings: die Messung läuft durch");
+      await wait(400);
+      await open();
+      s = await dlg();
+    }
+    const measured = await W.js(`JSON.parse(localStorage.getItem("mirage:auto") || "{}")`);
+    console.log("  auto-settings: Messung " + JSON.stringify(measured.m) + " → " + measured.score + " Punkte, " + measured.tier + " · Zeile: " + s.line);
+    ok(["light", "balanced", "full"].includes(measured.tier) && s.tier === measured.tier, "auto-settings: die Zeile zeigt die gemessene Stufe: " + s.tier + " / " + measured.tier);
+    ok(!/Messung folgt/.test(s.line), "auto-settings: nach der Messung steht der Grund da: " + s.line);
+    let st = await W.stored();
+    ok(st.preset === "auto" && st.presetBase === measured.tier, "auto-settings: gespeichert als Automatisch mit der Stufe als Rahmen: " + st.preset + "/" + st.presetBase);
+    await W.js(`document.querySelector('.mirage-settings details[data-group="perf"]').open = true; document.querySelector(".mirage-settings .m-scroll").scrollTop = 0; 1`);
+    await shot("auto-settings-1000x760");
+    // „Keine Blitze“ an: Automatik lässt es in Ruhe (auch nach „Neu messen“)
+    await W.js(`document.querySelector('.mirage-settings input[data-key="noFlash"]').click(); 1`);
+    await until(async () => (await W.stored()).noFlash === true, 2000, "auto-settings: Keine Blitze an");
+    await W.js(`document.querySelector(".mirage-settings .m-autoline-btn").click(); 1`);
+    await until(() => W.js(`(() => { const b = document.querySelector(".mirage-settings .m-autoline-btn"); return !!b && !b.disabled; })()`), 30000, "auto-settings: „Neu messen“ läuft durch");
+    st = await W.stored();
+    ok(st.noFlash === true && st.calm === false && st.preset === "auto", "auto-settings: „Keine Blitze“ bleibt an, Automatik bleibt: " + JSON.stringify({ n: st.noFlash, p: st.preset }));
+    // eigener Wert: Liedtext-Größe von Hand → gehört ab jetzt dem Menschen, mit Weg zurück
+    await W.js(`(() => { const r = document.querySelector('.mirage-settings input[data-key="lyrSize"]'); r.closest("details").open = true; r.value = "135"; r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); })(); 1`);
+    await until(async () => (await dlg()).tags.lyrSize === "own", 2000, "auto-settings: „Wieder automatisch“ an der Liedtext-Größe");
+    st = await W.stored();
+    ok(st.lyrSize === 135 && st.autoTouched.lyrSize === true && st.preset === "auto", "auto-settings: eigener Wert gemerkt, Automatik bleibt an: " + JSON.stringify({ l: st.lyrSize, t: st.autoTouched, p: st.preset }));
+    await W.js(`document.querySelector('.mirage-settings input[data-key="lyrSize"]').closest(".m-row").querySelector(".m-autoback").scrollIntoView({ block: "center" }); 1`);
+    await shot("auto-settings-own-1000x760");
+    await W.js(`document.querySelector('.mirage-settings input[data-key="lyrSize"]').closest(".m-row").querySelector(".m-autoback").click(); 1`);
+    await until(async () => (await dlg()).tags.lyrSize === "auto", 2000, "auto-settings: zurück an die Automatik");
+    st = await W.stored();
+    ok(st.lyrSize !== 135 && !st.autoTouched.lyrSize, "auto-settings: der Wert folgt wieder dem Plan: " + st.lyrSize);
+    // ein Preset-Schalter von Hand → „Eigene“ (wie bei jedem Preset), der Schalter „Automatisch“ geht aus
+    await W.js(`(() => { const c = document.querySelector('.mirage-settings input[data-key="tilt"]'); c.closest("details").open = true; c.click(); })(); 1`);
+    await until(async () => (await W.stored()).preset !== "auto", 2000, "auto-settings: Schalter angefasst → nicht mehr Automatisch");
+    s = await dlg();
+    st = await W.stored();
+    ok(s.auto === false && !s.line && Object.values(s.tags).every((v) => v !== "auto"), "auto-settings: ohne Automatik keine Marken und keine Zeile: " + JSON.stringify(s));
+    ok(["custom", "full", "balanced", "light"].includes(st.preset) && st.presetBase === measured.tier, "auto-settings: „Eigene“ im Rahmen der Stufe: " + st.preset + "/" + st.presetBase);
+    // wieder einschalten: Zeile und Marken sind zurück
+    await W.js(`document.querySelector(".mirage-settings input[data-auto]").click(); 1`);
+    s = await until(async () => { const x = await dlg(); return x.auto && x.line && x; }, 3000, "auto-settings: Automatik wieder an");
+    ok(s.tags.tilt === "auto" && (await W.stored()).preset === "auto", "auto-settings: wieder Automatisch: " + JSON.stringify(s.tags));
+    // aus über den Schalter: bleibt beim Preset der Stufe, am Aussehen ändert sich nichts
+    await W.js(`document.querySelector(".mirage-settings input[data-auto]").click(); 1`);
+    await until(async () => (await W.stored()).preset === measured.tier, 3000, "auto-settings: aus = festes Preset der Stufe");
+    ok((await dlg()).pressed === measured.tier, "auto-settings: das Preset ist jetzt fest gewählt");
+    ok(!W.errors.length, "auto-settings: Fehler in der Konsole:\n  " + W.errors.slice(0, 5).join("\n  "));
+  } finally {
+    W.win.destroy();
+  }
+}
+CASES.push(["auto-settings", autoSettings]);
+
 // Selbsttest des zweiten Versuchs: E2E_SELFTEST=1 E2E_ONLY=selftest-flaky,selftest-fail npm run test:games
 // (erwartet: selftest-flaky „[flaky: passed on retry]“, selftest-fail FEHLER, Ende mit Code 1)
 if (process.env.E2E_SELFTEST) {
@@ -3985,10 +4234,15 @@ app.whenReady().then(async () => {
 <div class="Root__main-view" id="main-view" style="position:fixed;inset:0 0 90px 280px;overflow:auto"><div style="height:260px"></div><div role="grid"></div></div>
 <footer><div data-testid="volume-bar"><button data-testid="volume-bar-toggle-mute-button"></button></div></footer>
 <script>${fake}<\/script>
-<script>localStorage.setItem("mirage:settings", ${JSON.stringify(JSON.stringify(SETTINGS))});localStorage.setItem("mirage:welcomed", "1");<\/script>
+<script>if (!localStorage.getItem("e2e:ownSettings")) { localStorage.setItem("mirage:settings", ${JSON.stringify(JSON.stringify(SETTINGS))}); localStorage.setItem("mirage:welcomed", "1"); }<\/script>
 <script>${theme.replace(/<\/script>/g, "<\\/script>")}<\/script></body></html>`;
   const srv = http.createServer((q, r) => {
     const u = q.url.split(/[?#]/)[0];
+    // leere Seite derselben Herkunft (Fälle mit eigenem Speicher bereiten ihn dort vor)
+    if (u === "/__blank") {
+      r.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      return r.end("<!doctype html><title>leer</title>");
+    }
     if (u === "/__theme") {
       r.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       return r.end(html);

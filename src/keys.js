@@ -30,6 +30,8 @@ const ACTIONS = {
   shuffle: () => free() && immersive.shuffle(),
   repeat: () => free() && immersive.repeat(),
   full: () => immersive.toggleFull(),
+  // 0: automatische Ansicht an/aus
+  autoView: () => immersive.toggleAutoView(),
   queue: () => immersive.toggleQueue(),
   // 1.27 actions: Song-Menü (auch Kontextmenü-Taste und Umschalt+F10 wie überall) und „Zu Playlist hinzufügen“
   song: () => immersive.songMenu(),

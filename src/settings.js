@@ -8,7 +8,10 @@ import { bridge } from "./bridge.js";
 import { immersive } from "./immersive.js";
 import { onSong, contextUri, albumUri, effectiveScheme } from "./song.js";
 import { currentItem } from "./player.js";
-import { PRESETS, PRESET_KEYS, COST, applyPreset, detectPreset } from "./perf.js";
+import { PRESETS, PRESET_KEYS, COST, applyPreset, detectPreset, look } from "./perf.js";
+// 1.35 Automatik: Schalter, Zeile mit Stufe und Grund, „Auto“-Marken an den Schaltern, Notiz für Bestandsnutzer
+import { auto } from "./autorun.js";
+import { autoRows, decorate, introNote } from "./autoui.js";
 import { recheckAll } from "./readability.js";
 import { diagnostics, reportUrl } from "./selectors.js";
 import { refreshRemote } from "./remote.js";
@@ -22,6 +25,8 @@ import { blockedBy } from "./settingsdeps.js";
 import { enableSpotifyCanvas } from "./lyrics.js";
 
 function applySettings() {
+  // 1.35 Automatik: stellt zuerst die Schalter nach dem geltenden Plan (tut nichts, wenn Automatik aus ist)
+  auto.sync();
   applyScheme(effectiveScheme());
   root.classList.toggle("mirage-vinyl", cfg.vinyl);
   root.classList.toggle("mirage-no-tilt", !cfg.tilt);
@@ -30,7 +35,7 @@ function applySettings() {
   root.classList.toggle("mirage-noflash", !!cfg.noFlash);
   root.classList.toggle("mirage-glass", cfg.glass);
   root.classList.toggle("mirage-lite", !!cfg.lite);
-  root.classList.toggle("mirage-rich", cfg.preset === "full");
+  root.classList.toggle("mirage-rich", look() === "full");
   root.classList.toggle("mirage-bright-adjust", cfg.bright !== 100);
   root.style.setProperty("--m-blur", cfg.blur + "px");
   root.style.setProperty("--m-bright", String(cfg.bright / 100));
@@ -270,6 +275,8 @@ function presetFill(b, k) {
   b.replaceChildren(el("b", "", name), meter, el("small", "", desc));
   return b;
 }
+// Knopfreihe mit Schlüssel (data-key): so finden Suche, „Bereich zurücksetzen“ und die Automatik sie
+const keyed = (key, x) => ((x.dataset.key = key), x);
 function seg(options, value, onPick) {
   // viele Wahlmöglichkeiten (Party-Stile): umbrechen statt aus dem Fenster zu laufen
   const s = el("div", options.length > 6 ? "m-seg is-wrap" : "m-seg");
@@ -362,10 +369,11 @@ function calmSwitch() {
   cb.checked = !!cfg.calm;
   cb.onchange = () => {
     if (cb.checked) {
-      const from = PRESETS[cfg.preset] ? cfg.preset : cfg.presetBase;
-      cfg.calmFrom = PRESETS[from] && from !== "calm" ? from : "balanced";
+      // (aus „Automatisch“ heraus geht „Ruhig aus“ auch wieder dorthin zurück)
+      const from = auto.isAuto() ? "auto" : PRESETS[cfg.preset] ? cfg.preset : cfg.presetBase;
+      cfg.calmFrom = (PRESETS[from] || from === "auto") && from !== "calm" ? from : "balanced";
       setPreset("calm");
-    } else setPreset(PRESETS[cfg.calmFrom] && cfg.calmFrom !== "calm" ? cfg.calmFrom : "balanced");
+    } else setPreset((PRESETS[cfg.calmFrom] || cfg.calmFrom === "auto") && cfg.calmFrom !== "calm" ? cfg.calmFrom : "balanced");
   };
   row.append(txt, cb);
   return row;
@@ -381,7 +389,15 @@ function playLevel() {
   });
   s.dataset.key = "lyrPlayLevel";
   s.setAttribute("aria-label", t("lyrPlayLevel"));
-  return field(t("lyrPlayLevel"), t("lyrPlayLevelHint"), s);
+  // 1.35: bei jedem Song oder nur dort, wo er glänzt (echte Wortzeiten in einer Sprache, die die Wortlogik kennt)
+  const w = seg(["always", "auto"].map((k) => [k, t("lyrPlayWhen_" + k)]), cfg.lyrPlayWhen === "auto" ? "auto" : "always", (k) => {
+    cfg.lyrPlayWhen = k;
+    save();
+    immersive.reloadLyrics();
+  });
+  w.dataset.key = "lyrPlayWhen";
+  w.setAttribute("aria-label", t("lyrPlayWhen"));
+  return [field(t("lyrPlayLevel"), t("lyrPlayLevelHint"), s), field(t("lyrPlayWhen"), t("lyrPlayWhenHint"), w)];
 }
 // Zahl mit eigenem Wort bei 0 („aus“, „beliebig viele“)
 const rangeZero = (key, max, zero) => range(key, 0, max, 1, "", null, (v) => v || t(zero));
@@ -505,6 +521,8 @@ function sectionReset(d, extra, after) {
     const title = d.querySelector("summary").textContent;
     if (!confirm(t("resetSectionConfirm").replace("{s}", title))) return;
     const keys = [...new Set([...[...d.querySelectorAll("[data-key]")].map((x) => x.dataset.key), ...(extra || [])])];
+    // 1.35: zurückgesetzte Werte gehören wieder der Automatik (falls sie an ist)
+    auto.untouch(keys);
     for (const k of keys) if (k in DEFAULTS) cfg[k] = DEFAULTS[k];
     if (keys.some((k) => PRESET_KEYS.includes(k))) detectPreset();
     save();
@@ -804,6 +822,8 @@ function render(box) {
     "perf",
     t("presetTitle"),
     true,
+    // 1.35: „Automatisch“ misst den Rechner und stellt alles darunter selbst; ein Klick auf ein Preset stellt fest ein
+    ...autoRows({ setPreset, again: () => render.again?.() }),
     field(t("presetPick"), t("presetHint"), presets, cfg.preset === "custom" && el("small", "m-note", t("presetCustom"))),
     field(t("eco"), t("ecoHint"), ecoSeg()),
     subhead(t("fpsHead")),
@@ -949,6 +969,8 @@ function render(box) {
       "viz",
       t("g_viz"),
       false,
+      // 1.35: der Immersiv-Modus wählt die passende Ansicht selbst (autoview.js)
+      toggle("autoView", () => immersive.autoView?.(cfg.autoView)),
       // einschalten schaltet Canvas auch in Spotify ein (sonst liefert Spotify für jeden Song „kein Canvas“)
       toggle("canvas", () => (cfg.canvas ? enableSpotifyCanvas().finally(() => immersive.refresh()) : immersive.refresh())),
       // Ausschnitt aufs Motiv (Standard aus; Bildanalyse bleibt am Rechner) – eingerückt unter „Canvas-Videos“
@@ -980,10 +1002,10 @@ function render(box) {
         },
         [t("partyFind"), t("partyFindNone")]
       )),
-      field(t("partyLevel"), t("partyLevelHint"), seg([1, 2, 3, 4, 5].map((n) => [n, t("partyLevel" + n)]), cfg.partyLevel, (k) => {
+      field(t("partyLevel"), t("partyLevelHint"), keyed("partyLevel", seg([1, 2, 3, 4, 5].map((n) => [n, t("partyLevel" + n)]), cfg.partyLevel, (k) => {
         cfg.partyLevel = k;
         save();
-      })),
+      }))),
       field(t("partyVenue"), null, seg(["auto", "club", "warehouse", "cellar", "jazzbar", "pub", "neon", "rooftop", "festival", "forest", "desert", "stadium", "beach", "skihut", "space", "cathedral", "hall", "home"].map((k) => [k, t("venue_" + k)]), cfg.partyVenue, (k) => {
         cfg.partyVenue = k;
         save();
@@ -1240,6 +1262,8 @@ function render(box) {
   box.replaceChildren(barEl, sayEl, scroll);
   bindFind(box);
   labelControls(box);
+  // 1.35 Automatik: „Auto“ an den Schaltern, die sie gerade stellt
+  decorate(box, () => render.again?.());
   applySearch(box);
   if (hadFocus) search.focus();
   // Neuaufbau: Gruppen genau so wie vorher – auch die von Haus aus offenen bleiben zu, wenn man sie zugeklappt hat
@@ -1338,6 +1362,8 @@ function welcome() {
   } catch { return; }
   setTimeout(() => tour(true), 5000);
 }
+// 1.35: wer Mirage schon hatte, bekommt „Automatisch“ einmal angeboten (autoui.js) – umgestellt wird nur auf Wunsch
+const offerAuto = () => introNote();
 // Einführung beim ersten Start: vier kurze Schritte – Farben, Immersiv-Modus, Party, Einstellungen.
 // Später jederzeit wieder unter „Teilen, sichern & Hilfe“.
 const TOUR = [
@@ -1489,4 +1515,4 @@ function coach() {
   draw();
 }
 
-export { applySettings, openSettings, welcome, tour, setPreset, setPerf, presetFill, ECO, GROUPS };
+export { applySettings, openSettings, welcome, offerAuto, tour, setPreset, setPerf, presetFill, ECO, GROUPS };
