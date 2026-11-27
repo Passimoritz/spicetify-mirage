@@ -15,6 +15,7 @@ import { LYRICSTYLE_TEXT } from "./i18n-lyricstyle.js";
 import { SUBGENRES_TEXT } from "./i18n-subgenres.js";
 import { WORDS_TEXT } from "./i18n-words.js";
 import { SETTINGSUI_TEXT } from "./i18n-settingsui.js";
+import { AUTO_TEXT } from "./i18n-auto.js";
 
 /* ---------------------------------------------------------------- Sprachen */
 // Fehlt eine Übersetzung, gilt Englisch – so funktioniert das Theme in jeder Sprache.
@@ -2734,6 +2735,7 @@ for (const [l, v] of Object.entries(LYRICSTYLE_TEXT)) if (I18N[l]) Object.assign
 for (const [l, v] of Object.entries(SUBGENRES_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(WORDS_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(SETTINGSUI_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
+for (const [l, v] of Object.entries(AUTO_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 const LANG = (() => {
   let l = "";
   try { l = S.Locale?.getLocale?.() || ""; } catch {}

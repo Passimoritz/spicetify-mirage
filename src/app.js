@@ -1,10 +1,10 @@
 import { S, failed, guard } from "./core.js";
 import { t } from "./i18n.js";
-import { applySettings, openSettings, welcome } from "./settings.js";
+import { applySettings, openSettings, welcome, offerAuto } from "./settings.js";
 import { immersive, ICON } from "./immersive.js";
 import { pageEnter } from "./pages.js";
 import { onSong, onPlayPause } from "./song.js";
-import { measure } from "./perf.js";
+import { auto } from "./autorun.js";
 import { nowPlayingCard } from "./share.js";
 import "./selectors.js";
 
@@ -77,6 +77,9 @@ guard("remote", () => import("./remote.js"));
   })();
 })();
 
+// Automatik (1.35): vor dem Songwechsel der App anmelden – was im Betrieb anfiel (Stufe, Akku, Fenstergröße), gilt
+// dann schon, wenn der neue Song aufgebaut wird. Misst einige Sekunden nach dem Start, wenn nötig.
+guard("auto", () => auto.start(applySettings));
 S.Player.addEventListener("songchange", () => guard("song", () => onSong(true)));
 S.Player.addEventListener("onplaypause", (e) => guard("playpause", () => onPlayPause(e)));
 
@@ -84,9 +87,8 @@ guard("settings", () => applySettings());
 guard("playpause", () => onPlayPause());
 guard("song", () => onSong(false));
 setTimeout(() => guard("pages", () => pageEnter()), 400);
-// zu langsamer Rechner: eine Leistungsstufe runter (einmal pro Start)
-guard("perf", () => measure(applySettings));
 guard("welcome", () => welcome());
+guard("autonote", () => offerAuto());
 // ist beim Start etwas ausgefallen: einmal sagen, welcher Teil – der Rest läuft
 setTimeout(() => {
   if (!failed.length) return;

@@ -76,10 +76,19 @@ const DEFAULTS = {
   // „Keine Blitze“ (lichtempfindliche Augen): kein Stroboskop, Blinder, Drop-Blitz, aufblitzender Liedtext –
   // überall, auch auf den Handys. Aus, außer das System bittet um weniger Bewegung
   noFlash: reducedMotion,
-  preset: "balanced",
+  // 1.35: „Automatisch“ misst den Rechner und stellt die Schalter selbst (auto.js). Standard für neue Installationen;
+  // wer Mirage schon hatte, behält seine Wahl und bekommt einmal eine kleine Notiz dazu (autoIntro, siehe unten)
+  preset: "auto",
   // Preset vor „Ruhig“: dahin geht der Schalter „Ruhig“ unter „Sicherheit & Komfort“ zurück
   calmFrom: "balanced",
   autoPerf: true,
+  // Automatik: was der Mensch selbst gestellt hat (Schlüssel → true) und was Automatik zuletzt schrieb (Schlüssel → Wert)
+  autoTouched: {},
+  autoSet: {},
+  // „new“: neu installiert (Automatik ab Werk) · „ask“: Bestand, Notiz steht noch aus · „yes“/„no“/„seen“: beantwortet
+  autoIntro: "new",
+  // Immersiv-Modus wählt die passende Ansicht selbst (autoview.js)
+  autoView: true,
   lyrSize: 100,
   lyrGap: 100,
   translate: false,
@@ -93,6 +102,8 @@ const DEFAULTS = {
   lyrPlayful: false,
   // Stärke des verspielten Stils: "subtle" (nur Größe, Stärke, Farbe, wenig Bewegung) · "playful" · "wild" (alles)
   lyrPlayLevel: "playful",
+  // wann der verspielte Stil gilt, wenn er an ist: "always" (jeder Song) · "auto" (nur mit echten Wortzeiten, autoview.js)
+  lyrPlayWhen: "auto",
   font: "outfit",
   lyricPicks: {},
   // „Nicht der richtige Liedtext“: je Song die abgelehnten Ergebnisse (Quelle oder Quelle:Kennung)
@@ -262,12 +273,27 @@ function cleanSettings(d) {
 }
 let cfg = { ...DEFAULTS };
 try {
-  const saved = cleanSettings(JSON.parse(localStorage.getItem(KEY) || "{}")) || {};
+  const raw = localStorage.getItem(KEY);
+  const saved = cleanSettings(JSON.parse(raw || "{}")) || {};
   if ("scheme" in saved && saved.schemeCfg !== (S.Config?.color_scheme || "")) {
     delete saved.scheme;
     delete saved.dynamic;
   }
   cfg = { ...DEFAULTS, ...saved };
+  // 1.35 Automatik: wer Mirage schon hatte (gespeicherte Einstellungen oder die Einführung schon gesehen), behält,
+  // was bisher Standard war – nichts stellt sich still um. Die Notiz (autoui.js) bietet Automatik einmal an.
+  // Einmalig (Merker auto135); eine frische Installation speichert ihren Stand gleich, damit sie beim zweiten Start
+  // nicht selbst als Bestand gilt (die Einführung ist dann schon gesehen, gespeichert wäre sonst noch nichts).
+  if (!saved.auto135) {
+    const had = raw !== null || !!localStorage.getItem("mirage:welcomed");
+    cfg.auto135 = true;
+    if (had) {
+      if (!("autoIntro" in saved)) cfg.autoIntro = "ask";
+      if (!("preset" in saved)) cfg.preset = reducedMotion ? "calm" : "balanced";
+      if (!("autoView" in saved)) cfg.autoView = false;
+      if (!("lyrPlayWhen" in saved)) cfg.lyrPlayWhen = "always";
+    } else localStorage.setItem(KEY, JSON.stringify(cfg));
+  }
   // Party: Kamerafahrten, Kameraschnitte und 3D-Tiefe sind entfernt (das ständige Zoomen und Verschieben störte),
   // die Kamera-Stöße einmalig für alle aus – wer sie will, schaltet sie in den Einstellungen wieder ein
   cfg.partyCamera = cfg.partyCuts = cfg.partyDepth = false;

@@ -55,6 +55,9 @@ import { planSteps, paintSteps, beatPhase, sungAt, leadPad, PRE_MS, notePose, no
 import { meaningColors, colorRule, noteRing } from "./lyriccolor.js";
 import { loadPlayfulFonts } from "./fonts.js";
 import { lowpass, lowpassHue, fpsDivisor, refreshFrom } from "./fxenv.js";
+// 1.35 Automatik: Bildabstände für die Regelung, automatische Ansicht, verspielter Stil nur wo er glänzt
+import { auto } from "./autorun.js";
+import { chooseView, itemKind, lyricKind, playfulFor, PAUSE_CLOCK_MS, MIX_MIN_W } from "./autoview.js";
 
 // Der Immersiv-Modus ist in jedem Schema dunkel: im hellen Schema die Leitfarben für dunklen Grund
 const imPalette = () => (root.classList.contains("mirage-light") ? darkGround(palette()) : palette());
@@ -230,8 +233,8 @@ Probe-FX: ${pfx}`;
       <div class="m-im-drag" aria-hidden="true"></div>
       <div class="m-im-top">
         <button class="m-im-close" type="button">${ICON.back}<span class="m-l"></span><kbd>ESC</kbd></button>
-        <div class="m-im-tabs" role="tablist"><span class="m-im-ind"></span>
-          ${MODES.map(([k], i) => `<button type="button" role="tab" data-mode="${k}" title="${i + 1}"></button>`).join("")}
+        <div class="m-im-tabs"><span class="m-im-ind"></span><button type="button" class="m-im-auto" aria-pressed="false" aria-keyshortcuts="0">${ICON.sparkle}<span></span></button>
+          <div class="m-im-tablist" role="tablist">${MODES.map(([k], i) => `<button type="button" role="tab" data-mode="${k}" title="${i + 1}"></button>`).join("")}</div>
         </div>
         <div class="m-im-actions">
           <button type="button" class="m-im-sm m-im-cvbtn" hidden aria-pressed="false">${ICON.film}</button>
@@ -291,7 +294,10 @@ Probe-FX: ${pfx}`;
       <div class="m-im-keys" role="dialog" hidden></div>`;
     document.body.append(el);
     el.querySelector(".m-im-close .m-l").textContent = t("back");
-    el.querySelectorAll(".m-im-tabs button").forEach((b, i) => (b.textContent = t(MODES[i][1])));
+    el.querySelectorAll(".m-im-tablist button").forEach((b, i) => (b.textContent = t(MODES[i][1])));
+    // 1.35: „Auto“ – die Ansicht wählt sich selbst (Taste 0); ein Klick auf eine Ansicht legt sie fest
+    el.querySelector(".m-im-auto span").textContent = t("tabAuto");
+    el.querySelector(".m-im-auto").onclick = () => toggleAutoView();
     /* === 1.27 views: Uhr-Reiter als Symbol, Album-Spalte und Uhr-Ebene === */
     const ckTab = el.querySelector('.m-im-tabs button[data-mode="clock"]');
     ckTab.innerHTML = `${UI.clock}<span class="m-sr"></span>`;
@@ -506,7 +512,7 @@ Probe-FX: ${pfx}`;
     el.querySelector(".m-im-prev").onclick = () => free() && PLR.back();
     el.querySelector(".m-im-next").onclick = () => free() && PLR.next();
     q.play.onclick = () => free() && PLR.togglePlay();
-    el.querySelectorAll(".m-im-tabs button").forEach((b) => (b.onclick = () => setMode(b.dataset.mode, true)));
+    el.querySelectorAll(".m-im-tablist button").forEach((b) => (b.onclick = () => setMode(b.dataset.mode, true)));
     el.querySelector(".m-im-bar").onclick = (e) => {
       if (!free()) return;
       const r = e.currentTarget.getBoundingClientRect();
@@ -540,7 +546,7 @@ Probe-FX: ${pfx}`;
       lastBeatIdx = -1;
       if (el.dataset.mode === "party") party.prepare(currentItem()).then(updateKicker);
       else updateKicker();
-      if (cfg.lyrPlayful && lyr?.synced) playfulSoon(lyrToken);
+      if (playWanted() && lyr?.synced) playfulSoon(lyrToken);
     });
   }
 
@@ -549,7 +555,7 @@ Probe-FX: ${pfx}`;
   let lastFocus = null, keysFrom = null, sideFrom = null, said = "";
   function a11y() {
     el.setAttribute("aria-modal", "true");
-    const tabs = el.querySelector(".m-im-tabs");
+    const tabs = el.querySelector(".m-im-tablist");
     tabs.setAttribute("aria-label", t("a11yViews"));
     tabs.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-keyshortcuts", String(i + 1)));
     // Reiter: Pfeiltasten wechseln die Ansicht (keys.js spult hier nicht), nur der aktive liegt in der Tab-Reihenfolge
@@ -885,7 +891,9 @@ Probe-FX: ${pfx}`;
   // Wechsel alle 160 ms, dazwischen gewünschte sammeln sich – der letzte gewinnt. Jeder Wechsel baut Spalten, Liedtext
   // und Leinwand um (bis 40 ms); ungebremst stauten sich die Bilder, und die Ansicht hing hinter den Tasten her.
   let modeT = 0, modeAt = -1e9, modeNext = null;
-  function setMode(mode, animate) {
+  function setMode(mode, animate, byAuto) {
+    // 1.35: von Hand gewählt (Reiter, Tasten 1–6, Knöpfe) – die automatische Ansicht hält sich ab jetzt heraus
+    if (animate && !byAuto) avPin();
     if (animate && isOpen() && !stillMotion()) {
       const left = modeAt + 160 - performance.now();
       if (left > 0 || modeT) {
@@ -894,7 +902,7 @@ Probe-FX: ${pfx}`;
           modeT = 0;
           const m = modeNext;
           modeNext = null;
-          if (m) setMode(m, true);
+          if (m) setMode(m, true, true);
         }, Math.max(0, left));
         return;
       }
@@ -914,8 +922,9 @@ Probe-FX: ${pfx}`;
       el.dataset.mode = mode;
       vizRect.r = null;
       vizMoveUntil = performance.now() + 1000;
-      el.querySelectorAll(".m-im-tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
-      el.querySelectorAll(".m-im-tabs button").forEach((b) => (b.tabIndex = b.dataset.mode === mode ? 0 : -1));
+      el.querySelectorAll(".m-im-tablist button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
+      el.querySelectorAll(".m-im-tablist button").forEach((b) => (b.tabIndex = b.dataset.mode === mode ? 0 : -1));
+      avSync();
       placeIndicator();
       updateKicker();
       if (LYR.has(mode)) loadLyrics();
@@ -1110,6 +1119,9 @@ Probe-FX: ${pfx}`;
   // gleichzeitige Aufrufe für denselben Song (Ansicht wechseln + Songwechsel) beide ihre
   // Übersetzung an – die stand dann doppelt da.
   let lyrToken = 0;
+  // 1.35: gilt der verspielte Stil für diesen Liedtext? Schalter an und – bei „nur wo er glänzt“ (cfg.lyrPlayWhen) –
+  // echte Wortzeiten in einer Sprache, die die Wortlogik kennt (autoview.js). lyricstyle.js bleibt, wie es ist.
+  const playWanted = (l = lyr) => playfulFor(cfg.lyrPlayful, cfg.lyrPlayWhen, l);
   // Kein Text oder ein Instrumental: nur ein leises Zeichen neben dem Titel (in allen Ansichten),
   // die Erklärung und die nächsten Schritte erscheinen beim Drüberfahren
   let lyrStateToken = 0, lyrStateUri = "";
@@ -1576,7 +1588,7 @@ Probe-FX: ${pfx}`;
     const karaoke = cfg.karaoke && got.synced;
     el.classList.toggle("is-karaoke", karaoke);
     // [playful] der verspielte Stil braucht die Wörter einzeln – auch ohne Karaoke-Füllung
-    const split = karaoke || (!!cfg.lyrPlayful && got.synced);
+    const split = karaoke || (playWanted(got) && got.synced);
     q.lyrics.classList.toggle("is-unsynced", !got.synced);
     const frag = document.createDocumentFragment();
     if (!got.synced) {
@@ -1631,7 +1643,7 @@ Probe-FX: ${pfx}`;
     // Leerlaufzeiten – ein langer Wort-für-Wort-Text baute sonst alle Zeilen und Wörter im selben Bild
     // [playful] Zeilen mit einzeln gesetzten Wörtern sind im Layout teurer (Party-Messung: 24 Zeilen am Stück ~46 ms):
     // kleinere Häppchen
-    const playLines = !!cfg.lyrPlayful && got.synced, stepN = playLines ? 6 : LINES_STEP;
+    const playLines = playWanted(got) && got.synced, stepN = playLines ? 6 : LINES_STEP;
     const first = Math.min(got.lines.length, Math.max(i0, 0) + (playLines ? 8 : LINES_FIRST));
     for (let i = 0; i < first; i++) frag.append(mkLine(got.lines[i], i));
     // mitten in einer Gleitfahrt: die (noch leere) Fläche bleibt genau dort stehen, wo sie gerade ist
@@ -1846,7 +1858,7 @@ Probe-FX: ${pfx}`;
     if (fresh) playfulKey = null;
     const run = () => {
       if (token !== lyrToken || !q.lyrics) return;
-      const on = !!cfg.lyrPlayful && !!lyr?.synced && !!lyr.lines?.length;
+      const on = playWanted() && !!lyr?.synced && !!lyr.lines?.length;
       const level = ["subtle", "wild"].includes(cfg.lyrPlayLevel) ? cfg.lyrPlayLevel : "playful";
       q.lyrics.classList.toggle("is-playful", on);
       el.classList.toggle("is-plyr", on);
@@ -1872,7 +1884,7 @@ Probe-FX: ${pfx}`;
         playSlices(paintSteps(box.children, plan, words, active >= 0 ? active : lineAt(lyr.lines, songPos(performance.now()), -2)), ok, () => whenIdle(() => ok() && placeSoon("glide"), 300), true);
       });
     };
-    if (!cfg.lyrPlayful) return run();
+    if (!playWanted()) return run();
     if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 400 });
     else setTimeout(run, 120);
   }
@@ -1880,7 +1892,7 @@ Probe-FX: ${pfx}`;
   // malen (Buchstaben und Wortbilder weg bzw. wieder da, Vorlauf 0 bzw. wieder an) – playfulSoon tut nichts, wenn sich
   // nichts geändert hat (Schlüssel aus Liedtext, Analyse, Stufe, Stillstand)
   function playfulRestyle() {
-    if (!el || !cfg.lyrPlayful || !lyr?.synced || !playfulKey) return;
+    if (!el || !playWanted() || !lyr?.synced || !playfulKey) return;
     const level = ["subtle", "wild"].includes(cfg.lyrPlayLevel) ? cfg.lyrPlayLevel : "playful";
     if (playfulKey.still === (stillMotion() || !!cfg.noFlash) && playfulKey.level === level && playfulKey.ex === explicitMode()) return;
     playfulSoon(lyrToken);
@@ -1892,6 +1904,8 @@ Probe-FX: ${pfx}`;
   // einzelnen Wörtern neu aufgebaut (derselbe Text, kein neues Laden). → neuer Zustand
   function togglePlayful() {
     cfg.lyrPlayful = !cfg.lyrPlayful;
+    // 1.35: von Hand eingeschaltet bei einem Song, den „nur wo er glänzt“ ausließe: der Wunsch geht vor (ab jetzt jeder Song)
+    if (cfg.lyrPlayful && lyr?.synced && !playWanted()) cfg.lyrPlayWhen = "always";
     save();
     if (!el || !isOpen() || !lyr?.synced || !LYR.has(el.dataset.mode)) return cfg.lyrPlayful;
     if (!cfg.lyrPlayful) {
@@ -2285,7 +2299,7 @@ Probe-FX: ${pfx}`;
       // [playful] die alte Zeile gibt ihre gesungenen Wörter frei (kommt man zurück, landen sie wieder)
       if (playOn) for (const w of words[was] || []) if (w.on) w.el.classList.remove("is-sung"), (w.on = false);
       activeEl = lines[i] || null;
-      playOn = !!activeEl && !!cfg.lyrPlayful && q.lyrics.classList.contains("is-playful");
+      playOn = !!activeEl && playWanted() && q.lyrics.classList.contains("is-playful");
       // [playful] die vorbereitete Zeile ist jetzt die aktive (ihre schon gesungenen Wörter bleiben gelandet)
       if (playPre === i) {
         activeEl?.classList.remove("is-pnext");
@@ -2345,7 +2359,7 @@ Probe-FX: ${pfx}`;
     }
     pend?.after?.();
     // [playful] Einsätze mit Vorlauf und die vorbereitete nächste Zeile
-    if (cfg.lyrPlayful && q.lyrics.classList.contains("is-playful")) {
+    if (playWanted() && q.lyrics.classList.contains("is-playful")) {
       playTick(i, pos, lines);
       if (activeEl) playBeat(activeEl, pos);
     }
@@ -3702,9 +3716,10 @@ Probe-FX: ${pfx}`;
   // und die Zeit. Statt 60 Bildern pro Sekunde reichen dann 4 – den Balken schiebt der Browser dazwischen weich
   // weiter (Übergang in user.css, .m-sparse). Maus, Taste, Play, Ansichtswechsel → kick() → sofort wieder jedes Bild.
   const SPARSE_MS = 250;
-  let sparseT = 0, sparseFill = -1;
+  let sparseT = 0, sparseFill = -1, paceOk = false;
   function kick() {
     restAt = performance.now() + REST;
+    if (!raf) paceOk = false;
     clearTimeout(sparseT);
     sparseT = 0;
     if (!raf && isOpen() && !clockStill(performance.now())) raf = requestAnimationFrame(frame);
@@ -3739,6 +3754,8 @@ Probe-FX: ${pfx}`;
     } else if (fpsCap && now - lastDraw < 1000 / fpsCap - 3) return;
     sinceDraw = 0;
     const fdt = Math.min(0.1, lastDraw ? (now - lastDraw) / 1000 : 0.016);
+    // 1.35 Automatik: echter Abstand gegen den Soll-Abstand (nicht nach dem sparsamen Cover-Takt, nicht ohne bekannte Rate)
+    if (paceOk && lastDraw && (hzNow || fpsCap)) auto.pace(now, now - lastDraw, hzNow ? (div * 1000) / hzNow : 1000 / fpsCap);
     lastDraw = now;
     coverMotion(fdt, fpsCap && hzNow ? hzNow / div : fpsCap);
     if (sizeKey !== sizeKeyNow()) sizeCanvas();
@@ -3805,6 +3822,7 @@ Probe-FX: ${pfx}`;
       q.wrap.style.scale = "";
       lastPulse = "";
     }
+    paceOk = !sparse;
     if (sparse) {
       cancelAnimationFrame(raf);
       raf = 0;
@@ -3855,10 +3873,11 @@ Probe-FX: ${pfx}`;
     applyCanvas();
     if (side === "menu") rebuildMenu();
   }
-  let canvasToken = 0, canvasUrl = null, canvasAsked = null;
+  let canvasToken = 0, canvasUrl = null, canvasAsked = null, canvasBusy = false;
   async function setCanvas(item) {
     const token = ++canvasToken;
     canvasUrl = null;
+    canvasBusy = true;
     applyCanvas();
     const want = cfg.canvas && !cfg.calm;
     // AV1-Fassung: im leichten Modus die kleinere (spart Decoder und Speicher)
@@ -3871,6 +3890,7 @@ Probe-FX: ${pfx}`;
     if (!url && want && canvasFresh()) url = await canvasAfterEnable(item?.uri, maxW);
     if (token !== canvasToken) return;
     canvasUrl = url;
+    canvasBusy = false;
     applyCanvas();
     if (side === "menu") rebuildMenu();
   }
@@ -4329,6 +4349,116 @@ Probe-FX: ${pfx}`;
   }
   /* === end actions === */
 
+  /* === 1.35 automatische Ansicht: wann entschieden wird (WAS entschieden wird, steht in autoview.js) === */
+  // avOn: läuft sie in dieser Sitzung (Anfangswert cfg.autoView; ein Griff zu einem Reiter oder den Tasten 1–6 legt die
+  // Ansicht fest, „Auto“ oder die Taste 0 gibt sie zurück) · avMem: Gedächtnis des Entscheiders zwischen den Songs
+  // avLyr: Stand des Liedtexts für den laufenden Song ("pending", bis die Suche fertig ist)
+  let avOn = null, avMem = {}, avUri = "", avLyr = "pending", avWatch = null, avTry = 0, avFirst = false, avPauseT = 0, avPausedAt = 0;
+  function avSync() {
+    const b = el?.querySelector(".m-im-auto");
+    if (!b) return;
+    const name = t(MODES.find(([k]) => k === el.dataset.mode)?.[1] || "tabCover");
+    const label = t(avOn ? "autoViewOn" : "autoViewOff").replace("{v}", name);
+    b.setAttribute("aria-pressed", String(!!avOn));
+    b.setAttribute("aria-label", label);
+    b.title = label + " · 0";
+    // die Marke am Reiter-Balken zeigt, welche Ansicht die Automatik gerade nutzt
+    el.classList.toggle("is-av", !!avOn);
+  }
+  function avStop() {
+    avWatch?.();
+    avWatch = null;
+    clearTimeout(avTry);
+  }
+  function avPin() {
+    if (!avOn) return;
+    avOn = false;
+    avStop();
+    clearTimeout(avPauseT);
+    avSync();
+  }
+  function avOpen() {
+    if (avOn === null) avOn = !!cfg.autoView;
+    // frisch geöffnet: gleich die passende Ansicht (ohne Zögern); eine Pause zählt erst ab jetzt
+    avFirst = true;
+    avUri = "";
+    avPausedAt = 0;
+  }
+  function avDecide() {
+    if (!el || !avOn || !isOpen()) return;
+    const item = currentItem();
+    const r = chooseView({
+      on: true, pinned: false, current: el.dataset.mode, kind: itemKind(item), lyrics: avLyr, first: avFirst,
+      analysis: audio.uri === item?.uri && !!audio.data && !audio.data.synthetic,
+      canvas: !!canvasUrl && !!cfg.canvas && !!cfg.canvasShow && !cfg.calm,
+      wide: innerWidth >= MIX_MIN_W,
+      pausedMs: avPausedAt && !PLR.isPlaying() ? performance.now() - avPausedAt : 0,
+    }, avMem);
+    avMem = r.mem;
+    if (r.why !== "pending" && r.why !== "paused") avFirst = false;
+    // noch nicht eingeblendet (gerade geöffnet): ohne Gleitfahrt, die Ebene erscheint gleich in der passenden Ansicht
+    if (r.mode !== el.dataset.mode) setMode(r.mode, el.classList.contains("is-on"), true);
+  }
+  // je Song einmal: sobald zeitgenauer Text da ist oder die Suche fertig – eine bessere Quelle, die eine Sekunde später
+  // kommt, wechselt die Ansicht nicht noch einmal. Taktdaten (für den Mix) und das Canvas-Video dürfen noch 1,5 s nachkommen.
+  function avSong(item) {
+    const uri = item?.uri || "";
+    if (!avOn || uri === avUri) return;
+    avUri = uri;
+    avStop();
+    avLyr = "pending";
+    if (itemKind(item) !== "music") return avDecide();
+    let t0 = 0;
+    const go = () => {
+      if (uri !== avUri) return;
+      const needAudio = avLyr === "synced" && innerWidth >= MIX_MIN_W && !(audio.uri === uri && audio.data);
+      const needCanvas = avLyr !== "synced" && cfg.canvas && cfg.canvasShow && canvasBusy;
+      if ((needAudio || needCanvas) && performance.now() - t0 < 1500) return void (avTry = setTimeout(go, 200));
+      avDecide();
+    };
+    avWatch = watchLyrics(uri, (got, fin) => {
+      if (uri !== avUri || avLyr !== "pending") return;
+      const k = lyricKind(got, fin);
+      if (k === "pending") return;
+      avLyr = k;
+      t0 = performance.now();
+      go();
+    });
+  }
+  // Pause: nach PAUSE_CLOCK_MS übernimmt die Uhr; beim Weiterspielen zurück zur Ansicht davor
+  function avPlay() {
+    clearTimeout(avPauseT);
+    if (!avOn || !el) return;
+    if (PLR.isPlaying()) {
+      avPausedAt = 0;
+      if (el.dataset.mode === "clock" && avMem.back) avDecide();
+      return;
+    }
+    if (!avPausedAt) avPausedAt = performance.now();
+    avPauseT = setTimeout(avDecide, Math.max(0, avPausedAt + PAUSE_CLOCK_MS - performance.now()) + 50);
+  }
+  // Einstellung „Automatische Ansicht“ oder der Knopf „Auto“: an = gleich neu entscheiden
+  function avSet(on) {
+    if (!el) return;
+    avOn = !!on;
+    avFirst = true;
+    avUri = "";
+    avStop();
+    avSync();
+    if (avOn && isOpen()) {
+      avSong(currentItem());
+      avPlay();
+    }
+  }
+  function toggleAutoView() {
+    if (!el || !isOpen()) return;
+    avSet(!avOn);
+    imToast(t(avOn ? "autoViewToastOn" : "autoViewToastOff"), [], 1800);
+  }
+  // Fensterbreite geändert: die Reiter werden schmaler bzw. breiter („Auto“ zeigt klein nur sein Zeichen) – der Balken rückt nach
+  addEventListener("resize", () => el && isOpen() && requestAnimationFrame(placeIndicator));
+  /* === end automatische Ansicht === */
+
   function refresh() {
     if (!el) return;
     kick();
@@ -4336,6 +4466,8 @@ Probe-FX: ${pfx}`;
     const item = currentItem();
     setCover(item);
     setCanvas(item);
+    // 1.35: automatische Ansicht – einmal je Song, sobald die Liedtext-Suche fertig ist
+    avSong(item);
     // 1.27 polish: ändert der neue Titel die Höhe des Titelblocks (eine Zeile mehr oder weniger), gleiten Kicker,
     // Leiste und Knöpfe an ihren neuen Platz, statt um eine Zeilenhöhe zu springen (FLIP, nur sichtbar offen)
     const title = titleOf(item) || t("nothing"), artist = artistOf(item);
@@ -4777,7 +4909,8 @@ Probe-FX: ${pfx}`;
     // „Eigene“ (einzelne Schalter geändert) steht statt des Hinweises unter der Überschrift
     const hint = document.createElement("p");
     hint.className = "m-im-side-note";
-    hint.textContent = t(cfg.preset === "custom" ? "presetCustom" : "perfQuickHint");
+    // 1.35: mit „Automatisch“ steht hier die gewählte Stufe mit ihrem Grund (ein Klick auf ein Preset stellt fest ein)
+    hint.textContent = auto.isAuto() ? `${t("preset_auto")}: ${auto.line().text}` : t(cfg.preset === "custom" ? "presetCustom" : "perfQuickHint");
     body.append(hint);
     q.menuParty = el.dataset.mode === "party";
     const seg = document.createElement("div");
@@ -5746,8 +5879,12 @@ Probe-FX: ${pfx}`;
     fadingOut = false;
     if (!quick) {
       if (!el) build();
+      // 1.35 Automatik: Größen für Liedtext und Visualizer nach Fenster und Abstand (vor dem Aufbau, ohne Sprung)
+      auto.fit(true);
+      avOpen();
       sizeCanvas();
       setMode(cfg.imMode, false);
+      avPlay();
       styleLyrics();
       refresh();
       setHaze(lastHaze);
@@ -5830,13 +5967,13 @@ Probe-FX: ${pfx}`;
     }, FADE_MS);
   }
   const isOpen = () => !!el && (showing || el.classList.contains("is-on"));
-  const playState = () => el && (kick(), clockView.playing(), (q.play.innerHTML = PLR.isPlaying() ? ICON.pause : ICON.play), playLabel());
+  const playState = () => el && (kick(), avPlay(), clockView.playing(), (q.play.innerHTML = PLR.isPlaying() ? ICON.pause : ICON.play), playLabel());
   const seekBy = (ms) => PLR.seek(clamp((PLR.getProgress() || 0) + ms, 2, PLR.getDuration() || 2));
   const volBy = (d) => { S.Player.setVolume(clamp((S.Player.getVolume?.() ?? 1) + d, 0, 1)); setTimeout(syncState, 80); };
   return {
     // von außen (Einstellungen) nur bei offener Ebene: sonst startete z. B. das Canvas-Video unsichtbar und liefe weiter
     open, close, toggle: () => (isOpen() ? close() : open()), isOpen, refresh: () => isOpen() && refresh(), setMode, playState, updateKicker, setHaze, prebake: (src) => src && bake(src),
-    seekBy, volBy, toggleFull, toggleKeys, dismiss, confetti, perfMenu, toggleQueue: () => el && showSide(side === "queue" ? null : "queue"), styleLyrics: () => el && styleLyrics(), reloadLyrics: () => { lyrUri = ""; lyrGate.reset(); el && LYR.has(el.dataset.mode) && loadLyrics(); }, toggleTiming, togglePlayful, timingKey, like: () => q.like?.click(), shuffle: () => q.shuffle && !q.shuffle.hidden && q.shuffle.click(), repeat: () => q.repeat && !q.repeat.hidden && q.repeat.click(),
+    seekBy, volBy, toggleFull, toggleKeys, dismiss, confetti, perfMenu, toggleAutoView, autoView: (on) => avSet(on), autoViewState: () => ({ on: avOn, mem: avMem }), toggleQueue: () => el && showSide(side === "queue" ? null : "queue"), styleLyrics: () => el && styleLyrics(), reloadLyrics: () => { lyrUri = ""; lyrGate.reset(); el && LYR.has(el.dataset.mode) && loadLyrics(); }, toggleTiming, togglePlayful, timingKey, like: () => q.like?.click(), shuffle: () => q.shuffle && !q.shuffle.hidden && q.shuffle.click(), repeat: () => q.repeat && !q.repeat.hidden && q.repeat.click(),
     // 1.27 views: Zustand der Album-Spalte (Tests)
     albumState: () => album.state,
     // 1.27 actions: Taste M (Song-Menü) und A (Zu Playlist hinzufügen); per Tastatur liegt der Fokus gleich auf der ersten Zeile
