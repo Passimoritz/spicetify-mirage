@@ -58,6 +58,7 @@ function autoRows({ setPreset, again }) {
 
 // Zeilen kennzeichnen, die Automatik gerade stellt, und merken, wenn der Mensch eine davon selbst anfasst
 const bound = new WeakSet();
+let liveOff = null;
 function decorate(box, again) {
   if (!bound.has(box)) {
     bound.add(box);
@@ -72,7 +73,11 @@ function decorate(box, again) {
     box.addEventListener("change", on, true);
     box.addEventListener("click", on, true);
     // Stufe im Betrieb gewechselt oder Messung fertig: der offene Dialog zieht nach; geschlossen meldet er sich ab
-    const live = () => (box.isConnected ? again() : document.removeEventListener("mirage:auto", live));
+    // höchstens EIN Listener – der des zuletzt geöffneten Dialogs (wie livePanel in settings.js): sonst hielte jedes
+    // Öffnen der Einstellungen den ganzen alten Dialogbaum fest, bis irgendwann wieder „mirage:auto“ feuert
+    liveOff?.();
+    const live = () => (box.isConnected ? again() : liveOff?.());
+    liveOff = () => (document.removeEventListener("mirage:auto", live), (liveOff = null));
     document.addEventListener("mirage:auto", live);
   }
   for (const x of box.querySelectorAll(".m-auto-tag, .m-autoback")) x.remove();
