@@ -19,6 +19,7 @@
     "check:spotify": "node tools/check-spotify.js",
     "check:selectors": "node tools/check-selectors.js",
     "ui:shots": "electron tools/ui-harness/run.js",
+    "check:visual": "electron tools/ui-harness/watch.js",
     "check:i18n": "node tools/i18n-missing.js",
     "icons": "node tools/build-icons.js",
     "check:emoji": "node tools/check-emoji.js",

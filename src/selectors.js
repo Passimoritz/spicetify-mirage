@@ -1,5 +1,6 @@
 import { S, root, VERSION, errors, failed, remote } from "./core.js";
 import { t } from "./i18n.js";
+import { sideReport } from "./sidewatch.js";
 
 /* ---------------------------------------------------------------- Spotify-Selektoren */
 // Alle Stellen, an denen Mirage Spotifys Oberfläche findet, an EINEM Ort. Ändert Spotify
@@ -118,7 +119,8 @@ setTimeout(() => {
 }, (updated ? 3 : 20) * 60e3);
 
 // Kurztext für Fehlerberichte (Feld „Diagnose“ im Issue-Formular)
-const diagnostics = () =>
+// full = false: ohne die Aufnahmen des Seitenleisten-Wächters (nur eine Zeile) – für die Adresse von „Problem melden“
+const diagnostics = (full = true) =>
   [
     `Mirage ${VERSION}`,
     `Spotify ${spotifyVersion || "?"}`,
@@ -131,10 +133,11 @@ const diagnostics = () =>
     `scheme: ${root.dataset.mScheme || "?"} · page: ${root.dataset.mPage || "?"}`,
     `ua: ${navigator.userAgent.replace(/.*(Chrome\/[\d.]+).*/, "$1")}`,
     `errors: ${errors.length ? errors.slice(-5).map((e) => String(e).replace(/(file|https?):\/\/\S+/g, "…").slice(0, 160)).join(" | ") : "none"}`,
+    sideReport(full),
   ].join("\n");
 // „Problem melden“: ein vorausgefülltes GitHub-Issue mit der Diagnose (keine persönlichen Daten darin)
 const reportUrl = () =>
   "https://github.com/Passimoritz/spicetify-mirage/issues/new?" +
-  new URLSearchParams({ template: "bug-after-spotify-update.yml", title: `[Bug] Spotify ${spotifyVersion || "?"} · Mirage ${VERSION}`, diagnostics: diagnostics() }).toString();
+  new URLSearchParams({ template: "bug-after-spotify-update.yml", title: `[Bug] Spotify ${spotifyVersion || "?"} · Mirage ${VERSION}`, diagnostics: diagnostics(false) }).toString();
 
 export { SEL, CRITICAL, health, checkHealth, diagnostics, reportUrl, spotifyVersion, prevSpotify, handOffUpdateNote };
