@@ -9,6 +9,7 @@ const { app, BrowserWindow, session, net } = require("electron");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
+const { loadXpui } = require("./xpui.js");
 
 const REPO = path.join(__dirname, "..", "..");
 const arg = (name, def) => {
@@ -25,6 +26,10 @@ const THEME = path.resolve(arg("theme", path.join(REPO, "Mirage", "theme.js")));
 const CSS = path.resolve(arg("css", path.join(REPO, "Mirage", "user.css")));
 const XPUI = arg("xpui", path.join(process.env.APPDATA || "", "Spotify", "Apps", "xpui"));
 const SETTINGS = JSON.parse(arg("settings", "{}"));
+// frisch entpacktes xpui.spa (nächtlicher Lauf): Spicetifys Namensliste macht aus den Zufallsnamen die lesbaren
+const CSSMAP = arg("cssmap", "");
+// --check: Ende mit Code 1, wenn die Messung Mängel findet
+const CHECK = process.argv.includes("--check");
 
 // jedes Bild in einem frischen Fenster: das Schließen des letzten darf den Lauf nicht beenden
 app.on("window-all-closed", () => {});
@@ -102,9 +107,8 @@ const AUDIT = `(() => {
   return [...new Set(out)];
 })()`;
 
-const xpuiCss = fs.existsSync(path.join(XPUI, "xpui-snapshot.css"))
-  ? fs.readdirSync(XPUI).filter((f) => f.endsWith(".css") && !/^(user|colors)\.css$|^spicetify-|^xpui-modules|^(pip-|xpui-pip-|xpui-debug-window)/.test(f))
-  : [];
+const xp = fs.existsSync(path.join(XPUI, "xpui-snapshot.css")) ? loadXpui(XPUI, CSSMAP) : null;
+const xpuiCss = xp ? xp.files : [];
 
 function page(lang, scheme) {
   const fake = fs.readFileSync(path.join(REPO, "tests", "e2e", "fake-spotify.js"), "utf8").replace('getLocale: () => "de"', `getLocale: () => ${JSON.stringify(lang)}`);
@@ -136,8 +140,8 @@ app.whenReady().then(async () => {
     const u = decodeURIComponent(q.url.split(/[?#]/)[0]);
     if (u === "/page") return r.writeHead(200, { "content-type": "text/html; charset=utf-8" }), r.end(cur);
     if (u === "/user.css") return r.writeHead(200, { "content-type": "text/css" }), r.end(fs.readFileSync(CSS));
-    const f = u.startsWith("/xpui/") ? path.join(XPUI, path.basename(u)) : "";
-    if (f && fs.existsSync(f)) return r.writeHead(200, { "content-type": "text/css" }), r.end(fs.readFileSync(f));
+    const css = u.startsWith("/xpui/") && xp ? xp.css(path.basename(u)) : null;
+    if (css !== null) return r.writeHead(200, { "content-type": "text/css" }), r.end(css);
     r.writeHead(404);
     r.end();
   });
@@ -207,5 +211,6 @@ app.whenReady().then(async () => {
   }
   fs.writeFileSync(path.join(OUT, "audit.json"), JSON.stringify(report, null, 2));
   srv.close();
+  if (CHECK && Object.values(report).some((a) => a.length)) return app.exit(1);
   app.quit();
 });

@@ -1,0 +1,4 @@
+{
+  "about": "Known findings of npm run check:visual (tools/ui-harness/watch.js) that do not fail the run. An entry matches a finding with the same check whose key contains \"key\"; optional \"pages\", \"modes\" and \"sizes\" narrow it, \"min\" (contrast only) makes it fail again when the ratio gets worse. Give every entry a \"note\" saying why it is accepted.",
+  "known": []
+}

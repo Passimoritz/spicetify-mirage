@@ -19,11 +19,12 @@ jobs:
   watch:
     name: Linux package
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
       version: ${{ steps.unpack.outputs.version }}
       code: ${{ steps.check.outputs.code }}
       fake: ${{ steps.check.outputs.fake }}
+      visual: ${{ steps.visual.outputs.code }}
     steps:
       - uses: actions/checkout@v7
 
@@ -79,6 +80,44 @@ jobs:
           if [ "$fake" != "0" ]; then echo "::warning::Spotify $SPOTIFY_VERSION (Linux) behaves differently from tests/e2e/fake-spotify.js – see the log."; fi
           exit 0
 
+      # Visual check: the key pages (home, playlist, album, artist, search with its dropdown – each with library,
+      # right sidebar and player bar) and the settings dialog, rendered with this client's real stylesheets plus
+      # Mirage in a hidden Electron window. Pictures and a JSON report go into the artifact, findings into the summary.
+      - name: Install what the visual check needs
+        run: |
+          npm ci
+          sudo apt-get install -y -qq xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 libgbm1 libasound2t64
+
+      - name: Render the key pages and check the layout
+        id: visual
+        # values from other steps go in through the environment, never pasted into the script text
+        env:
+          SPOTIFY_VERSION: ${{ steps.unpack.outputs.version }}
+          ELECTRON_DISABLE_SANDBOX: "1"
+        run: |
+          set +e
+          xvfb-run -a npm run check:visual -- --xpui xpui --cssmap css-map.json --out visual --spotify "$SPOTIFY_VERSION" | tee visual.txt
+          code=${PIPESTATUS[0]}
+          dialog=0
+          # 3: Spicetify's name list belongs to another Spotify version – the pages would be built with names this
+          # client does not have, so nothing is claimed
+          if [ "$code" = "3" ]; then
+            echo "::notice::Spicetify's name list does not fit Spotify $SPOTIFY_VERSION (Linux); no visual check."
+          else
+            xvfb-run -a npx electron tools/ui-harness/settings.js --xpui xpui --cssmap css-map.json --quick --check --langs en,de --schemes Mirage,Pearl --sizes 1280x800,820x620 --out visual/settings | tee -a visual.txt
+            dialog=${PIPESTATUS[0]}
+          fi
+          {
+            echo "## Visual check (Linux package)"
+            echo
+            if [ -f visual/summary.md ]; then cat visual/summary.md; else echo "No report was written (code $code) – see the log."; fi
+            echo
+            case "$dialog" in 0) echo "Settings dialog: clean." ;; *) echo "**Settings dialog: findings** (visual/settings/audit.json in the artifact)." ;; esac
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "dialog=$dialog" >> "$GITHUB_OUTPUT"
+          exit 0
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -86,7 +125,22 @@ jobs:
           path: |
             report.txt
             fake.txt
+            visual.txt
+            visual/
           if-no-files-found: ignore
+
+      # after the upload, so the pictures are there when this turns the job red
+      - name: Fail on new visual findings
+        env:
+          VISUAL_CODE: ${{ steps.visual.outputs.code }}
+          DIALOG_CODE: ${{ steps.visual.outputs.dialog }}
+        run: |
+          case "$VISUAL_CODE" in
+            0|3) ;;
+            1) echo "::error::The visual check found something that is not in tests/visual/known.json – see the summary and the pictures in the artifact."; exit 1 ;;
+            *) echo "::error::The visual check did not run (code ${VISUAL_CODE:-none}) – see the log."; exit 1 ;;
+          esac
+          if [ "$DIALOG_CODE" != "0" ]; then echo "::error::The settings dialog has layout findings – see visual/settings/audit.json in the artifact."; exit 1; fi
 
   # ---------------------------------------------------------------- Windows: the newest full installer
   # Version and download address come from the winget manifest of Spotify.Spotify (microsoft/winget-pkgs), which a
@@ -95,7 +149,7 @@ jobs:
   windows:
     name: Windows installer
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     continue-on-error: true
     outputs:
       expected: ${{ steps.find.outputs.version }}
@@ -237,6 +291,41 @@ jobs:
           if [ "$fake" != "0" ]; then echo "::warning::Spotify $SPOTIFY_VERSION (Windows) behaves differently from tests/e2e/fake-spotify.js – see the log."; fi
           exit 0
 
+      # Visual check, as in the Linux job (no xvfb needed here). This job never breaks the nightly run, so findings
+      # show as an error annotation and in the summary; the Linux job is the one that turns the run red.
+      - name: Install what the visual check needs
+        if: steps.unpack.outputs.version != ''
+        run: npm ci
+
+      - name: Render the key pages and check the layout
+        id: visual
+        if: steps.unpack.outputs.version != ''
+        # values from other steps go in through the environment, never pasted into the script text
+        env:
+          SPOTIFY_VERSION: ${{ steps.unpack.outputs.version }}
+        run: |
+          set +e
+          npm run check:visual -- --xpui xpui --cssmap css-map.json --out visual --spotify "$SPOTIFY_VERSION" | tee visual.txt
+          code=${PIPESTATUS[0]}
+          dialog=0
+          if [ "$code" = "3" ]; then
+            echo "::notice::Spicetify's name list does not fit Spotify $SPOTIFY_VERSION (Windows) yet; no visual check."
+          else
+            npx electron tools/ui-harness/settings.js --xpui xpui --cssmap css-map.json --quick --check --langs en,de --schemes Mirage,Pearl --sizes 1280x800,820x620 --out visual/settings | tee -a visual.txt
+            dialog=${PIPESTATUS[0]}
+          fi
+          {
+            echo "## Visual check (Windows installer)"
+            echo
+            if [ -f visual/summary.md ]; then cat visual/summary.md; else echo "No report was written (code $code) – see the log."; fi
+            echo
+            case "$dialog" in 0) echo "Settings dialog: clean." ;; *) echo "**Settings dialog: findings** (visual/settings/audit.json in the artifact)." ;; esac
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" != "0" ] && [ "$code" != "3" ]; then echo "::error::Visual check of Spotify $SPOTIFY_VERSION (Windows): new findings or no result (code $code) – see the summary and the pictures in the artifact."; fi
+          if [ "$dialog" != "0" ]; then echo "::error::Settings dialog with Spotify $SPOTIFY_VERSION (Windows): layout findings – see visual/settings/audit.json in the artifact."; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -244,6 +333,8 @@ jobs:
           path: |
             report.txt
             fake.txt
+            visual.txt
+            visual/
           if-no-files-found: ignore
 
   # ---------------------------------------------------------------- Both versions in the summary, one issue

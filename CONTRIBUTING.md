@@ -45,6 +45,9 @@ spicetify watch -s   # re-applies the theme and reloads Spotify when Mirage/ cha
 | `npm run check:selectors` | checks Mirage's rules against your installed Spotify |
 | `npm run check:spotify` | compares the test's Spotify stand-in with your installed Spotify and Spicetify |
 | `npm run ui:shots` | renders Spotify's stylesheets with Mirage in a hidden window, without Spotify |
+| `npm run check:visual` | renders whole pages (home, playlist, album, artist, search with its dropdown) with Spotify's stylesheets and Mirage and checks them: panels in place, glass plates present, nothing cut off, text contrast of at least 3 : 1 measured on the screenshot, search dropdown plate as tall as its list. Writes pictures, `report.json` and `summary.md` to `%TEMP%\mirage-visual` (`--out <dir>`); accepted findings live in `tests/visual/known.json` |
+
+The nightly "Spotify watch" workflow runs `check:visual` against the newest Spotify clients: `--xpui <dir>` points it at a freshly unpacked `xpui.spa`, `--cssmap <css-map.json>` (Spicetify's name list) turns that client's random class names into the readable ones and its fixed colours into scheme variables, as Spicetify does when it patches the client (`tools/ui-harness/xpui.js`). The pages are hand-built copies of Spotify's markup (`tools/ui-harness/pages.js`); the report lists names in them that the checked Spotify version no longer has.
 
 `lint` and `check` must pass before you push; CI runs the rest.
 
