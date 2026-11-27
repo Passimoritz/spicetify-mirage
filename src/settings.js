@@ -1021,6 +1021,7 @@ function render(box) {
       toggle("partyFx", () => {}),
       toggle("partyStrobe", () => {}),
       toggle("partyZoom", () => {}),
+      toggle("partyFraming", () => {}),
       toggle("partyBlend", () => {}),
       subhead(t("ps_moments")),
       toggle("partyDirector", () => {}),

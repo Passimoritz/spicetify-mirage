@@ -1395,6 +1395,16 @@ html.mirage-vinyl.mirage-playing .main-coverSlotCollapsed-container img {
 #mirage-immersive .m-im-cover img.is-on {
   opacity: 1;
 }
+/* === 1.35 songshift === */
+/* Songwechsel (songshift.js): das Abbild des alten Titels/Künstlers liegt genau über dem Element und gleitet hinaus;
+   Lage und Breite setzt das Skript. Es nimmt keinen Platz ein und fängt keine Klicks. */
+#mirage-immersive .m-im-ghost {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+/* === end === */
 /* Glanzlicht: eine fertig gezeichnete, doppelt große Fläche, die nur verschoben wird (vorher wurde der
    Verlauf bei jeder Mausbewegung neu gemalt) */
 #mirage-immersive .m-im-cover::after {

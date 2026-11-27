@@ -43,6 +43,14 @@ function drawWavefield(ctx, o) {
   const amp = gap * 1.7 * o.height, rest = gap * 0.26;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  // Verläufe der Zeilen nur neu, wenn sich Farben oder Maße ändern (Schlüssel als Zahl, keine Zeichenkette je Bild)
+  let gk = L * 31 + x1 * 7 + cx * 3 + cy * 5 + vh;
+  for (let k = 0; k < pal.length; k++) gk = gk * 33 + pal[k][0] * 65536 + pal[k][1] * 256 + pal[k][2];
+  if (gk !== wf.gk || wf.gctx !== ctx) {
+    wf.gk = gk;
+    wf.gctx = ctx;
+    wf.grads = [];
+  }
   for (let i = 0; i < L; i++) {
     const y0 = top + span * ((i + 0.5) / L);
     // Zeilen nahe der Cover-Höhe hören am meisten mit, oben und unten laufen sie ruhig aus
@@ -52,7 +60,8 @@ function drawWavefield(ctx, o) {
     // jede Zeile hört das Spektrum etwas versetzt (sonst stünden alle Berge genau übereinander)
     const shift = Math.sin(i * 1.37 + tt * 0.21) * half * 0.12;
     for (let s = 0; s < S; s++) wf.band[s] = bandAt(vals, N, Math.abs((s / (S - 1)) * x1 - cx + shift) / half);
-    const p = new Path2D();
+    // (der Pfad direkt im Kontext statt eines neuen Path2D je Zeile und Bild)
+    ctx.beginPath();
     let px0 = 0, py0 = 0;
     for (let s = 0; s < S; s++) {
       const x = (s / (S - 1)) * x1;
@@ -62,31 +71,36 @@ function drawWavefield(ctx, o) {
         const d = Math.hypot(x - cx, y0 - cy) - r.r;
         if (d > -wl * 2.5 && d < wl * 2.5) y -= r.a * gap * 0.9 * Math.exp(-((d / wl) ** 2)) * Math.cos(d / wl * 2.2);
       }
-      if (!s) p.moveTo(x, y);
-      else p.quadraticCurveTo(px0, py0, (px0 + x) / 2, (py0 + y) / 2);
+      if (!s) ctx.moveTo(x, y);
+      else ctx.quadraticCurveTo(px0, py0, (px0 + x) / 2, (py0 + y) / 2);
       [px0, py0] = [x, y];
     }
-    p.lineTo(px0, py0);
-    const c = along(pal, i / (L - 1)), hot = mix(c, WHITE, 0.25 + 0.2 * near);
+    ctx.lineTo(px0, py0);
     const fadeIn = Math.min(1, (i + 1) / 3);
     const al = clamp((0.08 + 0.42 * near) * under * fadeIn * Math.min(1.25, 0.75 + 0.3 * glowK), 0, 0.7);
-    // zu den Rändern hin auslaufend
-    const g = ctx.createLinearGradient(0, 0, x1, 0);
-    g.addColorStop(0, rgba(c, 0));
-    g.addColorStop(0.14, rgba(c, al));
-    g.addColorStop(Math.min(0.86, clamp(cx / x1, 0.2, 0.8)), rgba(hot, al));
-    g.addColorStop(0.86, rgba(c, al));
-    g.addColorStop(1, rgba(c, 0));
+    // zu den Rändern hin auslaufend: der Verlauf je Zeile bleibt liegen, solange Farben und Maße stehen (vorher je Zeile
+    // und Bild ein neuer Verlauf mit fünf Farb-Zeichenketten) – die Deckkraft kommt über globalAlpha dazu
+    let g = wf.grads[i];
+    if (!g) {
+      const c = along(pal, i / (L - 1)), hot = mix(c, WHITE, 0.25 + 0.2 * near);
+      g = wf.grads[i] = ctx.createLinearGradient(0, 0, x1, 0);
+      g.addColorStop(0, rgba(c, 0));
+      g.addColorStop(0.14, rgba(c, 1));
+      g.addColorStop(Math.min(0.86, clamp(cx / x1, 0.2, 0.8)), rgba(hot, 1));
+      g.addColorStop(0.86, rgba(c, 1));
+      g.addColorStop(1, rgba(c, 0));
+    }
     ctx.strokeStyle = g;
     if (o.glow && !lite && near > 0.45) {
-      ctx.globalAlpha = clamp(0.16 * glowK * soft + 0.05, 0, 0.35);
+      ctx.globalAlpha = clamp(0.16 * glowK * soft + 0.05, 0, 0.35) * al;
       ctx.lineWidth = 7 * dpr;
-      ctx.stroke(p);
+      ctx.stroke();
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = al;
     ctx.lineWidth = (0.9 + 1.3 * near) * dpr;
-    ctx.stroke(p);
+    ctx.stroke();
   }
+  ctx.globalAlpha = 1;
 }
 
 /* ---- Cover-Partikel */

@@ -20,6 +20,13 @@ const ONLY = (process.env.E2E_ONLY || "").split(",").filter(Boolean);
 const SHOTS = process.env.E2E_SHOTS || "";
 const [PHONE_W, PHONE_H] = (process.env.E2E_PHONE || "412x860").split("x").map(Number);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Cover: sonst verlässt nichts den Rechner und kein Cover lädt. Die Fälle zum Songwechsel (shift-…) schalten für ihre
+// Dauer farbige Test-Cover ein: Anfragen an i.scdn.co beantwortet dann der eigene Server (/__cover/<Nummer>).
+let COVERS = false;
+const coverSvg = (id) => {
+  const n = parseInt(id.slice(-6), 10) || 0, h = (n * 97 + 200) % 360;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},85%,58%)"/><stop offset="1" stop-color="hsl(${(h + 70) % 360},80%,32%)"/></linearGradient></defs><rect width="640" height="640" fill="url(#g)"/><circle cx="${180 + (n % 5) * 60}" cy="250" r="150" fill="hsl(${(h + 300) % 360},90%,70%)" opacity="0.85"/><rect x="60" y="430" width="${300 + (n % 4) * 60}" height="60" rx="30" fill="#fff" opacity="0.9"/></svg>`;
+};
 // Spiele, nach deren Fall afterGame aufräumt (früher eine Emoji-Tabelle; die Symbole sind jetzt SVG)
 const ICON = Object.fromEntries("quiz title intro gap next tf beat stop fast taps battle bomb likely sing wheel never dquiz alarm dlikely dwheel".split(" ").map((k) => [k, 1]));
 const SETTINGS = { ...(process.env.E2E_SCHEME ? { scheme: process.env.E2E_SCHEME } : {}), gameRounds: 2, gameAsk: 14, gameBreak: 2, gameDur: 10, gameClip: 6, gameJoin: 120, gameSfx: 0.7, partyLive: true, partyWishes: true, gameKarLen: 12,
@@ -2646,6 +2653,91 @@ CASES.push(["karaoke", async () => {
     await T.js(`__sp.allAnalysis(false); 1`).catch(() => {});
   }
 }]);
+// 1.35 Songwechsel (songshift.js) in einer Ansicht: weiter, zurück, dreimal schnell weiter, nächster Song desselben Albums.
+// Geprüft wird der Endzustand – Cover, Farben, Titel – und dass nach zwei Sekunden nichts vom Übergang übrig ist
+// (kein Abbild des alten Titels, keine laufende Animation an Cover und Titel, keine Farb-Variablen am Element).
+// Mit E2E_SHOTS: eine Bildfolge mitten im Übergang.
+async function songShift(mode) {
+  const hex = (i) => String(i).padStart(24, "0");
+  const st = () => T.js(`(() => {
+    const el = document.getElementById("mirage-immersive"), q = (s) => el.querySelector(s), on = el.querySelectorAll(".m-im-cover img.is-on");
+    const run = (n) => n.getAnimations().filter((a) => a.playState === "running").length;
+    const imgs = [...el.querySelectorAll(".m-im-cover img")];
+    return { title: q(".m-im-title").textContent, artist: q(".m-im-artist").textContent, now: __sp.now(), src: on[0]?.src || "", onN: on.length,
+      a: getComputedStyle(el).getPropertyValue("--m-a-rgb").trim(), root: getComputedStyle(document.documentElement).getPropertyValue("--m-a-rgb").trim(),
+      inline: el.style.getPropertyValue("--m-a") + el.style.getPropertyValue("--m-b-rgb"), ghosts: el.querySelectorAll(".m-im-ghost").length,
+      coverAnims: imgs.reduce((s, i) => s + run(i), 0), textAnims: run(q(".m-im-title")) + run(q(".m-im-artist")),
+      all: el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length };
+  })()`);
+  // warten, bis der neue Titel im Bild steht – der Zustand in genau diesem Augenblick ist „mitten im Übergang“
+  const changed = (from, what) => until(async () => { const x = await st(); return x.title !== from.title && x.title === x.now.title && x; }, 5000, `shift-${mode}: ${what} – neuer Titel im Bild`);
+  const settled = async (what, i, prev) => {
+    await wait(2200);
+    const s = await until(async () => { const x = await st(); return x.src.endsWith(hex(base + x.now.i - (pair ? x.now.i % 2 : 0))) && !x.coverAnims && x; }, 4000, `shift-${mode}: ${what} – Cover des laufenden Songs`);
+    if (i != null) ok(s.now.i === i, `shift-${mode}: ${what} – es läuft Song ${i}: ${s.now.i}`);
+    ok(s.title === s.now.title && s.artist === s.now.artist, `shift-${mode}: ${what} – Titel und Künstler: „${s.title}“ / „${s.artist}“ statt „${s.now.title}“ / „${s.now.artist}“`);
+    ok(s.onN === 1, `shift-${mode}: ${what} – genau ein Cover-Bild sichtbar: ${s.onN}`);
+    ok(s.ghosts === 0 && s.coverAnims === 0 && s.textAnims === 0, `shift-${mode}: ${what} – nichts vom Übergang übrig: ${JSON.stringify({ ghosts: s.ghosts, cover: s.coverAnims, text: s.textAnims })}`);
+    ok(s.inline === "", `shift-${mode}: ${what} – keine Farb-Variablen mehr am Element: ${s.inline}`);
+    ok(s.a === s.root && /^\d+,\s*\d+,\s*\d+$/.test(s.a), `shift-${mode}: ${what} – die Farben des Immersiv-Modus sind die des Themes: ${s.a} / ${s.root}`);
+    if (prev) ok(s.a !== prev.a, `shift-${mode}: ${what} – neue Farben aus dem neuen Cover: ${s.a}`);
+    if (mode === "cover") ok(s.all <= idle, `shift-${mode}: ${what} – so viele laufende Animationen wie in Ruhe (${idle}): ${s.all}`);
+    return s;
+  };
+  // frische Bildnummern: die Cover der ersten Songs hat das Theme schon ohne Bild gesehen und sich das gemerkt
+  let pair = false, idle = 0, base = 500;
+  COVERS = true;
+  try {
+    await T.js(`__sp.pairAlbums(false, 500); 1`);
+    await toMode(mode);
+    await wait(3000);
+    idle = (await st()).all;
+    let s0 = await until(async () => { const x = await st(); return x.src.endsWith(hex(base)) && x; }, 6000, `shift-${mode}: das Cover des ersten Songs lädt`);
+    // weiter
+    await T.js(`Spicetify.Player.next(); 1`);
+    let mid = await changed(s0, "weiter");
+    ok(mid.ghosts > 0 && mid.textAnims > 0, `shift-${mode}: weiter – Titel und Künstler kreuzen sich (Abbild + Animation): ${JSON.stringify({ ghosts: mid.ghosts, text: mid.textAnims })}`);
+    if (SHOTS) {
+      fs.mkdirSync(SHOTS, { recursive: true });
+      for (let k = 1; k <= 7; k++) {
+        await T.shot(path.join(SHOTS, `shift-${mode}-f${k}-big.png`));
+        await wait(90);
+      }
+    }
+    const s1 = await settled("weiter", 1, s0);
+    await snap(`shift-${mode}-next`, []);
+    // zurück
+    await T.js(`Spicetify.Player.back(); 1`);
+    mid = await changed(s1, "zurück");
+    const s2 = await settled("zurück", 0, s1);
+    ok(s2.a === s0.a, `shift-${mode}: zurück – wieder die Farben des ersten Songs: ${s2.a} / ${s0.a}`);
+    // dreimal schnell weiter: nichts reiht sich auf, am Ende steht der letzte Song
+    for (let k = 0; k < 3; k++) {
+      await T.js(`Spicetify.Player.next(); 1`);
+      await wait(140);
+    }
+    // (das Test-Spotify verschluckt wie das echte einen Sprung, der zu dicht auf den vorigen folgt – mindestens zwei kommen an)
+    const s3 = await settled("dreimal schnell weiter", null, s2);
+    ok(s3.now.i >= 2, `shift-${mode}: dreimal schnell weiter – mindestens zwei Sprünge kamen an: Song ${s3.now.i}`);
+    await snap(`shift-${mode}-skips`, []);
+    // nächster Song desselben Albums: der Titel wechselt, das Cover rührt sich nicht
+    [pair, base] = [true, 600];
+    await T.js(`__sp.pairAlbums(true, 600); 1`);
+    const p0 = await settled("Album, erster Song", 0, null);
+    await T.js(`Spicetify.Player.next(); 1`);
+    mid = await changed(p0, "Album weiter");
+    ok(mid.coverAnims === 0 && mid.src === p0.src, `shift-${mode}: selbes Album – das Cover bewegt sich nicht: ${JSON.stringify({ anims: mid.coverAnims, same: mid.src === p0.src })}`);
+    await wait(300);
+    const later = await st();
+    ok(later.coverAnims === 0 && later.src === p0.src && later.onN === 1, `shift-${mode}: selbes Album – auch 0,3 s später ruht das Cover: ${JSON.stringify({ anims: later.coverAnims, same: later.src === p0.src })}`);
+    const p1 = await settled("Album, zweiter Song", 1, null);
+    ok(p1.src === p0.src && p1.a === p0.a, `shift-${mode}: selbes Album – Cover und Farben bleiben: ${p1.a} / ${p0.a}`);
+  } finally {
+    COVERS = false;
+    await T.js(`__sp.pairAlbums(false); 1`).catch(() => {});
+  }
+}
+CASES.push(["shift-cover", () => songShift("cover")], ["shift-mix", () => songShift("mix")], ["shift-party", () => songShift("party")]);
 CASES.push(["perf-menu", perfMenu]);
 CASES.push(["idle-hidden", idleHidden]);
 CASES.push(["soak-lite", soakLite]);
@@ -4247,6 +4339,10 @@ app.whenReady().then(async () => {
       r.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       return r.end(html);
     }
+    if (u.startsWith("/__cover/")) {
+      r.writeHead(200, { "content-type": "image/svg+xml", "access-control-allow-origin": "*", "cache-control": "max-age=600" });
+      return r.end(coverSvg(u.slice(9)));
+    }
     const f = path.join(LIVE, u === "/" ? "index.html" : u.slice(1));
     if (!f.startsWith(LIVE) || !fs.existsSync(f)) {
       r.writeHead(404);
@@ -4263,6 +4359,8 @@ app.whenReady().then(async () => {
     const s = session.fromPartition(part);
     // nichts verlässt den Rechner (außer zu den echten Relays im Modus „public“)
     s.webRequest.onBeforeRequest((d, cb) => {
+      const img = COVERS && /^https:\/\/i\.scdn\.co\/image\/(\w+)/.exec(d.url);
+      if (img) return cb({ redirectURL: base + "__cover/" + img[1] });
       const allowed = /^(http|ws):\/\/(localhost|127\.0\.0\.1)|^data:|^blob:|^devtools:/.test(d.url) || (PUBLIC && /^wss:\/\/broker\.(hivemq\.com|emqx\.io)/.test(d.url));
       cb({ cancel: !allowed });
     });

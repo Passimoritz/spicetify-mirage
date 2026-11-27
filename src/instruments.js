@@ -175,6 +175,7 @@ function heardOf(d) {
 
 // Klang-Detektoren (sonic.js, sonicrt.js): weitere Instrumente und Soundeffekte aus Spotifys Analyse und der Hörprobe
 const sonic = createSonicRuntime();
+const lists = { kinds: null, n: -1, H: undefined, credited: [], heard: [] };
 const cur = { uri: "", kinds: new Set(), asked: false, pv: null, lv: Object.fromEntries(KINDS.map((k) => [k, 0])) };
 // px: Zustand der Party (Teil, Energie, Aufbau, Drop) · lite: Leicht-Modus (weniger zugleich)
 function at(sec, dt, px = null, lite = false) {
@@ -202,12 +203,19 @@ function at(sec, dt, px = null, lite = false) {
   const M = real && cur.kinds.size ? moments(d, cur.kinds) : H?.kinds.length ? H : null;
   const bin = Math.max(0, Math.floor(sec / STEP));
   // höchstens zwei Instrumente zugleich – die deutlichsten
-  const want = KINDS.map((k) => [k, M?.[k]?.[bin] || 0]).sort((a, b) => b[1] - a[1]);
-  want.forEach(([k, v], i) => {
-    const target = i < 2 ? v : 0;
+  // (die zwei größten ohne Sortieren heraussuchen – vorher je Bild ein Feld von Paaren; bei Gleichstand gewinnt wie
+  // beim Sortieren das frühere in KINDS)
+  let b1 = -1, b2 = -1, v1 = -1, v2 = -1;
+  for (let i = 0; i < KINDS.length; i++) {
+    const v = M?.[KINDS[i]]?.[bin] || 0;
+    if (v > v1) [b2, v2, b1, v1] = [b1, v1, i, v];
+    else if (v > v2) [b2, v2] = [i, v];
+  }
+  for (let i = 0; i < KINDS.length; i++) {
+    const k = KINDS[i], target = i === b1 ? v1 : i === b2 ? v2 : 0;
     cur.lv[k] += (target - cur.lv[k]) * (1 - Math.exp(-dt * (target > cur.lv[k] ? 6 : 2.5)));
     if (cur.lv[k] < 0.01) cur.lv[k] = 0;
-  });
+  }
   let chroma = null;
   if (cur.lv.piano > 0 && d?.segs) {
     let lo = 0, hi = d.segs.length - 1;
@@ -220,7 +228,9 @@ function at(sec, dt, px = null, lite = false) {
   }
   sonic.prepare(uri, d, cur.pv);
   const so = sonic.frame(sec, dt, px, { lite });
-  const out = { ...cur.lv, chroma, credited: [...cur.kinds], heard: H ? [...H.kinds] : [], sfx: so.fx, src: so.src };
+  // (die Listen nur neu, wenn sich die Instrumente ändern – nicht in jedem Bild zwei neue Felder)
+  if (lists.kinds !== cur.kinds || lists.n !== cur.kinds.size || lists.H !== H) Object.assign(lists, { kinds: cur.kinds, n: cur.kinds.size, H, credited: [...cur.kinds], heard: H ? [...H.kinds] : [] });
+  const out = { ...cur.lv, chroma, credited: lists.credited, heard: lists.heard, sfx: so.fx, src: so.src };
   // am Klang erkannte Instrumente: neue Arten dazu; Gitarre, Klavier, Streicher nur, wo die Credits nichts zeigen
   for (const [k, v] of Object.entries(so.lv)) out[k] = Math.max(out[k] || 0, v);
   return out;

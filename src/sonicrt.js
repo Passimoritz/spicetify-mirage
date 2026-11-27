@@ -105,6 +105,7 @@ function createSonicRuntime() {
     else run();
   }
   // je Bild: Instrumenten-Stärken und laufende Effekte. opt: { lite, max }
+  const want = {};
   function frame(sec, dt, px, opt = {}) {
     if (Math.abs(sec - lastSec) > 1.5) {
       mix.reset();
@@ -118,22 +119,36 @@ function createSonicRuntime() {
       lv[k] += (target - lv[k]) * (1 - Math.exp(-dt * (target > lv[k] ? 5 : 2)));
       if (lv[k] < 0.01) lv[k] = 0;
     };
-    const want = {};
+    // (ein Speicher für alle Bilder statt je Bild neuer Objekte, Felder und einer Menge)
+    for (const k in want) want[k] = -1;
     if (pal && px) {
-      for (const [k, c] of Object.entries(pal)) {
+      for (const k in pal) {
+        const c = pal[k];
         if (!(c >= THR[k])) continue;
         const show = SHOW[k] || k;
         if (!(show in lv)) continue;
         // nur sichere Arten (strength 0 unter der Schwelle), zart wenn knapp sicher, voll erst bei voller Sicherheit
-        want[show] = Math.max(want[show] || 0, partGate(FAM[show], px.kind, px.energy) * strength(k, c) * trust);
+        want[show] = Math.max(want[show] > 0 ? want[show] : 0, partGate(FAM[show], px.kind, px.energy) * strength(k, c) * trust);
       }
     }
-    for (const [k, until] of Object.entries(forced.inst)) if (Date.now() < until) want[k] = 1;
+    for (const k in forced.inst) if (Date.now() < forced.inst[k]) want[k] = 1;
     // höchstens zwei Schlagzeug-Spuren und zwei Klangfarben zugleich (Leicht: je eine) – die deutlichsten
+    // (−1 = in diesem Bild nicht gewünscht; je Gruppe die zwei größten heraussuchen)
     const cap = opt.lite ? 1 : 2;
-    const top = (fams) => Object.entries(want).filter(([k]) => fams.includes(FAM[k])).sort((a, b) => b[1] - a[1]).slice(0, cap).map(([k]) => k);
-    const keep = new Set([...top(["drums"]), ...top(["loud", "soft", "hold"])]);
-    for (const k in lv) ease(k, keep.has(k) ? want[k] : 0);
+    let d1 = "", d2 = "", o1 = "", o2 = "";
+    for (const k in want) {
+      const v = want[k], f = FAM[k];
+      if (v < 0) continue;
+      if (f === "drums") {
+        if (!d1 || v > want[d1]) [d2, d1] = [d1, k];
+        else if (!d2 || v > want[d2]) d2 = k;
+      } else if (f === "loud" || f === "soft" || f === "hold") {
+        if (!o1 || v > want[o1]) [o2, o1] = [o1, k];
+        else if (!o2 || v > want[o2]) o2 = k;
+      }
+    }
+    if (cap < 2) d2 = o2 = "";
+    for (const k in lv) ease(k, k === d1 || k === d2 || k === o1 || k === o2 ? want[k] : 0);
     // Effekte: zeitgenaue (Fall 1) und von der Regie gesehene (Fall 2)
     if (!song.dyn) song.dyn = [];
     if (song.pv?.fx && !song.ev.length) {

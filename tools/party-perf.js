@@ -6,6 +6,7 @@
 //   npm run perf:party                      messen, Bericht in tests/e2e/out/party-perf.json
 //   npm run perf:party -- --check           zusätzlich das Budget prüfen (Exit-Code 1, wenn gerissen)
 //   PERF_SECS=90 PERF_LEVEL=4 PERF_THEME=pfad/theme.js PERF_CSS=pfad/user.css npm run perf:party
+//   PERF_SIZE=2560x1440 npm run perf:party   größeres Fenster
 //   PERF_VIEW=lyrics npm run perf:party      dieselbe Messung in der Ansicht Liedtext (statt Party)
 // Budget (--check): relativ zu einer Eichmessung im selben Lauf (feste Canvas- und Rechenarbeit im selben Fenster),
 // damit ein langsamer Rechner nicht durchfällt und ein schneller keinen Rückschritt versteckt – siehe BUDGET unten.
@@ -18,9 +19,14 @@ const SECS = Number(process.env.PERF_SECS) || 60;
 const LEVEL = Number(process.env.PERF_LEVEL) || 3;
 const CHECK = process.argv.includes("--check");
 const KEEP_TRACE = process.argv.includes("--trace");
+// PERF_NOTRACE=1: ohne die Chromium-Timeline (auf manchen Rechnern kommt contentTracing.stopRecording nicht zurück, wenn
+// nebenher weitere Electron-Fenster laufen) – es bleiben Bildabstand, Hauptthread je Bild und der Thread der Location;
+// die Zeilen „gesamt“ und die langen Aufgaben aus der Timeline fehlen dann
+const NOTRACE = !!process.env.PERF_NOTRACE;
 // Ansicht: Party (Standard) oder Liedtext/Mix – der verspielte Stil läuft in allen dreien
 const VIEW = ["lyrics", "mix"].includes(process.env.PERF_VIEW) ? process.env.PERF_VIEW : "party";
-const W = 1600, H = 900;
+// PERF_SIZE=2560x1440: andere Fenstergröße (Standard 1600×900)
+const [W, H] = (/^(\d+)x(\d+)$/.exec(process.env.PERF_SIZE || "") || [0, 1600, 900]).slice(1).map(Number);
 // Budget: Vielfache der Eichmessung (Median eines festen Bilds aus Verläufen, Leuchtbildern und Pfaden)
 // (gemessen auf einem Desktop mit Grafikkarte: Eichung ~30–45 ms, Hauptthread p95 ~1,2 ms, Thread p95 ~2,5 ms,
 // Hauptthread gesamt ~210 ms/s – die Grenzen lassen gut doppelt so viel Luft)
@@ -193,7 +199,7 @@ app.whenReady().then(async () => {
   const traceFile = path.join(OUT, "party-perf-trace.json");
   // PERF_CATS=disabled-by-default-devtools.timeline.invalidationTracking (mit --trace): wer Stil-Neuberechnungen auslöst
   const cats = ["devtools.timeline", "toplevel", "v8", ...(process.env.PERF_CATS || "").split(",").filter(Boolean)];
-  await contentTracing.startRecording({ included_categories: cats, excluded_categories: ["*"] });
+  if (!NOTRACE) await contentTracing.startRecording({ included_categories: cats, excluded_categories: ["*"] });
   await wait(300);
   await T(`__perfRec.on = true; __perfRec.mark("start"); 1`);
   const t0 = Date.now(), at = (s) => wait(Math.max(0, t0 + s * 1000 - Date.now()));
@@ -211,7 +217,7 @@ app.whenReady().then(async () => {
   }
   await T(`__perfRec.mark("end"); __perfRec.on = false; 1`);
   await wait(300);
-  await contentTracing.stopRecording(traceFile);
+  if (!NOTRACE) await contentTracing.stopRecording(traceFile);
   const rec = await T(`(() => { const R = __perfRec; return { plans: R.plans, raf: R.raf, long: R.long, main: R.main, venue: R.venue, stats: R.stats, size: R.size, vsize: R.vsize, marks: R.marks,
     canvases: [...document.querySelectorAll("canvas")].filter((c) => c.width * c.height > 0).map((c) => [c.className || c.id || "canvas", c.width, c.height]),
     lyricsNodes: document.querySelectorAll("#mirage-immersive .m-im-lyrics *").length, playful: !!document.querySelector("#mirage-immersive .m-im-lyrics.is-playful"),
@@ -241,7 +247,7 @@ app.whenReady().then(async () => {
   const mainWork = rec.main.filter(([t]) => steady(t));
   const venue = rec.venue.filter(([t]) => steady(t)).map(([, d]) => d);
   const longAll = rec.long.map(([t, d]) => ({ at: r2(rel(t) / 1000), ms: r2(d), steady: steady(t) }));
-  const trace = readTrace(traceFile, ranges);
+  const trace = NOTRACE ? { secs: SECS, threads: [] } : readTrace(traceFile, ranges);
   if (!KEEP_TRACE) fs.rmSync(traceFile, { force: true });
   // Aufschlüsselung der Location (Summe aller Abrufe, je Bild gemittelt)
   const layers = {};

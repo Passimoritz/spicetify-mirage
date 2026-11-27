@@ -7,7 +7,8 @@ const assert = require("assert");
 const { load } = require("./load.js");
 const { createInstFx } = load("instfx.js");
 const { createStageFx } = load("stagefx.js");
-const { createShow } = load("show.js");
+const { createShow, BEAM_W, BEAM_H, beamFall, beamBody, beamCore } = load("show.js");
+const { createVenue } = load("venue.js");
 const { createFlashCap } = load("flashcap.js");
 const { DROP_LOOKS } = load("scenarios.js");
 
@@ -72,6 +73,10 @@ function meterCtx() {
     restore: () => (tf = stack.pop() || [1, 0, 0, 1, 0, 0]),
     translate: (x, y) => ((tf[4] += tf[0] * x + tf[2] * y), (tf[5] += tf[1] * x + tf[3] * y)),
     scale: (sx, sy) => (tf = [tf[0] * sx, tf[1] * sx, tf[2] * sy, tf[3] * sy, tf[4], tf[5]]),
+    rotate: (a) => {
+      const c = Math.cos(a), s = Math.sin(a);
+      tf = [tf[0] * c + tf[2] * s, tf[1] * c + tf[3] * s, tf[2] * c - tf[0] * s, tf[3] * c - tf[1] * s, tf[4], tf[5]];
+    },
     setTransform: (a, b, c, d, e, f) => (tf = [a, b, c, d, e, f]),
     createLinearGradient: grad("linear"), createRadialGradient: grad("radial"), createConicGradient: grad("conic"),
     beginPath: () => ((path = []), (cur = null)),
@@ -106,6 +111,22 @@ function meterCtx() {
     drawImage: (img, x, y, w, h) => {
       const a = own.globalAlpha;
       if (a <= 0 || w == null) return;
+      // 1.35: Strahl-Bild der Moving Heads (gedreht und gestreckt) – die Form aus show.js am Messpunkt nachrechnen;
+      // Dunstband (2 × 64): eine gleichmäßige Fläche
+      if (img?.width === BEAM_W && img.height === BEAM_H) {
+        const det = tf[0] * tf[3] - tf[1] * tf[2];
+        return probes.forEach(([px, py], k) => {
+          const dx = px - tf[4], dy = py - tf[5], lx = (tf[3] * dx - tf[2] * dy) / det, ly = (-tf[1] * dx + tf[0] * dy) / det;
+          const u = (lx - x) / w, v = (ly - (y + h / 2)) / Math.max(1e-6, (h / 2) * u);
+          if (u > 0 && u < 1 && Math.abs(v) < 1) L[k] += a * beamFall(u) * (beamBody(v) + (img.core ? 0.55 * beamCore(v) : 0));
+        });
+      }
+      if (img?.width === 2 && img.height === 64) {
+        const q0 = T(x, y), q1 = T(x + w, y + h);
+        return probes.forEach(([px, py], k) => {
+          if (px >= Math.min(q0[0], q1[0]) && px <= Math.max(q0[0], q1[0]) && py >= Math.min(q0[1], q1[1]) && py <= Math.max(q0[1], q1[1])) L[k] += a * 0.85;
+        });
+      }
       const p0 = T(x, y), p1 = T(x + w, y + h), cx = (p0[0] + p1[0]) / 2, cy = (p0[1] + p1[1]) / 2, rx = Math.abs(p1[0] - p0[0]) / 2, ry = Math.abs(p1[1] - p0[1]) / 2;
       probes.forEach(([px, py], k) => {
         const u = Math.hypot((px - cx) / rx, (py - cy) / ry);
@@ -241,6 +262,40 @@ const { shaped } = require("./songshapes.js");
     show.drawRig(ctx, base(t, { rig: true, flash: false, flashGo: false }), { decor: "club" }, { ...pxAt(t), key: "house", low: 0, I: 1, build: 0, drop: 0, wipe: age > 3 && age < 4 ? age - 3 : -1, wdir: 1, mb: t / BEAT, spread: 1, rigP: "wave", colP: "mono", hand, land }, pal, 1);
   }, 5);
   assert.ok(r.worst <= 3, `Keine Blitze: Übergabe und Landung wechseln ${r.worst}× pro Sekunde bei ${r.where}`);
+}
+
+// ---- 1.35 Bühne mit Tiefe: die Köpfe als Strahl-Bilder (weicher Rand, Lichthof im Dunst) samt Lichtflecken am Boden –
+// jedes Muster mit jedem Farbprogramm, in voller und halber Qualität, auf kleiner und großer Bühne
+const beamSpr = (c, core) => ({ width: BEAM_W, height: BEAM_H, core });
+for (const rigP of PROGS) {
+  for (const colP of COLS) {
+    for (const [decor, quality] of [["club", 2], ["stands", 2], ["stands", 1]]) {
+      const show = createShow((c) => String(c), createFlashCap(), beamSpr);
+      const r = run((ctx, t) => {
+        show.drawRig(ctx, base(t, { rig: true, flash: false, flashGo: false, quality, med: 1 }), { decor }, { ...pxAt(t), key: "house", low: 0, I: 1, build: 0, drop: 0, wipe: -1, wdir: 1, mb: t / BEAT, spread: 1, rigP, colP }, pal, 1);
+      }, 3);
+      assert.ok(r.worst <= 3, `Keine Blitze: Strahl-Bilder ${rigP}/${colP} (${decor}, Qualität ${quality}) wechseln ${r.worst}× pro Sekunde bei ${r.where}`);
+    }
+  }
+}
+// ---- 1.35 die ganze Location ohne Menge (Rückwand mit LED-Streifen, Schein am Horizont, Bühnenlicht, Rig, Dekor, Nebel):
+// je Location vier Sekunden im Drop (das Rig ist oben für sich gemessen). Die Canvas-Attrappe für die Leuchtbilder liefert nur Größe und einen leeren Kontext.
+{
+  const mk = () => {
+    const c = { width: 0, height: 0 };
+    c.getContext = () => new Proxy({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true });
+    return c;
+  };
+  for (const venue of ["club", "festival", "stadium", "warehouse", "neon", "beach", "cathedral", "home"]) {
+    const V = createVenue(mk);
+    const r = run((ctx, t) => {
+      V.draw(ctx, base(t, {
+        venue, stage: true, rig: false, fog: true, fx: true, crowd: false, flash: false, flashGo: false, cam: { s: 1, x: 0, y: 0 }, dep: { on: false, x: 0, y: 0 },
+        px: { ...pxAt(t), key: "house", low: 0, I: 1, build: 0, drop: 0.8, wipe: -1, wdir: 1, mb: t / BEAT, spread: 1, level: 3, accent: 0, spin: 0, scene: 0, haze: 1, P: { spot: "pan" } },
+      }));
+    }, 4);
+    assert.ok(r.worst <= 3, `Keine Blitze: Location ${venue} wechselt ${r.worst}× pro Sekunde bei ${r.where}`);
+  }
 }
 
 // ---- Gegenprobe: die Messung zählt richtig – eine Fläche, die mit 5 Hz bzw. 2 Hz an und aus geht
