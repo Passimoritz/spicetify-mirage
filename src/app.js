@@ -15,6 +15,8 @@ guard("keys", () => import("./keys.js"));
 guard("readability", () => import("./readability.js"));
 guard("library", () => import("./library.js"));
 guard("remote", () => import("./remote.js"));
+// hält fest, wenn Spotifys rechte Leiste leer bleibt (steht dann in der Diagnose)
+guard("sidewatch", () => import("./sidewatch.js").then((m) => m.start()));
 
 (function addMenu() {
   if (!S.Menu?.Item) return setTimeout(addMenu, 500);

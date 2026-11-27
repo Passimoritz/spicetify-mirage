@@ -5801,6 +5801,12 @@ Probe-FX: ${pfx}`;
     el.classList.remove("is-on");
     // Bühne sofort zurück: sie liegt unter der ausblendenden Ebene und ist zu sehen, sobald diese durchscheint
     root.classList.remove("mirage-im-open");
+    // Der Wecker aus open() (setzt mirage-im-open, sobald die Ebene deckt) wird sofort gelöscht und der Abschluss
+    // des Ausblendens sofort gestellt – nicht erst am Ende: wirft einer der Schritte dazwischen, lief sonst die
+    // Bildschleife für immer weiter und „mirage:im-close“ (aufgeschobene Arbeit in tints.js) kam nie.
+    fadingOut = true;
+    clearTimeout(fadeT);
+    fadeT = setTimeout(closed, FADE_MS);
     dust.pause(false);
     q.video?.pause();
     toggleKeys(false);
@@ -5813,21 +5819,25 @@ Probe-FX: ${pfx}`;
     if (el.contains(document.activeElement)) lastFocus?.isConnected && lastFocus !== document.body ? lastFocus.focus() : document.activeElement.blur();
     // Während des Ausblendens läuft die Ebene weiter (Visualizer, Liedtext, Party) statt mitten in der Blende
     // einzufrieren; Seitenleiste und Bedienung verschwinden erst danach – vorher sprangen sie in der Blende
-    // weg bzw. tauchten aus dem Leerlauf noch einmal auf. Aufgeschobene Arbeit (tints.js) kommt auch erst dann.
-    fadingOut = true;
-    clearTimeout(fadeT);
-    fadeT = setTimeout(() => {
-      fadeT = 0;
-      fadingOut = false;
-      if (isOpen()) return;
+    // weg bzw. tauchten aus dem Leerlauf noch einmal auf. Aufgeschobene Arbeit (tints.js) kommt auch erst dann
+    // (closed(), oben gestellt).
+  }
+  function closed() {
+    fadeT = 0;
+    fadingOut = false;
+    if (isOpen()) return;
+    // die Klasse kann hier nur noch stehen, wenn sie jemand am Schließen vorbei gesetzt hat: Spotify bliebe unsichtbar
+    root.classList.remove("mirage-im-open");
+    try {
       showSide(null);
       el.classList.remove("is-idle");
       cancelAnimationFrame(raf);
       raf = 0;
       // 1.27 views: geschlossen tickt auch die Uhr nicht weiter
       clockView.show(false);
+    } finally {
       document.dispatchEvent(new Event("mirage:im-close"));
-    }, FADE_MS);
+    }
   }
   const isOpen = () => !!el && (showing || el.classList.contains("is-on"));
   const playState = () => el && (kick(), clockView.playing(), (q.play.innerHTML = PLR.isPlaying() ? ICON.pause : ICON.play), playLabel());

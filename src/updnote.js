@@ -73,7 +73,7 @@ function show(bad) {
         await navigator.clipboard.writeText(diagnostics());
         copy.textContent = t("copied");
       } catch {
-        S.showNotification?.(diagnostics(), false, 15000);
+        S.showNotification?.(diagnostics(false), false, 15000);
       }
     };
     row.append(help, copy);
