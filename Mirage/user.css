@@ -10510,13 +10510,14 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
 #mirage-immersive .m-im-lyrics.is-sing .m-im-line.is-sa-next:not(.is-active, [data-who]) {
   color: rgba(255, 255, 255, 0.66);
 }
-/* Einzähler: drei oder vier Marken über dem Anfang der Zeile, die kommt. Liegt absolut im Zwischenraum über der Zeile
+/* Einzähler: drei oder vier Marken über dem Anfang der Zeile, die kommt. Liegt absolut am oberen Rand der Zeile, knapp
+   über ihren Großbuchstaben und mit Abstand zu den Unterlängen der Zeile davor (gemessen im e2e-Fall „playful-ink“)
    (nichts wird reserviert, nichts verschiebt sich) und folgt ihrer Ausrichtung (links, mittig, rechts-nach-links). */
 #mirage-immersive .m-im-line > .m-im-cin {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(-0.12em - 0.19em * var(--m-lyr-gap, 1));
+  top: calc(0.01em - 0.11em * var(--m-lyr-gap, 1));
   box-sizing: border-box;
   padding-left: inherit;
   padding-right: inherit;
@@ -10534,8 +10535,8 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
 }
 #mirage-immersive .m-im-line > .m-im-cin i {
   display: inline-block;
-  width: 0.2em;
-  height: 0.2em;
+  width: 0.18em;
+  height: 0.18em;
   margin-inline-end: 0.2em;
   border-radius: 50%;
   box-sizing: border-box;
