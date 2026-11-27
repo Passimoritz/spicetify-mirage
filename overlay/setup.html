@@ -23,7 +23,10 @@
                 radial-gradient(45% 35% at 50% 100%, color-mix(in srgb, var(--c) 18%, transparent), transparent 70%);
     filter: blur(30px); animation: drift 26s var(--ease) infinite alternate; }
   @keyframes drift { to { transform: translate(3%, 2%) rotate(4deg) scale(1.08); } }
-  header { display: flex; align-items: center; gap: 10px; padding: 0 150px 0 18px; -webkit-app-region: drag; }
+  /* WIN/LINUX: die eingeblendeten Fensterknöpfe sitzen rechts oder (Linux seit Electron 43, je nach System) links –
+     titlebar-area-x/-width sagen, wo; fehlen die Angaben, bleibt es beim festen Platz rechts */
+  header { display: flex; align-items: center; gap: 10px; -webkit-app-region: drag;
+           padding: 0 calc(18px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 132px))) 0 calc(18px + env(titlebar-area-x, 0px)); }
   .mac header { padding: 0 18px 0 84px; }
   header .logo { width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--a); box-shadow: 0 0 14px var(--a); }
   header .k { font: 500 10px var(--mono); letter-spacing: .26em; text-transform: uppercase; color: var(--c); }

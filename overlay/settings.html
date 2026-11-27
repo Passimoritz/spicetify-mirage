@@ -21,7 +21,11 @@
                 radial-gradient(45% 35% at 50% 100%, color-mix(in srgb, var(--c) 18%, transparent), transparent 70%);
     filter: blur(30px); animation: drift 26s var(--ease) infinite alternate; }
   @keyframes drift { to { transform: translate(3%, 2%) rotate(4deg) scale(1.08); } }
-  header { position: sticky; top: 0; z-index: 5; height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 160px 0 20px;
+  /* WIN/LINUX: eingeblendete Fensterknöpfe. Wo sie sitzen, sagen titlebar-area-x/-width: rechts (Windows, die meisten
+     Linux-Oberflächen) oder links (seit Electron 43 folgt Linux der Anordnung des Systems) – der Kopf weicht auf
+     beiden Seiten aus. Fehlen die Angaben, bleibt es beim festen Platz rechts. */
+  header { position: sticky; top: 0; z-index: 5; height: 44px; display: flex; align-items: center; gap: 12px;
+           padding: 0 calc(20px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 140px))) 0 calc(20px + env(titlebar-area-x, 0px));
            -webkit-app-region: drag; background: rgba(7,6,12,.6); backdrop-filter: blur(20px); border-bottom: 1px solid var(--line); }
   header .logo { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--a); box-shadow: 0 0 14px var(--a); }
   header h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .02em; }
@@ -125,6 +129,15 @@
   .row .btn { flex: none; padding: 8px 16px; font-size: 13px; box-shadow: none; }
   .btn:disabled { opacity: .5; cursor: default; transform: none; }
   .lhint { margin: -4px 0 10px; font-size: 13px; opacity: 0.7; }
+  /* Hinweis, den keine Benachrichtigung zeigen konnte (Update, Theme): Statuszeile ganz oben */
+  .note { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-radius: 16px; font-size: 14px;
+          background: color-mix(in srgb, var(--a) 16%, var(--glass)); border: 1px solid color-mix(in srgb, var(--a) 45%, var(--line)); }
+  .note[hidden] { display: none; }
+  .note span { flex: 1; min-width: 0; }
+  .note .btn { flex: none; padding: 8px 16px; font-size: 13px; box-shadow: none; }
+  .noteX { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--sub); cursor: pointer; display: grid; place-items: center; }
+  .noteX:hover { background: var(--line); color: var(--text); }
+  .noteX svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; fill: none; }
   .lrow { gap: 8px; justify-content: flex-start; }
   .lrow input[type="text"], .lrow input[type="number"], .lrow select { height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--glass); color: inherit; font: inherit; }
   .lrow input[type="text"] { flex: 1; min-width: 0; }
@@ -155,6 +168,7 @@
   <span class="status" id="status"><i></i><span id="statusText"></span></span>
 </header>
 <main>
+  <div class="note" id="note" role="status" hidden><span id="noteText"></span><button type="button" class="btn" id="noteBtn"></button><button type="button" class="noteX" id="noteX" data-al="noteDismiss"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"></path></svg></button></div>
   <div class="now" id="now">
     <div class="ph" id="nowImgPh"></div><img id="nowImg" class="hidden" alt="">
     <div><div class="k" data-t="nowPlaying"></div><b id="nowTitle">—</b><span id="nowArtist"></span></div>
@@ -692,6 +706,20 @@
   // MAC: Vollbild anderer Apps lässt sich dort nicht abfragen
   if (mirage.platform === "darwin") $("#fsRow").hidden = true;
   mirage.on("upd", (u) => { upd = u; renderUpd(); });
+  // Hinweise, die keine Benachrichtigung des Systems zeigen konnte (Update, Theme): der neueste als Statuszeile,
+  // mit dem Knopf, den sonst der Klick auf die Benachrichtigung ersetzt
+  let notes = [];
+  function renderNotes() {
+    const n = notes[0];
+    $("#note").hidden = !n;
+    if (!n) return;
+    $("#noteText").textContent = n.line;
+    $("#noteBtn").hidden = !n.label;
+    $("#noteBtn").textContent = n.label;
+  }
+  $("#noteBtn").onclick = () => notes[0] && mirage.send("noteRun", notes[0].kind);
+  $("#noteX").onclick = () => notes[0] && mirage.send("noteDrop", notes[0].kind);
+  mirage.on("notes", (list) => { notes = list || []; renderNotes(); });
 
   mirage.on("status", showStatus);
   mirage.on("cfg", (c) => { cfg = c; render(); });
@@ -703,6 +731,8 @@
     upd = s.upd || upd;
     version = s.version || "";
     canUpdate = !!s.canUpdate;
+    notes = s.notes || [];
+    renderNotes();
     $("#obsUrl").textContent = s.obsUrl || "";
     $("#obsParty").textContent = (s.obsUrl || "") + "party";
     drawHistory(s.history);
