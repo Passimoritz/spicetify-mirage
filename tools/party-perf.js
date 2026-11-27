@@ -26,7 +26,7 @@ const NOTRACE = !!process.env.PERF_NOTRACE;
 // Ansicht: Party (Standard) oder Liedtext/Mix – der verspielte Stil läuft in allen dreien
 const VIEW = ["lyrics", "mix"].includes(process.env.PERF_VIEW) ? process.env.PERF_VIEW : "party";
 // PERF_SIZE=2560x1440: andere Fenstergröße (Standard 1600×900)
-const [W, H] = (/^(d+)x(d+)$/.exec(process.env.PERF_SIZE || "") || [0, 1600, 900]).slice(1).map(Number);
+const [W, H] = (/^(\d+)x(\d+)$/.exec(process.env.PERF_SIZE || "") || [0, 1600, 900]).slice(1).map(Number);
 // Budget: Vielfache der Eichmessung (Median eines festen Bilds aus Verläufen, Leuchtbildern und Pfaden)
 // (gemessen auf einem Desktop mit Grafikkarte: Eichung ~30–45 ms, Hauptthread p95 ~1,2 ms, Thread p95 ~2,5 ms,
 // Hauptthread gesamt ~210 ms/s – die Grenzen lassen gut doppelt so viel Luft)

@@ -3,7 +3,8 @@ import { scriptOf, hangul, kana, pinyinLines } from "./roman.js";
 import { translitLines } from "./translit.js";
 import { t } from "./i18n.js";
 import { cfg, save } from "./config.js";
-import { palette, rgb2hsl, hsl2rgb } from "./color.js";
+import { palette, rgb2hsl, hsl2rgb, onColorFlow } from "./color.js";
+import { createFlow, createTrail, createRing, turnCover, grabText, slideText, paintVars, clearVars } from "./songshift.js";
 import { darkGround } from "./hsl.js";
 import { lastHaze } from "./stage.js";
 import { audio, beat } from "./audio.js";
@@ -639,18 +640,51 @@ Probe-FX: ${pfx}`;
   const dismiss = () => (openMenu() ? (closeMenus(), true) : false);
 
   // Erst das kleine (meist schon geladene) Cover zeigen, dann scharf überblenden
+  // 1.35 Songwechsel (songshift.js): Farbfluss auf der eigenen Ebene, Richtung des Wechsels, Kranz des Visualizers
+  const shiftFlow = createFlow({ now: () => performance.now(), raf: (f) => requestAnimationFrame(f), caf: (i) => cancelAnimationFrame(i), apply: (p) => el && paintVars(el, p), done: () => el && clearVars(el), step: 45 });
+  // (erst beim ersten Öffnen anmelden: beim Laden des Moduls ist color.js im Bündel noch nicht ausgeführt)
+  let shiftOn = false;
+  const shiftListen = () => {
+    if (shiftOn) return;
+    shiftOn = true;
+    // verdecktes Fenster: ein laufender Farbfluss endet sofort (kein Bild wird mehr angefordert)
+    document.addEventListener("visibilitychange", () => document.hidden && shiftFlow.settle());
+    onColorFlow((pal) => {
+      if (!pal) return shiftFlow.settle();
+      shiftFlow.to(pal, { instant: !isOpen() || !el.classList.contains("is-on") || stillMotion() || document.hidden });
+    });
+  };
+  const shiftTrail = createTrail(), shiftRing = createRing();
+  let shiftDir = 0, shiftHand = 0, shownCover = "", coverTurn = null;
   async function setCover(item) {
     const token = ++coverToken;
     const c = covers(item);
-    const show = (img) => {
-      if (!img || token !== coverToken) return;
+    // dasselbe Cover (nächster Song desselben Albums, oder nur die scharfe Fassung): keine Drehung
+    const key = c.small || c.big || "";
+    const sides = () => {
       const [a, b] = q.imgs;
       const front = a.classList.contains("is-on") ? a : b;
-      const back = front === a ? b : a;
+      return [front, front === a ? b : a];
+    };
+    const show = (img) => {
+      if (!img || token !== coverToken) return;
+      const [front, back] = sides();
       if (front.src === img.src) return;
+      const turn = key !== shownCover && !!shownCover;
+      // die scharfe Fassung desselben Covers wartet, bis die Drehung durch ist (sonst tauschte sie die Bilder mittendrin)
+      if (!turn && coverTurn?.playState === "running") return void coverTurn.finished.then(() => show(img), () => show(img));
       back.src = img.src;
-      back.classList.add("is-on");
-      front.classList.remove("is-on");
+      // erst tauschen, wenn das verdeckte Bild dekodiert ist – sonst dreht sich ein leerer Rahmen herein
+      const go = () => {
+        if (token !== coverToken || !el) return;
+        const [f2, b2] = sides();
+        if (f2.src === img.src || b2.src !== img.src) return;
+        shownCover = key;
+        b2.classList.add("is-on");
+        f2.classList.remove("is-on");
+        coverTurn = turnCover(f2, b2, turn && el.classList.contains("is-on") ? shiftDir || 1 : 0, stillMotion());
+      };
+      back.decode ? back.decode().then(go, go) : go();
     };
     // beide gleichzeitig anfordern: ist das große schon da (vorgeladen), kommt es ohne Umweg
     const big = c.big && c.big !== c.small ? loadImage(c.big) : null;
@@ -2483,6 +2517,9 @@ Probe-FX: ${pfx}`;
     const tt = motion((px || mood)?.mt ?? now / 1000, now);
     // die Location bekommt dieselben Uhren (ohne Analyse: Schlagposition bzw. Uhrzeit im Tempo – wie bisher dort)
     if (px) [px.mt, px.mb] = [tt, beatsClock(px.mb ?? (px.beatIdx >= 0 ? px.beatIdx + px.phase : (now / 60000) * (px.tempo || 120)), now)];
+    // 1.35 Songwechsel: der Kranz legt sich kurz zum Kreis und wächst mit dem neuen Song wieder (songshift.js)
+    shiftHand = px ? px.hand || 0 : 0;
+    const ringK = stillMotion() ? 1 : shiftRing.gain(now, !!px?.land);
     for (let i = 0; i < N; i++) {
       const m = mirror ? (i < span ? i : N - 1 - i) : i;
       let t;
@@ -2496,7 +2533,7 @@ Probe-FX: ${pfx}`;
         t = 0.28 + 0.22 * Math.sin(m * 0.33 + tt * 2.1) * Math.sin(m * 0.09 - tt * 1.3) + 0.12 * Math.sin(tt * 3 + m * 0.7);
       }
       if (!Number.isFinite(t)) t = 0.2;
-      targets[i] = playing ? t : t * 0.25;
+      targets[i] = (playing ? t : t * 0.25) * ringK;
     }
     // Nachbarn glätten (weiche Kurve statt Zacken), schnell hoch, langsam runter
     const k = cfg.vizSmooth;
@@ -3466,7 +3503,7 @@ Probe-FX: ${pfx}`;
   // von der Bildmitte aus und schöbe das Publikum unten aus dem Bild – darum unten verankert (y ≈ −(Zoom−1)/2)
   const SHOTS = [[1, 0, 0], [1.13, 0.05, -0.065], [1.13, -0.05, -0.065], [1.22, 0, -0.13], [1.07, 0, -0.02]];
   const shot = { i: 0, s: 1, x: 0, y: 0, bars: 0, bar: -1 };
-  const stageCam = createStageCam(), lyrBusy = createBusy();
+  const stageCam = createStageCam(), lyrBusy = createBusy(), camIn = { kind: "", land: false, busy: false, off: false, calm: false, kx: 0, ky: 0 };
   const cam = { s: 1, x: 0, y: 0, key: "" }, depth = { x: 0, y: 0, tx: 0, ty: 0, at: 0, key: "" };
   // pro Bild, vor dem Zeichnen: Übergang, Hype, Kamera, 3D-Tiefe, Liedtext-Funken, Live-Zustand fürs Overlay
   // Läuft Party zu langsam (unter ~48 Bilder/s über 2 s), schaltet Mirage teure Details selbst herunter:
@@ -3567,15 +3604,23 @@ Probe-FX: ${pfx}`;
     if (cfg.partyFraming && !cfg.partyCamera && !cfg.partyCuts) {
       // ruhige Bildausschnitte (stagecam.js): nur an Refrain/Drop und bei der Landung im nächsten Song, eine langsame
       // Fahrt, dann lange Ruhe. Bewegt wie die alte Kamera nur die Bühne (Canvas der Location und Hintergrund).
+      // (ein Speicher für die Angaben und Zahlen statt Zeichenketten zum Vergleichen: nichts Neues je Bild)
       const t = now / 1000;
-      const f = stageCam.step(t, { kind: px.kind, land: !!px.land, busy: lyrBusy(t, activeEl), off: !px.fx || quality.level < 1 || px.level < 2, calm: stillMotion() });
+      camIn.kind = px.kind;
+      camIn.land = !!px.land;
+      camIn.busy = lyrBusy(t, activeEl);
+      camIn.off = !px.fx || quality.level < 1 || px.level < 2;
+      camIn.calm = stillMotion();
+      const f = stageCam.step(t, camIn);
       cam.s = f.s;
       cam.x = f.x * innerWidth;
       cam.y = f.y * innerHeight;
-      const k = cam.x || cam.y ? `${cam.x.toFixed(1)}|${cam.y.toFixed(1)}` : "";
-      if (k !== cam.key) {
-        cam.key = k;
-        q.bg.style.translate = k ? `${cam.x.toFixed(1)}px ${cam.y.toFixed(1)}px` : "";
+      const kx = Math.round(cam.x * 10), ky = Math.round(cam.y * 10);
+      if (kx !== camIn.kx || ky !== camIn.ky) {
+        camIn.kx = kx;
+        camIn.ky = ky;
+        cam.key = kx || ky ? "frame" : "";
+        q.bg.style.translate = kx || ky ? `${cam.x.toFixed(1)}px ${cam.y.toFixed(1)}px` : "";
       }
     } else if ((cfg.partyCamera || cfg.partyCuts) && px.fx && quality.level > 0) {
       const t = now / 1000;
@@ -4349,6 +4394,16 @@ Probe-FX: ${pfx}`;
     kick();
     if (side === "queue") setTimeout(() => side === "queue" && showSide("queue"), 600);
     const item = currentItem();
+    // 1.35 Songwechsel: Richtung (weiter/zurück) für Cover und Titel; der Kranz legt sich zum Kreis – in der Party mit
+    // DJ-Übergabe wächst er erst auf der ersten Eins des neuen Songs wieder
+    shiftListen();
+    const moved = shiftTrail(item?.uri);
+    if (moved) {
+      shiftDir = moved;
+      shiftRing.hit(performance.now(), el.dataset.mode === "party" && shiftHand > 0.05);
+    }
+    const seen = el.classList.contains("is-on") && !document.hidden;
+    const oldTitle = seen ? grabText(q.title) : null, oldArtist = seen ? grabText(q.artist) : null;
     setCover(item);
     setCanvas(item);
     // 1.27 polish: ändert der neue Titel die Höhe des Titelblocks (eine Zeile mehr oder weniger), gleiten Kicker,
@@ -4359,6 +4414,9 @@ Probe-FX: ${pfx}`;
     const tops = kids.map((k) => k.getBoundingClientRect().top);
     q.title.textContent = title;
     q.artist.textContent = artist;
+    // Titel und Künstler kreuzen sich als maskierter Schub („ruhig“: nur eine Überblendung)
+    if (oldTitle && oldTitle.text !== title) slideText(q.title, oldTitle, shiftDir, stillMotion());
+    if (oldArtist && oldArtist.text !== artist) slideText(q.artist, oldArtist, shiftDir, stillMotion());
     q.smart.hidden = !ctl.isSmartPick(item);
     kids.forEach((k, i) => {
       const dy = tops[i] - k.getBoundingClientRect().top;

@@ -1,5 +1,5 @@
 import { S, hueGap, loadImage, lru } from "./core.js";
-import { clamp, rgb2hsl, hsl2rgb, onGround, immersiveVars } from "./hsl.js";
+import { clamp, rgb2hsl, hsl2rgb, onGround, immersiveVars, darkGround } from "./hsl.js";
 import { schemePalette } from "./config.js";
 import { dust } from "./dust.js";
 import { bridge } from "./bridge.js";
@@ -139,6 +139,10 @@ varSheet.id = "mirage-vars";
 document.head.append(varSheet);
 // hell oder dunkel beim letzten Schreiben: beim Wechsel ins helle Schema fehlten sonst die Immersiv-Farben
 let wroteLight = false;
+// 1.35 Songwechsel: der Immersiv-Modus lässt die Farben auf seiner eigenen Ebene fließen (songshift.js) und erfährt hier
+// die neue Palette – so, wie sie dort gilt (helles Schema: die aufgehellten Leitfarben). null = Coverfarben aus.
+let flowHook = null;
+const onColorFlow = (fn) => (flowHook = fn);
 function setColors(next) {
   const light = document.documentElement.classList.contains("mirage-light");
   if (current && light === wroteLight && next.every((c, i) => c.every((v, j) => Math.abs(v - current[i][j]) < 3))) return;
@@ -154,12 +158,14 @@ function setColors(next) {
     "}";
   dust.recolor(next);
   bridge.sendTrack();
+  flowHook?.(light ? darkGround(next) : next);
 }
 function clearColors() {
   if (current) startFade();
   current = null;
   varSheet.textContent = "";
   dust.recolor(null);
+  flowHook?.(null);
 }
 
-export { rgb2hsl, hsl2rgb, hex2rgb, shape, quantize, analyse, colorDiag, FALLBACK, current, palette, setColors, clearColors };
+export { rgb2hsl, hsl2rgb, hex2rgb, shape, quantize, analyse, colorDiag, FALLBACK, current, palette, setColors, clearColors, onColorFlow };

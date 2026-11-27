@@ -6,6 +6,7 @@
 //   SHOT_OUT=<Ordner> SHOT_LEVEL=4 SHOT_SET='{"noFlash":true}' electron tools/party-shots.js
 //   SHOT_AT=66,95 Stellen im Song (s) · SHOT_VIEW=cover|mix|lyrics|party · SHOT_SEQ=8 Bildfolge über einen Songwechsel
 //   SHOT_SEQ_MS=150 Abstand der Bilder der Folge · SHOT_SEQ_DIR=prev Wechsel rückwärts
+//   SHOT_EVAL=<datei.js> statt Bildern ein Skript in der Seite ausführen und das Ergebnis ausgeben · SHOT_NOCOVER=1 ohne Test-Cover
 const { app, BrowserWindow, session } = require("electron");
 const fs = require("fs"), path = require("path"), http = require("http");
 const { SHAPES, raw } = require("../tests/unit/songshapes.js");
@@ -46,7 +47,18 @@ app.whenReady().then(async () => {
 <script>localStorage.setItem("mirage:settings", ${JSON.stringify(JSON.stringify(set))});localStorage.setItem("mirage:welcomed", "1");<\/script>
 <script>${theme.replace(/<\/script>/g, "<\\/script>")}<\/script></body></html>`;
   let cur = SETTINGS;
+  // Cover: das Test-Spotify nennt Bilder bei i.scdn.co – hier bekommt jede Bildnummer ein eigenes farbiges Cover
+  // (Farbton aus der Nummer), damit Coverwechsel und Farbfluss zu sehen sind
+  const coverSvg = (id) => {
+    const n = parseInt(id.slice(-6), 10) || 0, h = (n * 97 + 200) % 360;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},85%,58%)"/><stop offset="1" stop-color="hsl(${(h + 70) % 360},80%,32%)"/></linearGradient></defs><rect width="640" height="640" fill="url(#g)"/><circle cx="${180 + (n % 5) * 60}" cy="250" r="150" fill="hsl(${(h + 300) % 360},90%,70%)" opacity="0.85"/><rect x="60" y="430" width="${300 + (n % 4) * 60}" height="60" rx="30" fill="#fff" opacity="0.9"/><rect x="60" y="520" width="220" height="36" rx="18" fill="#fff" opacity="0.6"/></svg>`;
+  };
   const srv = http.createServer((req, res) => {
+    const m = /^\/__cover\/(\w+)/.exec(req.url);
+    if (m) {
+      res.writeHead(200, { "content-type": "image/svg+xml", "access-control-allow-origin": "*", "cache-control": "max-age=600" });
+      return res.end(coverSvg(m[1]));
+    }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(page(cur));
   });
@@ -56,7 +68,11 @@ app.whenReady().then(async () => {
     for (const venue of VIEW === "party" ? VENUES : ["-"]) {
       cur = { ...SETTINGS, partyVenue: venue === "-" ? "auto" : venue };
       const s = session.fromPartition("shots-" + Date.now() + venue + W);
-      s.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(http|ws):\/\/(localhost|127\.0\.0\.1)|^data:|^blob:|^devtools:/.test(d.url) }));
+      s.webRequest.onBeforeRequest((d, cb) => {
+        const img = !process.env.SHOT_NOCOVER && /^https:\/\/i\.scdn\.co\/image\/(\w+)/.exec(d.url);
+        if (img) return cb({ redirectURL: `http://localhost:${srv.address().port}/__cover/${img[1]}` });
+        cb({ cancel: !/^(http|ws):\/\/(localhost|127\.0\.0\.1)|^data:|^blob:|^devtools:/.test(d.url) });
+      });
       const win = new BrowserWindow({ width: W, height: H, useContentSize: true, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, sandbox: false, contextIsolation: false, session: s } });
       win.webContents.setFrameRate(60);
       win.webContents.setAudioMuted(true);
@@ -71,6 +87,12 @@ app.whenReady().then(async () => {
       await T(`__sp.resetArtists(); 1`);
       await wait(3500);
       const tag = `${VIEW === "party" ? venue : VIEW}-${W}x${H}`;
+      // SHOT_EVAL=<datei.js>: ein Skript in der Seite ausführen und sein Ergebnis ausgeben (Messungen), statt Bilder zu machen
+      if (process.env.SHOT_EVAL) {
+        console.log(tag + ": " + JSON.stringify(await T(fs.readFileSync(process.env.SHOT_EVAL, "utf8"))));
+        win.destroy();
+        continue;
+      }
       for (const at of SEQ ? [] : AT) {
         await T(`Spicetify.Player.seek(${Math.round((at - 2.5) * 1000)}); 1`);
         await wait(2500);
@@ -81,7 +103,16 @@ app.whenReady().then(async () => {
         await T(`Spicetify.Player.seek(70000); 1`);
         await wait(2500);
         await shot(`${tag}-seq0`);
+        // SHOT_SEQ_DIR=prev: erst einen Song weiter, dann zurück (die Folge zeigt den Wechsel rückwärts)
+        if (process.env.SHOT_SEQ_DIR === "prev") {
+          await T(`Spicetify.Player.next(); 1`);
+          await wait(3000);
+        }
+        const title = () => T(`document.querySelector("#mirage-immersive .m-im-title")?.textContent`);
+        const before = await title();
         await T(`Spicetify.Player.${process.env.SHOT_SEQ_DIR === "prev" ? "back" : "next"}(); 1`);
+        // die Folge beginnt, sobald der neue Titel im Bild steht
+        for (let k = 0; k < 100 && (await title()) === before; k++) await wait(10);
         const t0 = Date.now();
         for (let i = 1; i <= SEQ; i++) {
           await wait(Math.max(0, t0 + i * SEQ_MS - Date.now()));

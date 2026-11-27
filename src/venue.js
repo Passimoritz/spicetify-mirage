@@ -115,7 +115,7 @@ function createVenue(mkCanvas) {
   // zusammen höchstens drei pro Sekunde, auch wenn eine Freigabe einmal doppelt ankommt
   // Strahl-Bilder der Moving Heads (show.js): die Form eines Strahls im Dunst wird einmal je Pixel gerechnet (Körper
   // mit weichem Rand, dazu der helle Kern), je Farbe nur eingefärbt – ein Kopf kostet dann ein bis zwei drawImage statt
-  // dreier Verläufe je Bild. Farben in 16er-Stufen (show.js), die zuletzt benutzten 40 bleiben.
+  // dreier Verläufe je Bild. Farben in 16er-Stufen (show.js), die zuletzt benutzten 64 bleiben (ein Farbprogramm kehrt alle paar Takte zu denselben Farben zurück).
   const beams = new Map();
   let beamTmp = null;
   function beamMask(core) {
@@ -149,7 +149,7 @@ function createVenue(mkCanvas) {
       return cv;
     }
     prof.glowMiss++;
-    if (beams.size >= 40) {
+    if (beams.size >= 64) {
       const old = beams.keys().next().value;
       cv = beams.get(old);
       beams.delete(old);

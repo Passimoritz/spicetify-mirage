@@ -12,13 +12,17 @@
   const NAMES = ["Aurora", "Blue Lake", "Cinder", "Delta Nine", "Echo Park", "Fable", "Gold Coast", "Hollow", "Ivy", "Juno", "Kite", "Lumen", "Mono", "Nova", "Opal", "Pike", "Quill", "Rook", "Sable", "Tide", "Umber", "Vale", "Wren", "Yarrow", "Zeal", "Ash", "Birch", "Cove", "Dune", "Elm", "Fern", "Glen"];
   const hex = (i) => String(i).padStart(24, "0");
   const titleOf = (a, i) => "Song of " + a + (i % 4 === 1 ? " - Remastered 2011" : i % 6 === 2 ? " (feat. Guest)" : "");
+  // pairAlbums: je zwei Songs hintereinander teilen sich ein Cover (lückenloses Album); artBase verschiebt die
+  // Bildnummern (frische Adressen, die das Theme noch nicht kennt)
+  let pairAlbums = false, artBase = 0;
+  const art = (i) => artBase + (pairAlbums ? i - (i % 2) : i);
   const makeTracks = (names) =>
     names.map((a, i) => ({
       uri: `spotify:track:t${String(i).padStart(21, "0")}`,
       uid: "u" + i,
       name: titleOf(a, i),
       duration: { milliseconds: 200000 },
-      metadata: { title: titleOf(a, i), artist_name: a, album_title: "Album " + i, duration: "200000", image_url: "spotify:image:ab67616d00004851" + hex(i), image_large_url: "spotify:image:ab67616d0000b273" + hex(i) },
+      metadata: { title: titleOf(a, i), artist_name: a, album_title: "Album " + i, duration: "200000", image_url: "spotify:image:ab67616d00004851" + hex(art(i)), image_large_url: "spotify:image:ab67616d0000b273" + hex(art(i)) },
     }));
   let tracks = makeTracks(NAMES);
 
@@ -446,6 +450,12 @@
       land(0);
     },
     resetArtists: () => {
+      tracks = makeTracks(NAMES);
+      land(0);
+    },
+    pairAlbums: (on, base = 0) => {
+      pairAlbums = !!on;
+      artBase = base;
       tracks = makeTracks(NAMES);
       land(0);
     },
