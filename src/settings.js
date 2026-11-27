@@ -383,6 +383,17 @@ function playLevel() {
   s.setAttribute("aria-label", t("lyrPlayLevel"));
   return field(t("lyrPlayLevel"), t("lyrPlayLevelHint"), s);
 }
+// Mitsing-Hilfe (singalong.js): Aus · Nur Party · Überall – wirkt sofort (die Bildschleife liest die Einstellung)
+function singAlongPick() {
+  const opts = ["off", "party", "all"].map((k) => [k, t("singAlong_" + k)]);
+  const s = seg(opts, ["off", "all"].includes(cfg.singAlong) ? cfg.singAlong : "party", (k) => {
+    cfg.singAlong = k;
+    save();
+  });
+  s.dataset.key = "singAlong";
+  s.setAttribute("aria-label", t("singAlong"));
+  return field(t("singAlong"), t("singAlongHint"), s);
+}
 // Zahl mit eigenem Wort bei 0 („aus“, „beliebig viele“)
 const rangeZero = (key, max, zero) => range(key, 0, max, 1, "", null, (v) => v || t(zero));
 // Regeln für Songwünsche: Unter-Einstellungen von „Songwünsche“ – gesperrt, solange Wünsche aus sind
@@ -926,7 +937,9 @@ function render(box) {
       // i-playful: verspielter Stil (baut den Text neu auf – die Wörter brauchen dann eigene Elemente)
       toggle("lyrPlayful", () => immersive.reloadLyrics()),
       // Stärke des verspielten Stils – nur sichtbar, solange er an ist (der Schalter zeichnet die Einstellungen neu)
-      sub("lyrPlayful", playLevel()),
+      // [1.35] Handschrift nach Genre (lyrichand.js): plant den laufenden Song neu, gemalt wird ab der nächsten Zeile
+      sub("lyrPlayful", playLevel(), toggle("lyrGenre", () => immersive.styleLyrics())),
+      singAlongPick(),
       range("syncOffset", -400, 400, 10, " ms", null, (v) => (v > 0 ? "+" : "") + v + " ms"),
       toggle("translate", () => immersive.reloadLyrics()),
       toggle("romanize", () => immersive.reloadLyrics())

@@ -12,6 +12,7 @@ import { PERFUI_TEXT } from "./i18n-perfui.js";
 import { ACTIONS_TEXT } from "./i18n-actions.js";
 import { IMUI_TEXT } from "./i18n-immersiveui.js";
 import { LYRICSTYLE_TEXT } from "./i18n-lyricstyle.js";
+import { SINGALONG_TEXT } from "./i18n-singalong.js";
 import { SUBGENRES_TEXT } from "./i18n-subgenres.js";
 import { WORDS_TEXT } from "./i18n-words.js";
 import { SETTINGSUI_TEXT } from "./i18n-settingsui.js";
@@ -2731,6 +2732,7 @@ for (const [l, v] of Object.entries(PERFUI_TEXT)) if (I18N[l]) Object.assign(I18
 for (const [l, v] of Object.entries(ACTIONS_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(IMUI_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(LYRICSTYLE_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
+for (const [l, v] of Object.entries(SINGALONG_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(SUBGENRES_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(WORDS_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(SETTINGSUI_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);

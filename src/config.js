@@ -93,6 +93,11 @@ const DEFAULTS = {
   lyrPlayful: false,
   // Stärke des verspielten Stils: "subtle" (nur Größe, Stärke, Farbe, wenig Bewegung) · "playful" · "wild" (alles)
   lyrPlayLevel: "playful",
+  // Verspielter Stil folgt dem Genre des Songs: je Genre eine typografische Handschrift (lyrichand.js)
+  lyrGenre: true,
+  // Mitsing-Hilfe (singalong.js: Einzähler, nächste Zeile früher, Strich unter gehaltenen Wörtern):
+  // "party" (nur in der Party-Ansicht) · "all" (überall, wo Liedtext steht) · "off"
+  singAlong: "party",
   font: "outfit",
   lyricPicks: {},
   // „Nicht der richtige Liedtext“: je Song die abgelehnten Ergebnisse (Quelle oder Quelle:Kennung)
