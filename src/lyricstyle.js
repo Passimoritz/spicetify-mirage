@@ -773,8 +773,9 @@ function answers(a, b) {
 export const planPlayful = (lines, wordLists, d, o) => runSync(planSteps(lines, wordLists, d, o));
 // Länge der Zeile für die Größe in Party (Reihen bei voller Größe, grob aus den Zeichen): kurze Zeilen dürfen so groß
 // werden wie im normalen Stil
-export const lenClass = (text) => {
-  const n = [...String(text || "").trim()].length;
+// (wide: so viel breiter läuft die Zeile als in der normalen Liedtext-Schrift – Handschrift, lyrichand.js)
+export const lenClass = (text, wide = 1) => {
+  const n = [...String(text || "").trim()].length * wide;
   return !n ? "" : n <= 22 ? "is-p-len1" : n <= 40 ? "is-p-len2" : "";
 };
 export function* planSteps(lines, wordLists, d, o = {}) {
@@ -1010,12 +1011,14 @@ export function* planSteps(lines, wordLists, d, o = {}) {
   const fontsRaw = pre.map((p, i) => {
     const f = feats[i], t = treat[i];
     if (!f || !t) return null;
-    let line = lineRole({ ...f, t }, deck.fonts, level);
-    // Handschrift: die Schrift, die der Teil von sich aus trägt (dieselben Grenzen: Schriftsystem, lange Zeilen ruhig)
-    if (!line && hand?.part && level !== "subtle") {
+    // Handschrift: die Schrift, die der Teil von sich aus trägt, geht vor (dieselben Grenzen: Schriftsystem, lange
+    // Zeilen nur ruhige Schrift) – sonst die Rolle aus Rezept und Wortbild wie bisher
+    let line = "";
+    if (hand?.part && level !== "subtle") {
       const r = handRole(hand, f), long = f.n > LONG_WORDS || [...p.text].length > LONG_CHARS;
       if (r && r !== "marker" && deck.fonts.includes(r) && covers(r, p.text) && !(long && ((r !== "serif" && r !== "mono") || f.n > 12))) line = r;
     }
+    line ||= lineRole({ ...f, t }, deck.fonts, level);
     let word = "";
     const wi = wordInfo[i];
     if (deck.fonts.includes("marker") && level !== "subtle") {
@@ -1029,7 +1032,8 @@ export function* planSteps(lines, wordLists, d, o = {}) {
     if (!word && !line && wi && deck.fonts.includes("wide")) for (const [k, c] of wi.cues) if ((c === "jolt" || c === "neon") && covers("wide", p.ws[k].text)) word = "wide";
     return { line, word };
   });
-  const fonts = limitFonts(fontsRaw, { max: 2, share: level === "wild" ? 0.6 : 0.4 });
+  // (mit Handschrift ist die Schrift der Satz des Songs: mehr Zeilen dürfen sie tragen – das Fenster bleibt bei zwei)
+  const fonts = limitFonts(fontsRaw, { max: 2, share: hand?.part ? 0.8 : level === "wild" ? 0.6 : 0.4 });
   // Je Teil eine Anzeige-Schrift für ganze Zeilen: die erste, die im Teil fällt, bleibt – andere Zeilen des Teils stehen
   // in der normalen Liedtext-Schrift (vorher wechselten zwei Schriften Zeile um Zeile, das Bild flackerte typografisch).
   // „Teil“ ist, was man sieht: der Satz der Zeile (Strophe, Refrain, Bridge, ruhig). Ein Teil ohne Wechsel (Songs ohne
@@ -1114,7 +1118,7 @@ export function* planSteps(lines, wordLists, d, o = {}) {
     // Handschrift: ruhender Satz der Zeile – Größe und Stärke auf jeder Stufe, Sperren/Schräge/Großbuchstaben nicht bei „Dezent“
     // (je Eigenschaft eine eigene Klasse: is-p-hw Stärke, is-p-htr Laufweite, is-p-hsl Schräge, is-p-up Großbuchstaben;
     // die Größe hz geht unten in --prz ein – dieselbe Stellgröße wie die wachsende Wiederholung)
-    let hz = 1;
+    let hz = 1, emphK = hand?.emph ?? 1;
     if (hand && f) {
       cls.push("is-p-hd-" + hand.name);
       hz = hand.size?.[kind] || 1;
@@ -1138,9 +1142,28 @@ export function* planSteps(lines, wordLists, d, o = {}) {
         if (hand.upper.includes(kind) && nch <= 22 && !p.shout && t !== "caps") {
           cls.push("is-p-up");
           hz *= 0.92;
-          const k1 = cls.indexOf("is-p-len1");
-          if (k1 >= 0) cls[k1] = "is-p-len2";
         }
+      }
+      // Party misst die Höhe der Zeile an der geschätzten Reihenzahl (lenClass). Was die Handschrift breiter setzt
+      // (Großbuchstaben, Sperren, fetter Schnitt, größer), zählt dort mit – sonst bräche die Zeile in eine Reihe mehr
+      // um, als ihre Höhen-Grenze vorsieht, und ragte in den Ausblend-Rand
+      let wide = Math.max(1, hz);
+      if (cls.includes("is-p-up") || cls.includes("is-p-shout") || t === "caps") wide *= 1.18;
+      if (cls.includes("is-p-htr") && parseFloat(hand.track) > 0) wide *= 1.12;
+      if (cls.includes("is-p-hw") && hand.weight >= 800) wide *= 1.05;
+      if (fo.line === "round" || fo.line === "serif") wide *= 1.04;
+      else if (fo.line === "wide" || fo.line === "mono") wide *= 1.12;
+      // (die enge Schrift steht mit Zeilenhöhe 1,3 statt 1,2: jede Reihe ist höher)
+      else if (fo.line === "shout") wide *= 1.2;
+      // starke Betonung (größere Wörter machen die Reihe höher) nur in Zeilen, die in eine Reihe passen
+      if (hand.emph > 1 && nch * wide > 22) emphK = 1;
+      else if (hand.emph > 1) wide *= 1.06;
+      // (deutlich breiter: doppelt gezählt – eine Reihe mehr als gedacht kostet in Party mehr Höhe, als die Grenze hergibt;
+      // lieber eine Stufe kleiner gesetzt als im Ausblend-Rand)
+      const lc2 = lenClass(p.text, wide > 1.1 ? wide * wide : wide);
+      if (lc2 !== lc) {
+        const k1 = cls.indexOf(lc);
+        if (k1 >= 0) lc2 ? (cls[k1] = lc2) : cls.splice(k1, 1);
       }
     }
     if (f) {
@@ -1245,7 +1268,10 @@ export function* planSteps(lines, wordLists, d, o = {}) {
       } else if (again[k] && !w.bg && !wi.no.has(k)) z = Math.max(z, (zFirst.get(bare(w.text)) ?? 1) + (level === "subtle" ? 0.05 : 0.09) * again[k]);
       else zFirst.set(bare(w.text), z);
       // Handschrift: Betonung stärker oder zurückgenommen (die Grenzen bleiben)
-      if (hand && hand.emph !== 1 && !nums?.has(k)) z = 1 + (z - 1) * hand.emph;
+      if (hand && emphK !== 1 && !nums?.has(k)) z = 1 + (z - 1) * emphK;
+      // … und das Schlüsselwort im Pinsel steht groß (der Pinsel läuft schmaler: sonst wirkte es kleiner als die Nachbarn) –
+      // nur in kurzen Zeilen: in umbrochenen machte es die Reihe höher (Party: Ausblend-Rand)
+      if (hand?.keyFont && fo.word === hand.keyFont && k === kw.k && t !== "key" && nch <= 22) z = Math.max(z, 1.3);
       z = r2(clamp(z, 0.84, 1.3));
       if (z !== 1) wv["--pz"] = String(z);
       const isKey = k === kw.k && (t === "key" || t === "wave");

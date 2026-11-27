@@ -31,7 +31,7 @@ export const HANDS = {
     },
     ban: ["bounce", "jelly", "bubble", "heart", "tidal", "pendulum", "hop", "squash", "stretch", "fan", "swirl", "wave", "curtain", "bars"],
     fonts: ["mono", "shout"], part: { rap: "mono", chorus: "shout" }, punch: "shout",
-    amp: 0.9, lead: [0.7, 0], ease: ["snap", "expo"], emph: 1.2, size: { verse: 0.96, pre: 0.96 }, track: "-0.04em",
+    amp: 0.9, lead: [0.7, 0], ease: ["snap", "expo"], emph: 0.9, size: { verse: 0.96, pre: 0.96 }, track: "-0.04em",
     grade: { sat: 0.9, hue: 0 }, accent: { on: "rhyme", kind: "party" },
   },
   // Ballade / Singer-Songwriter: groß, weich, langsames Aufblenden; gehaltene Wörter in kursiver Serifenschrift
@@ -102,8 +102,8 @@ export const HANDS = {
       shout: ["zoom", "caps"], calm: ["drift", "glow", "fade"], ballad: ["glow", "drift", "curtain"],
     },
     ban: ["stamp", "slam", "collide", "glitch", "jitter", "typer", "bars", "squash", "stretch", "magnet", "ricochet", "conveyor", "accordion", "domino", "volley"],
-    fonts: ["serif", "round"], part: { chorus: "serif", bridge: "serif" }, held: "serif",
-    amp: 0.9, lead: [1, 165], ease: ["smooth", "back"], emph: 0.95, weight: 600,
+    fonts: ["serif"], part: { chorus: "serif" }, held: "serif",
+    amp: 0.9, lead: [1, 165], ease: ["smooth", "back"], emph: 0.95, weight: 600, slant: "italic",
     grade: { sat: 0.95, hue: 6 }, accent: { on: "hook", kind: "gold" },
   },
   // Schlager / Party: der Refrain groß zum Mitsingen, das Hook-Wort trägt die Farbe

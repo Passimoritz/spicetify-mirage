@@ -174,7 +174,13 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
               assert.ok(!p.words.some((w) => w.cls.some((c) => c.startsWith("is-f-") || c === "is-p-ital")));
             }
             // Großbuchstaben nur für kurze Zeilen, dort nie mit der Höhen-Grenze für eine Reihe
-            if (p.cls.includes("is-p-up")) assert.ok([...s.lines[i].text].length <= 22 && !p.cls.includes("is-p-len1"));
+            if (p.cls.includes("is-p-up")) assert.ok([...s.lines[i].text].length <= 22 && (!p.cls.includes("is-p-len1") || [...s.lines[i].text].length * 1.18 * 0.92 <= 22), "Großbuchstaben: " + s.lines[i].text);
+            // die Längen-Klasse (Höhen-Grenze in Party) ist mit Handschrift nie großzügiger als ohne
+            {
+              const n = [...s.lines[i].text.trim()].length;
+              if (p.cls.includes("is-p-len1")) assert.ok(n <= 22);
+              if (p.cls.includes("is-p-len2")) assert.ok(n <= 40);
+            }
             // Schrift der Zeile: aus den Schriften der Handschrift; im Fenster aus fünf Zeilen höchstens zwei
             if (hand !== "pop" && level !== "subtle" && fonts[i].line) assert.ok(H.fonts.includes(fonts[i].line), `${name}: Schrift ${fonts[i].line}`);
             assert.ok(windowFonts(fonts, i) <= 2 + (hand !== "pop" && H.held ? 0 : 0), `${name}: zu viele Schriften im Fenster`);

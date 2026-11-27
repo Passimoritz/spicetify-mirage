@@ -10479,9 +10479,10 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
 
 /* === 1.35 Liedtext: Handschrift nach Genre, Mitsing-Hilfe === */
 /* Handschrift (lyrichand.js): ruhender Satz der Zeile, je Eigenschaft eine Klasse mit ihrer Stellgröße aus dem Plan
-   (is-p-hw Stärke, is-p-htr Laufweite, is-p-hsl Schräge, is-p-up Großbuchstaben). Steht vor den Anzeige-Schriften:
-   trägt die Zeile eine, gelten deren Stärke und Laufweite (auf sie sind die Breiten abgestimmt). Die Größe der
-   Handschrift steckt in --prz (wie die wachsende Wiederholung). */
+   (is-p-hw Stärke, is-p-htr Laufweite, is-p-hsl Schräge, is-p-up Großbuchstaben). Stärke und Laufweite setzt
+   lyricstyle.js nur an Zeilen ohne Anzeige-Schrift (dort gelten deren Werte: auf sie sind die Breiten abgestimmt).
+   Die Größe der Handschrift steckt in --prz (wie die wachsende Wiederholung). Eigener Block hinter „i-playful“:
+   dessen Wächter (tests/unit/lyricstyle.test.js) erlaubt dort keine Überblendungen außerhalb des Bewegungs-Blocks. */
 #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-p-hw {
   font-weight: var(--phw, 700);
 }
@@ -10515,7 +10516,7 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(-0.1em - 0.17em * var(--m-lyr-gap, 1));
+  top: calc(-0.12em - 0.19em * var(--m-lyr-gap, 1));
   box-sizing: border-box;
   padding-left: inherit;
   padding-right: inherit;
@@ -10533,12 +10534,12 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
 }
 #mirage-immersive .m-im-line > .m-im-cin i {
   display: inline-block;
-  width: 0.15em;
-  height: 0.15em;
-  margin-inline-end: 0.17em;
+  width: 0.2em;
+  height: 0.2em;
+  margin-inline-end: 0.2em;
   border-radius: 50%;
   box-sizing: border-box;
-  border: 0.025em solid rgba(255, 255, 255, 0.55);
+  border: 0.03em solid rgba(255, 255, 255, 0.6);
   background: rgba(255, 255, 255, 0);
   vertical-align: top;
   transition:
