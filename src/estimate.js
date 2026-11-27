@@ -4,6 +4,7 @@ import { currentItem, PLR } from "./player.js";
 import { deezer, previewSound } from "./sources.js";
 import { foldBpm } from "./tempo.js";
 import { runSync, runIdle } from "./idlework.js";
+import { localFiles, isLocalUri } from "./localfiles.js";
 
 /* ---------------------------------------------------------------- Ersatz-Taktanalyse */
 // Für viele (gerade neuere) Songs liefert Spotify keine Taktanalyse mehr. Ohne sie hätte der Visualizer
@@ -16,6 +17,8 @@ import { runSync, runIdle } from "./idlework.js";
 //     Kick auf 1 und 3, Snare auf 2 und 4, Hi-Hats auf den Achteln
 // Ist die echte Analyse später doch da, ersetzt sie die Schätzung.
 
+// ab dieser Länge (Sekunden) baut die Schätzung kein Raster mehr
+const LONG = 20 * 60;
 const within = (p, ms) => Promise.race([p.catch(() => null), new Promise((r) => setTimeout(() => r(null), ms))]);
 async function cosmos(url) {
   try {
@@ -102,24 +105,43 @@ function* lineSearch(on, hint) {
 // Text danach, verfeinert er die Schätzung (Rückgabewert); sonst ist der Entwurf schon das Ergebnis.
 // alive(): läuft der Song noch? (sonst wird nichts mehr gerechnet)
 async function estimateAnalysis(uri, onDraft, alive) {
-  const id = uri.split(":")[2];
-  const item = currentItem()?.uri === uri ? currentItem() : null;
-  const dur = Number(item?.metadata?.duration || item?.duration?.milliseconds || PLR.getDuration() || 0) / 1000 || 210;
+  // Song-ID nur bei echten Spotify-Songs. Früher war das einfach das dritte Feld der Adresse – bei einer lokalen
+  // Datei der Künstlername, und Mirage fragte „audio-features/<Künstler>“ ab. Lokale Datei mit Spotify-Zwilling
+  // (localfiles.js): dessen Merkmale gelten (Tempo, Tonart, Energie).
+  const local = isLocalUri(uri);
+  const id = local ? (localFiles.twinNow(uri).split(":")[2] || "") : uri.startsWith("spotify:track:") ? uri.split(":")[2] : "";
+  const raw = currentItem()?.uri === uri ? currentItem() : null;
+  // lokale Datei: mit sauberem Titel und Künstler suchen (sources.js), nicht mit dem Dateinamen
+  const item = local ? localFiles.effective(raw || { uri }) : raw;
+  const dur = Number(raw?.metadata?.duration || raw?.duration?.milliseconds || (local && localFiles.secOf(uri) * 1000) || PLR.getDuration() || 0) / 1000 || 210;
+  // Stundenlange Stücke (DJ-Sets, Hörspiele als Datei): ein gleichmäßiges Raster über die ganze Länge wäre geraten
+  // und falsch – lieber kein Takt als Zehntausende erfundene Schläge
+  if (dur > LONG) return null;
   // Liedtext gleich mit anfragen (meist vorgeladen), aber nicht darauf warten
   let lyrNow;
   const lyrP = within(getLyrics(uri), 30000).then((v) => (lyrNow = v || null));
-  const feat = await spotifyFeatures(id);
-  const dz = feat ? null : await within(deezer(item || { uri }), 12000);
-  // Deezers Tempo liegt oft eine Oktave daneben (Testlabor, 665 Hits mit Harmonix-Tempo: 26 % doppelt/halb) –
-  // auf 75–150 BPM gefaltet stimmen 84 % statt 79 % (mit der Faltung unten auf 70–165)
-  let hint = feat?.bpm || (dz?.bpm ? foldBpm(dz.bpm, 75, 150) : 0);
-  // Woher das Tempo kommt (Anzeige „≈“, Richtwert „?“): features, deezer, preview, lyrics, guess
-  let src = feat?.bpm ? "features" : hint ? "deezer" : "";
-  // Hörprobe: rechnet das Tempo selbst (mit Deezers Tempo als Hinweis gegen Oktavfehler) – Testlabor Runde 9
-  const pv = feat ? null : await within(previewSound(item || { uri }, dz?.bpm || 0), 20000);
-  if (pv?.bpm && pv.conf >= 0.25) {
-    hint = foldBpm(pv.bpm, 75, 150);
-    src = "preview";
+  // schon einmal geschätzt (lokale Datei, gemerkt in localstore.js): ohne Netz und ohne Hörprobe sofort wieder da
+  const kept = local ? localFiles.kept(uri) : null;
+  let feat = null, dz = null, pv = null, hint = 0, src = "";
+  if (kept?.bpm) {
+    [hint, src] = [kept.bpm, kept.src];
+    feat = kept.feat ? { bpm: kept.bpm, loud: Number.isFinite(kept.loud) ? kept.loud : -8, energy: kept.feat.energy ?? 0.6, key: -1, mode: 1, valence: kept.feat.valence ?? null, dance: kept.feat.dance ?? null } : null;
+    dz = Number.isFinite(kept.loud) ? { gain: kept.loud } : null;
+    pv = kept.sound ? { feats: kept.sound, bpm: kept.sound.bpm, conf: kept.sound.conf } : null;
+  } else {
+    feat = id ? await spotifyFeatures(id) : null;
+    dz = feat ? null : await within(deezer(item || { uri }), 12000);
+    // Deezers Tempo liegt oft eine Oktave daneben (Testlabor, 665 Hits mit Harmonix-Tempo: 26 % doppelt/halb) –
+    // auf 75–150 BPM gefaltet stimmen 84 % statt 79 % (mit der Faltung unten auf 70–165)
+    hint = feat?.bpm || (dz?.bpm ? foldBpm(dz.bpm, 75, 150) : 0);
+    // Woher das Tempo kommt (Anzeige „≈“, Richtwert „?“): features, deezer, preview, lyrics, guess
+    src = feat?.bpm ? "features" : hint ? "deezer" : "";
+    // Hörprobe: rechnet das Tempo selbst (mit Deezers Tempo als Hinweis gegen Oktavfehler) – Testlabor Runde 9
+    pv = feat ? null : await within(previewSound(item || { uri }, dz?.bpm || 0), 20000);
+    if (pv?.bpm && pv.conf >= 0.25) {
+      hint = foldBpm(pv.bpm, 75, 150);
+      src = "preview";
+    }
   }
   // gar kein Tempo bekannt: dem Liedtext noch kurz Zeit geben, statt erst „120?“ und gleich danach sein Tempo zu zeigen
   if (lyrNow === undefined && !hint) await within(lyrP, 2000);

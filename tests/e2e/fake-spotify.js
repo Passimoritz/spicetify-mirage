@@ -44,7 +44,9 @@
   const fastLines = () => Array.from({ length: 80 }, (_, n) => ({ startTimeMs: String(3000 + n * 450), words: FAST[n % FAST.length] }));
   const log = { next: 0, seek: [], dropped: 0, pause: 0, play: 0, audible: {}, notes: [], volume: [], queued: [], yearCalls: 0,
     // 1.27 actions: Song-Menü
-    nav: [], added: [], created: [], clip: [], removedQ: [], skipTo: [], played: [], speed: [], taste: [], liked: [] };
+    nav: [], added: [], created: [], clip: [], removedQ: [], skipTo: [], played: [], speed: [], taste: [], liked: [],
+    // jede Adresse, die das Theme anfragt (fetch und Spotifys Proxy CosmosAsync) – Tests prüfen daran, was rausgeht
+    net: [] };
   let cur = 0, shuffleJump = 0, trackStart = Date.now();
   // Eine Playlist in der Bibliothek, die gerade NICHT läuft (Quelle fürs Quiz): eigene Songs, eigene Künstler
   const PL_URI = "spotify:playlist:quizmix";
@@ -287,7 +289,10 @@
   }, 8);
   setInterval(() => fire("onprogress", P.data), 500);
 
-  window.fetch = async () => ({ ok: false, status: 404, json: async () => ({}), text: async () => "" });
+  window.fetch = async (u) => {
+    log.net.push(String(u?.url || u));
+    return { ok: false, status: 404, json: async () => ({}), text: async () => "" };
+  };
 
   const cover = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
   const button = (cls) => {
@@ -361,6 +366,7 @@
     },
     CosmosAsync: {
       get: async (url) => {
+        log.net.push(String(url));
         const m = /color-lyrics\/v2\/track\/([A-Za-z0-9]+)/.exec(url);
         if (m) {
           if (SPECIAL.fast.uri.endsWith(m[1])) return { lyrics: { syncType: "LINE_SYNCED", lines: fastLines(), language: "en" } };
@@ -388,7 +394,7 @@
         // Album-Reise (views): ein Album aus der laufenden Liste, alle Songs auf einer CD
         if (/v1[/]albums[/]/.test(url)) return { name: "Glass Album", release_date: "2021-03-05", artists: [{ name: "Mirage Ensemble" }], tracks: { items: tracks.map((x, i) => ({ uri: x.uri, name: x.name, duration_ms: 200000, track_number: i + 1, disc_number: 1, artists: [{ name: x.metadata.artist_name }] })), next: null } };
         // Suche für Songwünsche: die ersten Songs der Liste
-        if (/v1[/]search/.test(url)) return { tracks: { items: tracks.slice(0, 3).map((x, i) => ({ id: x.uri.split(":")[2], uri: x.uri, name: x.name, explicit: i === 1, artists: [{ name: x.metadata.artist_name }], album: { images: [] } })) } };
+        if (/v1[/]search/.test(url)) return { tracks: { items: tracks.slice(0, 3).map((x, i) => ({ id: x.uri.split(":")[2], uri: x.uri, name: x.name, explicit: i === 1, duration_ms: 200000, artists: [{ name: x.metadata.artist_name }], album: { images: [] } })) } };
         return {};
       },
     },
@@ -477,6 +483,10 @@
     ad: { uri: "spotify:ad:000000000000000000000001", uid: "a1", name: "Werbung", metadata: { title: "Spotify", is_advertisement: "true", image_url: "" } },
     // lokale Datei: kein Cover vom Bildserver, keine Analyse
     local: { uri: "spotify:local:Mirage+Ensemble:Glass+Hours:Local+Song:215", uid: "l1", name: "Local Song", metadata: { title: "Local Song", artist_name: "Mirage Ensemble", album_title: "Glass Hours", image_url: "" } },
+    // lokale Datei, wie sie aus einem Download-Ordner kommt: kein Künstler-Feld, alles im Dateinamen
+    localRaw: { uri: "spotify:local:::01+-+Nordlicht+-+Kalte+H%C3%A4nde+%28Official+Video%29+%5BHQ%5D.mp3:201", uid: "l2", name: "01 - Nordlicht - Kalte Hände (Official Video) [HQ].mp3", metadata: { title: "01 - Nordlicht - Kalte Hände (Official Video) [HQ].mp3", artist_name: "", album_title: "", image_url: "" } },
+    // lokale Datei, die es genauso bei Spotify gibt (erster Song der Liste, gleiche Länge): Spotify-Zwilling
+    localTwin: { uri: "spotify:local:Aurora:Album+0:Song+of+Aurora:200", uid: "l3", name: "Song of Aurora", metadata: { title: "Song of Aurora", artist_name: "Aurora", album_title: "Album 0", image_url: "" } },
     // AI-DJ: Ansage zwischen den Songs (läuft im DJ-Kontext, keine Musik, kein Liedtext)
     dj: { uri: "spotify:track:dj00000000000000000000x", uid: "dj", name: "DJ", metadata: { title: "DJ", artist_name: "DJ", is_dj_narration: "true", image_url: "spotify:image:ab67706f00000002" + hex(5) } },
     // so meldet Spotify 1.3.10 die Ansage: „is_narration“ am Eintrag, der Kontext ist der DJ (setContext)

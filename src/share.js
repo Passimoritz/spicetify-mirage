@@ -188,7 +188,7 @@ function loadStats() {
 }
 let lastRecorded = "";
 function record(item, colors) {
-  if (!item?.uri || item.uri === lastRecorded || !item.uri.startsWith("spotify:track:")) return;
+  if (!item?.uri || item.uri === lastRecorded || !/^spotify:(track|local):/.test(item.uri)) return;
   lastRecorded = item.uri;
   const all = loadStats();
   const d = (all[today()] ||= { n: 0, ms: 0, artists: {}, hues: Array(12).fill(0), schemes: {} });

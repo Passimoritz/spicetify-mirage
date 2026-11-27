@@ -20,6 +20,7 @@ import { bpm } from "./library.js";
 import { GAME as GAME_IC } from "./icons.js";
 import { blockedBy } from "./settingsdeps.js";
 import { enableSpotifyCanvas } from "./lyrics.js";
+import { localFiles } from "./localfiles.js";
 
 function applySettings() {
   applyScheme(effectiveScheme());
@@ -487,6 +488,16 @@ function group(id, title, open, ...children) {
   d.open = open;
   d.append(el("summary", "", title), ...children.filter(Boolean));
   return d;
+}
+// „Zuordnungen lokaler Dateien löschen“: Zeile mit Knopf – vergisst Treffer, Ablehnungen, Vorschaubilder und Tempo
+function localForget() {
+  const b = button(t("lfForgetBtn"), async () => {
+    b.disabled = true;
+    await localFiles.clear();
+    notify(t("lfForgot"));
+    b.disabled = false;
+  });
+  return field(t("lfForget"), t("lfForgetHint"), b);
 }
 function button(label, onClick, cls = "") {
   const b = el("button", "m-btn " + cls, label);
@@ -1127,8 +1138,11 @@ function render(box) {
       el("small", "m-note m-intro", t("systemNote")),
       toggle("remoteFix", () => refreshRemote(true)),
       toggle("onlineLyrics", () => immersive.reloadLyrics()),
-      toggle("partyOnline", () => immersive.refresh())
-    ), null, () => (refreshRemote(true), immersive.reloadLyrics(), immersive.refresh())
+      toggle("partyOnline", () => immersive.refresh()),
+      // lokale Dateien (localfiles.js): online ergänzen an/aus, und alles Gemerkte wieder vergessen
+      toggle("localOnline", () => localFiles.refresh()),
+      localForget()
+    ), null, () => (refreshRemote(true), immersive.reloadLyrics(), immersive.refresh(), localFiles.refresh())
   ));
 
   // ---- Teilen, Sichern, Hilfe

@@ -10,6 +10,7 @@ import { record } from "./share.js";
 import { dust } from "./dust.js";
 import { planPrefetch } from "./prefetch.js";
 import { party } from "./party.js";
+import { localFiles } from "./localfiles.js";
 
 // Woher läuft gerade Musik (Playlist, Album, Radio …) und zu welchem Album gehört der Song?
 const contextUri = () => S.Player.data?.context?.uri || S.Player.data?.context_uri || "";
@@ -20,17 +21,21 @@ function effectiveScheme() {
   return cfg.playlistSchemes?.[contextUri()] || cfg.scheme;
 }
 
-let lastUri = "", songToken = 0;
-async function onSong(isChange, attempt = 0) {
+let lastUri = "", songToken = 0, pendingChange = false;
+// light: nur Cover, Farben und Overlay nachziehen (lokale Datei: Zuordnung kam später) – die Ansicht baut nichts neu
+async function onSong(isChange, attempt = 0, light = false) {
   const token = ++songToken;
+  // ein Wechsel bleibt ein Wechsel, auch wenn ein späterer Aufruf (Cover kam nach) den ersten überholt
+  if (isChange) pendingChange = true;
   const item = currentItem();
   const c = covers(item);
   // Beim Songwechsel fehlen die Bilddaten manchmal noch – kurz nachfassen
   if (!c.big && item && attempt < 8) {
-    setTimeout(() => token === songToken && onSong(isChange, attempt + 1), 250);
+    setTimeout(() => token === songToken && onSong(isChange, attempt + 1, light), 250);
     return;
   }
-  const changed = isChange && item?.uri !== lastUri;
+  const changed = (isChange || pendingChange) && item?.uri !== lastUri;
+  pendingChange = false;
   lastUri = item?.uri || "";
   const scheme = effectiveScheme();
   applyScheme(scheme);
@@ -38,7 +43,8 @@ async function onSong(isChange, attempt = 0) {
   const dynamic = cfg.playlistSchemes?.[contextUri()] ? scheme === "Mirage" : cfg.dynamic;
   loadAudio(item?.uri).then(() => immersive.updateKicker());
   planPrefetch();
-  if (immersive.isOpen()) immersive.refresh();
+  // (hat der leichte Aufruf den Wechsel selbst überholt – das Cover einer lokalen Datei kam erst jetzt –, baut er die Ansicht doch neu)
+  if (immersive.isOpen() && (!light || changed)) immersive.refresh();
   bridge.sendTrack(changed);
   if (!c.big) return;
   const { colors, haze } = await analyse(c.big, item?.uri);
@@ -59,7 +65,10 @@ async function onSong(isChange, attempt = 0) {
 // Beim Wechsel sind Cover und Farben dann sofort da statt nach dem Download nachzurutschen.
 let prefetched = "";
 function prefetchNext() {
-  const next = (S.Queue?.nextTracks || []).map((x) => x.contextTrack || x).find((x) => x?.uri?.startsWith("spotify:track:"));
+  const up = (S.Queue?.nextTracks || []).map((x) => x.contextTrack || x);
+  // kommt als Nächstes eine lokale Datei: Zuordnung und Cover schon jetzt holen (alles gemerkt)
+  localFiles.warm(up.find((x) => x?.uri && !/^spotify:delimiter/.test(x.uri)));
+  const next = up.find((x) => x?.uri?.startsWith("spotify:track:"));
   if (!next || next.uri === prefetched) return;
   prefetched = next.uri;
   const m = next.metadata || {};
@@ -82,6 +91,13 @@ party.colorsOf = (item) => {
   const m = item?.metadata || {}, big = toHttp(m.image_xlarge_url || m.image_large_url || m.image_url);
   return big ? analyse(big, item.uri).then((r) => r?.colors || null) : Promise.resolve(null);
 };
+// Lokale Datei: Zuordnung gefunden, geändert oder entfernt (localfiles.js) – Cover, Farben und Overlay folgen
+try {
+  document.addEventListener("mirage:local", (e) => {
+    const uri = currentItem()?.uri;
+    if (uri && (!e.detail?.uri || e.detail.uri === uri) && localFiles.isLocal(uri)) onSong(false, 0, true);
+  });
+} catch {}
 function onPlayPause() {
   root.classList.toggle("mirage-playing", !!PLR.isPlaying());
   immersive.playState();

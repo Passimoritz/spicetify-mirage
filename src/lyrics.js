@@ -8,6 +8,7 @@ import { parseLrc, parseYrc, parseTtml } from "./lyricparse.js";
 import { parseVoices } from "./lyricvoices.js";
 import { undoSync } from "./lyricsync.js";
 import { autoSyncOffIn, setAutoSyncIn } from "./songsync.js";
+import { localFiles } from "./localfiles.js";
 
 /* ---------------------------------------------------------------- Liedtext */
 // Je Song EIN Ladevorgang („Auftrag“): fragen Immersiv-Modus, Overlay und Handys gleichzeitig, geht nur eine
@@ -52,6 +53,8 @@ function jobFor(uri) {
 function getLyrics(uri) {
   return jobFor(uri)?.promise || Promise.resolve(null);
 }
+// läuft (oder lief) für den Song mit seinem jetzigen Schlüssel schon eine Suche?
+const lyricsStarted = (uri) => jobs.has(keyOf(uri));
 // bisher bestes Ergebnis, ohne zu warten (null, solange noch nichts da ist) – startet keine Suche
 const shownLyrics = (uri) => (uri ? jobs.get(keyOf(uri))?.cur || null : null);
 // cb(lyr, final): erst das schnellste brauchbare Ergebnis, dann jede Stufe besser, zuletzt (final) das Ergebnis.
@@ -92,7 +95,10 @@ const badOf = (uri) => (cfg.onlineLyrics && cfg.lyricBad?.[uri]) || [];
 // auch die Ablehnungen stehen im Schlüssel: nach „Nicht der richtige Liedtext“ zählt das alte Ergebnis nicht mehr
 function keyOf(uri) {
   const pick = cfg.onlineLyrics ? cfg.lyricPicks?.[uri] || "" : "", bad = badOf(uri);
-  return uri + (cfg.onlineLyrics ? "|web" : "") + (cfg.karaoke ? "|k" : "") + "|" + pick + (bad.length ? "|!" + bad.join(",") : "");
+  // lokale Datei: mit Spotify-Zwilling ein eigener Schlüssel – taucht er erst während des Songs auf, wird noch einmal
+  // (jetzt mit Spotifys Text) gesucht, statt das Ergebnis ohne ihn zu behalten
+  const tw = localFiles.twinNow(uri);
+  return uri + (tw ? "|tw:" + tw.split(":")[2] : "") + (cfg.onlineLyrics ? "|web" : "") + (cfg.karaoke ? "|k" : "") + "|" + pick + (bad.length ? "|!" + bad.join(",") : "");
 }
 // Dauerhafter Speicher (IndexedDB, 500 Songs) unter demselben Schlüssel wie die Aufträge oben:
 // ein schon geholter Liedtext steht sofort da – auch ohne Netz
@@ -172,7 +178,9 @@ async function fetchLyrics(uri, pick, no, job, net = {}, old = null) {
   // Spotify mit 1,5 s Vorrang, nach 6 s steht das Ergebnis fest. Die Sammlungen fragt Mirage nur, wenn Spotify
   // keinen zeitgenauen Text hat (oder nach 0,6 s noch nicht geantwortet hat); sonst stimmt es EINMAL je Song im
   // Hintergrund ab, ob Spotifys Zeiten stimmen, und merkt sich das Urteil eine Woche – Ablauf in lyricflow.js
-  const own = uri.startsWith("spotify:track:") && !no.has("spotify");
+  // lokale Datei mit Spotify-Zwilling (localfiles.js): Spotifys Text gehört zum selben Song
+  const ownUri = uri.startsWith("spotify:track:") ? uri : localFiles.twinNow(uri);
+  const own = !!ownUri && !no.has("spotify");
   // das gemerkte Urteil kommt aus dem Speicher – parallel, Spotify wird deshalb nicht später gefragt
   const vote = own && online ? lyricStore.get(voteKey(uri)).then((v) => (v?.fresh ? !!v.v.keep : undefined)) : undefined;
   // Urteil der Abstimmung eintragen: bleibt Spotifys Text, nur das Urteil; sonst auch das neue Ergebnis
@@ -190,7 +198,7 @@ async function fetchLyrics(uri, pick, no, job, net = {}, old = null) {
     }, 2500);
   };
   return runLyrics({
-    own: own ? () => fetchSpotify(uri, net) : null,
+    own: own ? () => fetchSpotify(ownUri, net) : null,
     online,
     karaoke: !!cfg.karaoke,
     signal,
@@ -256,7 +264,9 @@ async function fetchSpotify(uri, net) {
 /* ---------------------------------------------------------------- Liedtext aus dem Netz */
 // Hat Spotify nichts (oder nur einfachen Text), fragt Mirage freie Sammlungen ohne Konto. Raus gehen nur
 // Titel, Künstler, Album und Länge – abschaltbar unter „Liedtext online suchen“.
-function songMeta(item) {
+function songMeta(item0) {
+  // lokale Datei: mit sauberem Titel und Künstler suchen, nicht mit dem Dateinamen
+  const item = localFiles.effective(item0);
   const m = item.metadata || {};
   const ms = Number(m.duration) || Number(item.duration?.milliseconds) || Number(S.Player.data?.duration) || 0;
   const all = artistOf(item).split(", ").filter(Boolean);
@@ -559,7 +569,9 @@ const h264 = () => {
     return false;
   }
 };
-async function canvasMeta(uri) {
+async function canvasMeta(uri0) {
+  // lokale Datei: das Canvas des Spotify-Zwillings
+  const uri = localFiles.twinNow(uri0) || uri0;
   if (canvasCache.has(uri)) return canvasCache.get(uri);
   if (canvasPending.has(uri)) return canvasPending.get(uri);
   const p = (async () => {
@@ -681,4 +693,4 @@ const canvasFresh = () => Date.now() - enabledAt < 6000;
 // Anzeigename der Quelle (Knopf „Fassung wählen“, Overlay)
 const SOURCE_NAME = { spotify: "Spotify", lrclib: "LRCLIB", netease: "NetEase", amll: "AMLL", kugou: "Kugou", ovh: "lyrics.ovh" };
 
-export { getLyrics, researchLyrics, setAutoSync, autoSyncOff, shownLyrics, watchLyrics, dropStaleLyrics, warmLyrics, lyricVersions, pickLyrics, rejectLyrics, rejectedCount, translateLines, getCanvas, canvasBlocked, enableSpotifyCanvas, canvasAfterEnable, canvasFresh, romajiFor, SOURCE_NAME };
+export { lyricsStarted, getLyrics, researchLyrics, setAutoSync, autoSyncOff, shownLyrics, watchLyrics, dropStaleLyrics, warmLyrics, lyricVersions, pickLyrics, rejectLyrics, rejectedCount, translateLines, getCanvas, canvasBlocked, enableSpotifyCanvas, canvasAfterEnable, canvasFresh, romajiFor, SOURCE_NAME };

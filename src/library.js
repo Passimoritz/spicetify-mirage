@@ -2,6 +2,7 @@ import { S, root } from "./core.js";
 import { cfg } from "./config.js";
 import { t } from "./i18n.js";
 import { SEL } from "./selectors.js";
+import { identityOf } from "./localid.js";
 
 /* ---------------------------------------------------------------- Bibliothek und Alltag */
 // Zwei kleine Helfer für Playlists: doppelte Songs finden und entfernen (Kontextmenü an eigenen
@@ -99,7 +100,9 @@ function findDuplicates(items) {
     }
     byUri.set(uri, row);
     // nur Songs mit Titel und Künstler vergleichen (Folgen, lokale Dateien ohne Angaben fallen raus)
-    const title = norm(it.name), artist = norm(artistOf(it));
+    // lokale Datei: Dateinamen-Reste („01 - Künstler - Titel.mp3“) vor dem Vergleich abstreifen
+    const lf = identityOf(uri, it);
+    const title = norm(lf ? lf.show : it.name), artist = norm(lf?.artist || artistOf(it));
     if (!title || !artist || !/^spotify:(track|local):/.test(uri)) return;
     const key = title + "|" + artist;
     const prev = byName.get(key);

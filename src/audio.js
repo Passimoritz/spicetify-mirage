@@ -3,6 +3,7 @@ import { cfg, calmNow, motionMq } from "./config.js";
 import { estimateAnalysis } from "./estimate.js";
 import { PLR } from "./player.js";
 import { analysisDb } from "./analysis-db.js";
+import { localFiles, isLocalUri } from "./localfiles.js";
 
 /* ---------------------------------------------------------------- Taktdaten */
 const audio = { uri: "", data: null };
@@ -28,12 +29,61 @@ async function loadAudio(uri) {
     beat.sync();
     // keine Spotify-Analyse möglich (neueres Spicetify ohne getAudioData, lokale Datei): sofort schätzen –
     // früher blieb der Song dann ganz ohne Takt und Tempo („BPM fehlt“)
-    // Podcast-Folgen und Werbung haben keinen Takt: nicht für Stunden ein geratenes Raster bauen
-    if (!audio.data && !/^spotify:(episode|ad|show):/.test(uri)) fallback(uri);
+    // lokale Datei: erst den Spotify-Zwilling fragen (localfiles.js), dann schätzen
+    if (isLocalUri(uri)) return loadLocal(uri);
+    // Geschätzt wird nur für Songs. Podcast-Folgen, Hörbücher, Werbung und alles, was Spotify sonst noch meldet,
+    // haben keinen Takt: kein geratenes Raster über Stunden (früher war nur „episode|ad|show“ ausgenommen)
+    if (!audio.data && uri.startsWith("spotify:track:")) fallback(uri);
     return;
   }
   await fetchAnalysis(uri, audio.data ? RETRY.length : 0);
 }
+// Lokale Datei: Spotify hat dafür keine Analyse. Gibt es denselben Song im Katalog (Zwilling) und ist er gleich lang,
+// gilt dessen Analyse – echte Takte, Abschnitte und Klangfarben statt einer Schätzung. Sie liegt unter der Adresse
+// des Zwillings auf der Platte (analysis-db.js): beim zweiten Abspielen ohne Anfrage und ohne Netz sofort da.
+// Sonst die Schätzung (estimate.js) – mit der Hörprobe des zugeordneten Songs, wenn es eine gibt.
+const localSeen = { uri: "", twin: "" };
+async function loadLocal(uri) {
+  const it = S.Player?.data?.item;
+  localFiles.prepare(it?.uri === uri ? it : { uri });
+  const tw = await localFiles.twin(uri);
+  if (audio.uri !== uri) return;
+  Object.assign(localSeen, { uri, twin: tw?.uri || "" });
+  if (audio.data && !audio.data.synthetic && audio.data.twin === (tw?.uri || "")) return;
+  if (tw?.tight) {
+    let data = await analysisDb.get(tw.uri);
+    if (!data && typeof S.getAudioData === "function") {
+      try {
+        data = shape(await Promise.race([S.getAudioData(tw.uri), new Promise((_, rej) => setTimeout(rej, 8000))]));
+        if (data) analysisDb.put(tw.uri, data);
+      } catch {}
+    }
+    if (audio.uri !== uri) return;
+    if (data) {
+      audio.data = { ...data, twin: tw.uri };
+      audioCache.set(uri, audio.data);
+      beat.sync();
+      announce();
+      return;
+    }
+  }
+  // die Analyse eines inzwischen abgelehnten Zwillings gilt nicht mehr
+  if (audio.data?.twin) {
+    audio.data = null;
+    audioCache.delete(uri);
+    beat.sync();
+    announce();
+  }
+  if (!audio.data) fallback(uri);
+}
+// Zuordnung kam später oder wurde geändert (abgelehnt, entfernt, neu gesucht): Taktdaten nachziehen
+try {
+  document.addEventListener("mirage:local", (e) => {
+    const uri = e.detail?.uri;
+    if (!uri || uri !== audio.uri || localSeen.uri !== uri || localSeen.twin === localFiles.twinNow(uri)) return;
+    loadLocal(uri);
+  });
+} catch {}
 // Nächsten Song vorbereiten (prefetch.js): Analyse holen und merken, ohne die Anzeige anzufassen.
 // Ein Versuch, keine Schätzung – klappt es nicht, lädt der Songwechsel wie bisher.
 const warming = new Set();
@@ -63,6 +113,8 @@ async function fallback(uri) {
     if (!est || est === audio.data || audio.uri !== uri || (audio.data && !audio.data.synthetic)) return;
     audio.data = est;
     audioCache.set(uri, est);
+    // lokale Datei: Tempo merken – beim nächsten Mal ohne Hörprobe und ohne Netz (localstore.js)
+    if (isLocalUri(uri)) localFiles.noteTempo(uri, est);
     beat.sync();
     announce();
   };
