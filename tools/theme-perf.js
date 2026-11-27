@@ -291,7 +291,7 @@ const SHELL_JS = `(() => {
       if (rowsEl) { first = last = -1; rowsEl.replaceChildren(); virt(); }
     });
   });
-  window.__shell = { go, virt };
+  window.__shell = { go, virt, PAGES };
 })();`;
 // fake-spotify.js hat einen Zeitgeber alle 8 ms (Hörprotokoll für die E2E-Tests): der würde jede Leerlaufmessung
 // überdecken. Für die Messung auf 250 ms gedehnt; danach ist setInterval wieder das echte.
@@ -437,7 +437,9 @@ async function wheel(x, y, dy, steps, gap = 16) {
 }
 const memory = () => T(`(async () => { for (let i = 0; i < 3; i++) { gc(); await new Promise((r) => setTimeout(r, 50)); } return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10, nodes: document.getElementsByTagName("*").length, styles: document.styleSheets.length, timers: 0 }; })()`);
 
-app.whenReady().then(async () => {
+// als Hauptskript: die Messung; von tools/selector-stats.js geladen (das setzt den Merker vorher): nur die Bausteine
+// des Nachbaus (ganz unten). require.main === module taugt dafür nicht – in Electron ist require.main leer.
+if (!globalThis.__miragePerfLib) app.whenReady().then(async () => {
   fs.mkdirSync(OUT, { recursive: true });
   // PERF_BARE=1: ohne Mirage (nur der Spotify-Nachbau) – was kostet die Kulisse selbst?
   const BARE = !!process.env.PERF_BARE;
@@ -633,3 +635,4 @@ ${spotifyCss.map((f) => `<link rel="stylesheet" href="/xpui/${f}">`).join("")}
   dbg.detach();
   app.exit(bad ? 1 : 0);
 });
+module.exports = { ROOT, OUT, XPUI, HAS_XPUI, E, spotifyCss, colorsCss, coverPng, IMG, icon, tertiary, playBtn, card, shelf, row, trackList, entityHeader, actionBar, chip, libItem, shell, SHELL_JS, SLOW_FAKE, FAST_BACK };
