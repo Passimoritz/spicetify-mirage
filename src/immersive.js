@@ -55,6 +55,8 @@ import { createAlbumView } from "./albumview.js";
 import { createClockView } from "./clockview.js";
 // i-playful: verspielter Liedtext-Stil (Entscheidung in lyricstyle.js, Bewegung in user.css)
 import { planSteps, paintSteps, beatPhase, sungAt, leadPad, PRE_MS, notePose, noteColor } from "./lyricstyle.js";
+import { handFor, applyFrom } from "./lyrichand.js";
+import { createSing, planSing, heldAt } from "./singalong.js";
 import { meaningColors, colorRule, noteRing } from "./lyriccolor.js";
 import { loadPlayfulFonts } from "./fonts.js";
 import { lowpass, lowpassHue, fpsDivisor, refreshFrom } from "./fxenv.js";
@@ -550,6 +552,8 @@ Probe-FX: ${pfx}`;
       if (el.dataset.mode === "party") party.prepare(currentItem()).then(updateKicker);
       else updateKicker();
       if (playWanted() && lyr?.synced) playfulSoon(lyrToken);
+      // [1.35] Einzähler: jetzt mit den Schlägen der Analyse
+      if (lyr?.synced) singSoon(lyrToken);
     });
     // lokale Datei: Zuordnung kam, wurde geändert oder entfernt – Cover blendet über, Canvas, Anzeige und Menü folgen
     let localCanvas = "";
@@ -1385,6 +1389,8 @@ Probe-FX: ${pfx}`;
       showSide(null);
     };
     syncDiag(body, item);
+    // [1.35] Handschrift des verspielten Stils (lyrichand.js), wenn eine gewählt ist
+    if (playfulKey?.hand && q.lyrics.classList.contains("is-playful")) item(t("lyrHand"), t("lyrHand_" + playfulKey.hand));
     // „Automatisch“ nimmt auch gemeldete Fehler zurück
     item(t("lyrAuto"), rejected ? t("lyrAutoReset").replace("{n}", rejected) : t("lyrAutoHint"), null, pickedId || rejected ? () => choose("") : null, !pickedId && !rejected);
     if (lyr?.lines?.length || lyr?.instrumental) item(t("lyrWrong"), t("lyrWrongHint"), null, wrongLyrics);
@@ -1588,6 +1594,7 @@ Probe-FX: ${pfx}`;
     // mitten im Umbau ein ganzes Layout (bis 17 ms), obwohl die Fläche ohnehin oben stand
     if (q.lyrics.classList.contains("is-unsynced")) q.lyrics.scrollTop = 0;
     words = [];
+    sing.set(null);
     q.inner.innerHTML = '<div class="m-im-lyrics-note"></div>';
     q.inner.firstChild.textContent = t("loading");
     q.lyrics.classList.remove("is-unsynced");
@@ -1698,6 +1705,8 @@ Probe-FX: ${pfx}`;
         if (under) box.append(under);
         d.append(box);
         words[i] = list;
+        // [1.35] Mitsing-Hilfe: lang gehaltene Wörter (nur mit echten Wortzeiten) bekommen im normalen Stil ihren Strich
+        for (const k of heldAt(list)) list[k].el.classList.add("is-sa-held");
       } else if (l.bg) d.textContent = l.text;
       else bgSplit(d, l.text, l.who === "all");
       return d;
@@ -1723,6 +1732,7 @@ Probe-FX: ${pfx}`;
     // Übersetzung und Lautschrift erst, wenn alle Zeilen stehen (sie hängen sich an die Zeilen)
     const extras = () => {
       playfulSoon(token, true); // [playful] erst, wenn alle Zeilen stehen
+      singSoon(token); // [1.35] jetzt mit allen Wortzeiten
       showTrBtn();
       if (cfg.translate) addTranslations(token);
       if (cfg.romanize) addRomaji(token);
@@ -1740,6 +1750,8 @@ Probe-FX: ${pfx}`;
       }, 200);
     };
     more(first);
+    // [1.35] Mitsing-Hilfe gleich mit den ersten Zeilen (der Einzähler im Intro wartet nicht auf den Rest)
+    singSoon(token);
   }
   // Kein Text (nichts gefunden, Instrumental): „Lädt …“ blendet aus, statt schlagartig zu verschwinden – erst danach
   // wird geleert und (höchstens einmal je Song, lyrlayout.js) ins Layout ohne Liedtext gewechselt. Party vergisst
@@ -1766,6 +1778,30 @@ Probe-FX: ${pfx}`;
   // [playful] Verspielter Stil: Klassen und Variablen einmal je Song (und noch einmal, wenn die Analyse nachkommt) –
   // im Leerlauf, weil das Wörterbuch beim ersten Mal aufgebaut wird. Danach gleitet der Text an seine neue Lage.
   let playfulKey = null, playGrade = null, playCols = "", playPre = -1, playOut = null, playSheet = null;
+  // [1.35] Mitsing-Hilfe (singalong.js): Einzähler vor einem Einsatz nach langer Pause, die nächste Zeile hellt früher
+  // auf, Strich unter gehaltenen Wörtern. Einstellung „Mitsing-Hilfe“ (cfg.singAlong): "party" (Standard: nur in der
+  // Party-Ansicht – dort singt man gemeinsam vom großen Bild), "all" (in allen Ansichten mit Liedtext), "off".
+  const sing = createSing();
+  const singOn = () => cfg.singAlong === "all" || (cfg.singAlong !== "off" && el?.dataset.mode === "party");
+  function singSoon(token) {
+    if (token !== lyrToken || !lyr?.synced) return sing.set(null);
+    const d = audio.uri === lyrUri ? audio.data : null;
+    sing.set(planSing(lyr.lines, words, d, { bpm: d?.bpm || 0 }));
+  }
+  // [1.35] Handschrift nach Genre (lyrichand.js): aus der Erkennung der Party (party.info) – nur, wenn sie zum
+  // laufenden Song gehört (sonst "": der Stil wie bisher). Schalter „Stil nach Genre“ (cfg.lyrGenre)
+  function handNow() {
+    if (cfg.lyrGenre === false) return "";
+    const it = currentItem(), info = party.info;
+    if (!it || it.uri !== lyrUri || !info || info.talk) return "";
+    if ((info.title || "") !== (it.metadata?.title || it.name || "") || (info.artistUri || "") !== ctl.artistUriOf(it)) return "";
+    return handFor(info);
+  }
+  // das Genre steht oft erst einen Moment nach dem Songbeginn fest (oder wird je Künstler korrigiert): dann neu planen
+  // – gemalt wird erst ab der nächsten Zeile bzw. dem nächsten Teil (playfulSoon, lyrichand.applyFrom)
+  function handCheck(token) {
+    if (token === lyrToken && playfulKey && q.lyrics?.classList.contains("is-playful") && handNow() !== playfulKey.hand) playfulSoon(token);
+  }
   // [playful] Farben aus der Bedeutung: aus den Leitfarben des Covers neu, sobald die sich ändern (je Zeilenwechsel
   // geprüft, grob gerundet – das Überblenden der Palette löst nicht bei jedem Schritt aus). Alle ≥ 4,5 : 1 (lyriccolor.js)
   function playColors() {
@@ -1927,6 +1963,7 @@ Probe-FX: ${pfx}`;
       el.classList.toggle("is-plyr", on);
       q.lyrics.classList.toggle("is-lv-subtle", on && level === "subtle");
       q.lyrics.classList.toggle("is-lv-wild", on && level === "wild");
+      const pre0 = playPre;
       playPre = -1;
       after?.();
       if (!on) return;
@@ -1935,16 +1972,26 @@ Probe-FX: ${pfx}`;
       const d = audio.uri === lyrUri ? audio.data : null;
       // derbe Wörter wie in Party (Einstellung und Spotifys Filter); ohne Bewegung keine Wortbilder und Buchstaben
       const ex = explicitMode(), still = stillMotion() || !!cfg.noFlash;
-      if (playfulKey?.lyr === lyr && playfulKey.d === d && playfulKey.ex === ex && playfulKey.still === still && playfulKey.level === level) return;
-      playfulKey = { lyr, d, ex, still, level };
+      // [1.35] Handschrift: dieselbe Genre-Erkennung wie Party und Mix (dort läuft sie ohnehin) – in den anderen
+      // Ansichten hier angestoßen; kommt sie später, plant handCheck neu
+      if (cfg.lyrGenre !== false) party.prepare(currentItem()).then(() => handCheck(token)).catch(() => {});
+      const hand = handNow();
+      const same = playfulKey?.lyr === lyr && playfulKey.d === d && playfulKey.ex === ex && playfulKey.still === still && playfulKey.level === level;
+      if (same && playfulKey.hand === hand) return;
+      // nur die Handschrift ist neu: Zeilen, die schon im Bild spielen, bleiben, wie sie sind
+      const late = same;
+      playfulKey = { lyr, d, ex, still, level, hand };
+      q.lyrsrc.title = hand ? t("lyrHand") + ": " + t("lyrHand_" + hand) : "";
       // in Häppchen: erst planen, dann malen – die Zeilen um die aktive zuerst. Am Ende (im Leerlauf, wenn das
       // Layout schon steht) an die neue Lage gleiten: kein erzwungenes Layout des ganzen Texts mitten im Bild
       const gen = ++playGen, box = q.inner, ok = () => gen === playGen && token === lyrToken && q.inner === box;
-      playSlices(planSteps(lyr.lines, words, d, { lexicon: LEX, neg: NEG, explicit: ex, still, level, seed: lyrUri }), ok, (plan) => {
+      playSlices(planSteps(lyr.lines, words, d, { lexicon: LEX, neg: NEG, explicit: ex, still, level, seed: lyrUri, hand }), ok, (plan) => {
         playGrade = plan.deck?.grade || null;
         playCols = "";
-        playColors();
-        playSlices(paintSteps(box.children, plan, words, active >= 0 ? active : lineAt(lyr.lines, songPos(performance.now()), -2)), ok, () => whenIdle(() => ok() && placeSoon("glide"), 300), true);
+        // (späte Handschrift: die Farbstimmung wechselt mit der nächsten Zeile – playColors läuft bei jedem Zeilenwechsel)
+        if (!late) playColors();
+        const from = late ? applyFrom(active, Math.max(pre0, playPre), plan.sets) : 0;
+        playSlices(paintSteps(box.children, plan, words, active >= 0 ? active : lineAt(lyr.lines, songPos(performance.now()), -2), from), ok, () => whenIdle(() => ok() && placeSoon("glide"), 300), true);
       });
     };
     if (!playWanted()) return run();
@@ -1957,7 +2004,7 @@ Probe-FX: ${pfx}`;
   function playfulRestyle() {
     if (!el || !playWanted() || !lyr?.synced || !playfulKey) return;
     const level = ["subtle", "wild"].includes(cfg.lyrPlayLevel) ? cfg.lyrPlayLevel : "playful";
-    if (playfulKey.still === (stillMotion() || !!cfg.noFlash) && playfulKey.level === level && playfulKey.ex === explicitMode()) return;
+    if (playfulKey.still === (stillMotion() || !!cfg.noFlash) && playfulKey.level === level && playfulKey.ex === explicitMode() && playfulKey.hand === handNow()) return;
     playfulSoon(lyrToken);
   }
   reducedMotion.addEventListener?.("change", playfulRestyle);
@@ -2373,6 +2420,8 @@ Probe-FX: ${pfx}`;
       playOut = playOn && i > 0 && was === i - 1 ? lines[was] : null;
       playOut?.classList.add("is-pout");
       if (playOn) playColors();
+      // [1.35] Genre inzwischen erkannt oder korrigiert? (ein paar Vergleiche je Zeilenwechsel)
+      if (playOn) handCheck(lyrToken);
       // [playful] kurze Zeile: die Gleitfahrt des Texts so lang wie ihr Farbwechsel (--plt aus lyricstyle.js)
       playFast(playOn ? activeEl : null);
       // [playful] Wippen, Schlag-Stoß und hüpfende Wortbilder im Takt: Länge und Lage des Schlags einmal je Zeile
@@ -2426,6 +2475,8 @@ Probe-FX: ${pfx}`;
       playTick(i, pos, lines);
       if (activeEl) playBeat(activeEl, pos);
     }
+    // [1.35] Mitsing-Hilfe: Einzähler und die nächste Zeile (nur Schwellen-Vergleiche, Klassen beim Überschreiten)
+    sing.tick(pos, lines, singOn(), q.lyrics);
     // Karaoke: nur die Wörter der aktuellen Zeile, und nur wenn sich ihr Stand sichtbar ändert
     const ws = i >= 0 && words[i];
     if (ws) {

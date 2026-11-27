@@ -3130,7 +3130,8 @@ async function playfulLyrics() {
     const FONTS = ["", "shout", "serif", "mono", "wide", "marker", "round"];
     const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
     // extra: Bogen des Songs (großer Moment, Steigerung, Antwort) statt Teil und Schrift aus k
-    const lineHtml = (t, k, extra) => {
+    // st: zusätzliche Variablen der Zeile (Satz der Handschrift, lyrichand.js)
+    const lineHtml = (t, k, extra, st) => {
       const R = DECK.RECIPES[t];
       let texts = R.L ? TEXTS[4] : t === "key" ? TEXTS[2] : extra ? TEXTS[5] : TEXTS[k % 4];
       const lead = DECK.leadOf(t), n = texts.length, keyAt = t === "key" ? 2 : -1;
@@ -3152,7 +3153,7 @@ async function playfulLyrics() {
       const sect = ["is-p-chorus", "is-p-verse", "is-p-bridge"][k % 3];
       const font = FONTS[k % FONTS.length];
       const cls = (extra ? ["m-im-line", "is-t-" + t, extra, R.ln ? "is-l-" + R.ln : "", STYLE.lenClass(texts.join(" "))] : [STYLE.lenClass(texts.join(" ")), "m-im-line", "is-t-" + t, sect, R.ln ? "is-l-" + R.ln : "", font ? "is-f-" + font : "", k % 5 === 0 ? "is-p-shout" : ""]).filter(Boolean).join(" ");
-      return { cls, html: `<span class="m-im-words">${ws.join(" ")}</span>`, style: extra ? "--pbu:1;--prd:700ms;--pxo:m-x-up" + (/is-p-rep/.test(extra) ? ";--prz:1.1" : "") : "" };
+      return { cls, html: `<span class="m-im-words">${ws.join(" ")}</span>`, style: extra ? "--pbu:1;--prd:700ms;--pxo:m-x-up" + (/is-p-rep/.test(extra) ? ";--prz:1.1" : "") + (st ? ";" + st : "") : "" };
     };
     const fails = [];
     let checked = 0;
@@ -3170,9 +3171,14 @@ async function playfulLyrics() {
           ["rise", 3, "is-p-verse is-p-build is-p-riser"], ["conveyor", 4, "is-p-verse is-p-resp"], ["hop", 5, "is-p-verse is-p-resp is-f-marker"],
           // letzter Refrain (größer gesetzt) und direkt wiederholte Zeile auf ihrer größten Stufe – auch beides zusammen
           ["bars", 6, "is-p-chorus is-p-last"], ["stamp", 7, "is-p-chorus is-p-last is-p-rep is-f-shout"], ["fan", 8, "is-p-verse is-p-rep"],
+          // [1.35] Satz der Handschriften: Metal (schwer, gesperrt, Großbuchstaben), Rock (schräg, enge Schrift), Hymne
+          // (rund, größer), Ballade (Serifen, größer, leichter), Elektronisch (breite Schrift in Großbuchstaben)
+          ["slam", 9, "is-p-chorus is-p-hd-metal is-p-hw is-p-htr is-p-up", "--phw:900;--pht:0.035em;--prz:0.92"], ["stamp", 10, "is-p-chorus is-p-hd-rock is-p-hsl is-f-shout", "--phs:italic"],
+          ["hop", 11, "is-p-chorus is-p-hd-anthem is-f-round is-p-last", "--prz:1.07"], ["glow", 12, "is-p-chorus is-p-hd-ballad is-f-serif", "--prz:1.06"],
+          ["zoom", 13, "is-p-chorus is-p-hd-grid is-f-wide is-p-up", "--prz:0.92"], ["drop", 14, "is-p-verse is-p-hd-metal is-p-hw is-p-htr", "--phw:900;--pht:0.035em"],
         ]);
-        for (const [t, k, extra] of SPECS) {
-          const spec = lineHtml(t, k, extra);
+        for (const [t, k, extra, st] of SPECS) {
+          const spec = lineHtml(t, k, extra, st);
           // übernächste Zeile umschreiben und anspringen
           const at = await T.js(`(() => {
             const lines = [...document.querySelectorAll("${IM} .m-im-line")];
@@ -3287,7 +3293,7 @@ async function playfulLyrics() {
     await T.js(`document.getElementById("e2e-noglide")?.remove(); 1`);
     T.win.setContentSize(1280, 800);
     await wait(400);
-    console.log(`  playful Beschnitt: ${checked} Zeilen (${DECK.TREATMENTS.length} Rezepte + 9 Bogen-Zeilen × Liedtext/Mix/Party bei 820 px, Liedtext/Party bei 1600 px), ${fails.length} abgeschnitten`);
+    console.log(`  playful Beschnitt: ${checked} Zeilen (${DECK.TREATMENTS.length} Rezepte + 9 Bogen-Zeilen + 6 Zeilen im Satz der Handschriften × Liedtext/Mix/Party bei 820 px, Liedtext/Party bei 1600 px), ${fails.length} abgeschnitten`);
     if (fails.length) console.log("    " + fails.join("\n    "));
     ok(!fails.length, "playful: abgeschnitten:\n    " + fails.slice(0, 12).join("\n    "));
 
@@ -3977,6 +3983,37 @@ CASES.push(["playful-room", playfulRoom]);
    stehen in einer eigenen Textfläche neben der echten; jede Zeile ist einmal die aktive (vergrößert, alle Wörter
    gelandet). Gemessen wird der Ruhezustand (Überblendungen und Animationen aus).
    E2E_SHOTS=<Ordner>: Bilder der Stellen mit Hintergrundgesang; E2E_INK=report: Funde nur melden statt scheitern */
+// Zeilen eines Songs wie immersive.js sie baut (Wörter einzeln, Klammern am Zeilenende als kleine Zeile darunter),
+// mit den Klassen und Variablen des Plans. o.hand: Handschrift (lyrichand.js), o.d: Analyse (Schläge),
+// o.sing: Einzähler-Marken (singalong.js) an den Zeilen nach einer langen Pause – alle gefüllt, o.sing = Zahl: so viele
+function lineSpecs(M, song, level, seed, o = {}) {
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  const css = (v) => esc(Object.entries(v || {}).map(([a, b]) => a + ":" + b).join(";"));
+  const words = song.words.map((ws, i) => {
+    const bgs = song.lines[i].bg ? [] : M.bgFlags(ws.map((w) => w.text));
+    return ws.map((w, k) => ({ ...w, bg: !!bgs[k] }));
+  });
+  const plan = M.STYLE.planPlayful(song.lines, words, o.d || null, { lexicon: M.LEX, neg: M.NEG, parts: song.parts, level, seed, hand: o.hand || "", ...(o.mood ? { mood: o.mood } : {}) });
+  const cin = new Map();
+  if (o.sing) for (const e of M.SING.planSing(song.lines, words, { beats: song.beats })) if (e.marks) cin.set(e.i, e.marks.at.length);
+  return song.lines.map((l, i) => {
+    const ws = words[i], p = plan[i];
+    let tail = ws.length;
+    while (tail > 0 && ws[tail - 1].bg) tail--;
+    const under = tail > 0 && tail < ws.length;
+    const held = new Set(M.SING ? M.SING.heldAt(ws) : []);
+    const span = (w, k) => {
+      const pw = p.words[k] || { cls: [], vars: {} };
+      const inner = Array.isArray(pw.chars) ? pw.chars.map((c, ci) => `<span class="m-ch" style="--ci:${ci};${css(c.vars)}">${esc(c.ch)}</span>`).join("") : esc(w.text);
+      return `<span class="${["m-w", w.bg ? "is-bg" : "", held.has(k) ? "is-sa-held" : "", ...pw.cls].filter(Boolean).join(" ")}" style="${css(pw.vars)}"${pw.tx ? ` data-tx="${esc(pw.tx)}"` : ""}>${inner}</span>`;
+    };
+    const main = ws.slice(0, under ? tail : ws.length).map(span).join(" ");
+    const sub = under ? `<span class="m-im-bgl">${ws.slice(tail).map((w, k) => span(w, tail + k)).join(" ")}</span>` : "";
+    const n = cin.get(i) || 0, on = typeof o.sing === "number" ? o.sing : n;
+    const marks = n ? `<span class="m-im-cin is-in" aria-hidden="true">${Array.from({ length: n }, (_, k) => (k < on ? '<i class="is-on"></i>' : "<i></i>")).join("")}</span>` : "";
+    return { cls: ["m-im-line", l.bg ? "is-bgline" : "", n ? "is-sa-next is-sa-long" : "", ...p.cls].filter(Boolean).join(" "), style: css(p.vars), html: `<span class="m-im-words">${main}${sub}</span>${marks}`, text: l.text, t: p.t, set: plan.sets[i], cin: n };
+  });
+}
 async function playfulInk() {
   DECK ||= require(path.join(ROOT, "tests", "unit", "load.js")).load("lyricdeck.js");
   STYLE ||= require(path.join(ROOT, "tests", "unit", "load.js")).load("lyricstyle.js");
@@ -3984,31 +4021,9 @@ async function playfulInk() {
   const { LEX, NEG } = require(path.join(ROOT, "tests", "unit", "load.js")).load("lexicon.js");
   const { inkSong } = require(path.join(ROOT, "tests", "unit", "fixtures", "ink-lines.js"));
   const { build } = require(path.join(ROOT, "tests", "unit", "fixtures", "playful-songs.js"));
-  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-  const css = (v) => esc(Object.entries(v || {}).map(([a, b]) => a + ":" + b).join(";"));
-  // Zeilen eines Songs wie immersive.js sie baut (Wörter einzeln, Klammern am Zeilenende als kleine Zeile darunter),
-  // mit den Klassen und Variablen des Plans
-  const specs = (song, level, seed) => {
-    const words = song.words.map((ws, i) => {
-      const bgs = song.lines[i].bg ? [] : bgFlags(ws.map((w) => w.text));
-      return ws.map((w, k) => ({ ...w, bg: !!bgs[k] }));
-    });
-    const plan = STYLE.planPlayful(song.lines, words, null, { lexicon: LEX, neg: NEG, parts: song.parts, level, seed });
-    return song.lines.map((l, i) => {
-      const ws = words[i], p = plan[i];
-      let tail = ws.length;
-      while (tail > 0 && ws[tail - 1].bg) tail--;
-      const under = tail > 0 && tail < ws.length;
-      const span = (w, k) => {
-        const pw = p.words[k] || { cls: [], vars: {} };
-        const inner = Array.isArray(pw.chars) ? pw.chars.map((c, ci) => `<span class="m-ch" style="--ci:${ci};${css(c.vars)}">${esc(c.ch)}</span>`).join("") : esc(w.text);
-        return `<span class="${["m-w", w.bg ? "is-bg" : "", ...pw.cls].filter(Boolean).join(" ")}" style="${css(pw.vars)}"${pw.tx ? ` data-tx="${esc(pw.tx)}"` : ""}>${inner}</span>`;
-      };
-      const main = ws.slice(0, under ? tail : ws.length).map(span).join(" ");
-      const sub = under ? `<span class="m-im-bgl">${ws.slice(tail).map((w, k) => span(w, tail + k)).join(" ")}</span>` : "";
-      return { cls: ["m-im-line", l.bg ? "is-bgline" : "", ...p.cls].filter(Boolean).join(" "), style: css(p.vars), html: `<span class="m-im-words">${main}${sub}</span>`, text: l.text };
-    });
-  };
+  const { buildHand } = require(path.join(ROOT, "tests", "unit", "fixtures", "hand-songs.js"));
+  const SING = require(path.join(ROOT, "tests", "unit", "load.js")).load("singalong.js");
+  const specs = (song, level, seed, o) => lineSpecs({ STYLE, bgFlags, LEX, NEG, SING }, song, level, seed, o);
   // „inkbg“: dieselben Zeilen, der Hintergrundgesang aber als eigene Zeile der Quelle (l.bg, ohne Klammern – kleiner
   // gesetzt und im normalen Stil dicht unter die Zeile davor gerückt)
   const inkBg = inkSong();
@@ -4019,6 +4034,13 @@ async function playfulInk() {
     return { ...l, text, bg: true };
   });
   const songs = [["ink", inkSong()], ["inkbg", inkBg], ["party", build("party")], ["ballad", build("ballad")], ["club", build("club")], ["rap", build("rap")]];
+  // [1.35] je Handschrift ein Song mit ihrem Genre (eine Saat; nur verspielt) und der Song mit langem Intro, an dessen
+  // Zeilen nach einer Pause die Einzähler-Marken stehen (auch im normalen Stil)
+  for (const name of ["rap2", "ballad2", "rock1", "grid2", "metal1", "sway1", "swing1", "anthem1"]) {
+    const x = buildHand(name);
+    songs.push(["h-" + name, x, { hand: x.hand, d: { beats: x.beats, bars: x.beats.filter((_, k) => k % 4 === 0), segs: [], avg: -10 } }]);
+  }
+  songs.push(["countin", buildHand("countin"), { sing: true }]);
   if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
   // die echten Schriften (wie im Fall „playful“): Outfit und die sechs Anzeige-Schriften als data:-Adressen
   const fontCss = fs.readFileSync(path.join(__dirname, "fonts", "fonts.css"), "utf8").replace(/url\(\/__fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, "fonts", f)).toString("base64")})`);
@@ -4041,6 +4063,9 @@ async function playfulInk() {
     box.classList.toggle("is-lv-subtle", level === "subtle");
     box.classList.toggle("is-lv-wild", level === "wild");
     box.classList.add("e2e-inkon");
+    // (Mitsing-Hilfe an: die Marken des Einzählers zählen zur Tinte ihrer Zeile)
+    had.sing = box.classList.contains("is-sing");
+    box.classList.add("is-sing");
     const inner = document.createElement("div");
     inner.className = "m-im-lyrics-inner e2e-ink";
     const LIST = ${JSON.stringify(list)};
@@ -4083,6 +4108,11 @@ async function playfulInk() {
           const k = full > 0 ? q.height / full : 1;
           out.push({ l: q.left, r: q.right, t: q.top + Math.max(0, m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) * k, b: q.bottom - Math.max(0, m.fontBoundingBoxDescent - m.actualBoundingBoxDescent) * k, fs, tx: tx.slice(0, 14) });
         }
+      }
+      // Einzähler-Marken: je Marke ihre Fläche
+      for (const dot of ln.querySelectorAll(".m-im-cin i")) {
+        const q = dot.getBoundingClientRect();
+        if (q.width >= 1) out.push({ l: q.left, r: q.right, t: q.top, b: q.bottom, fs: parseFloat(getComputedStyle(ln).fontSize) || 16, tx: "Marke" });
       }
       return out;
     };
@@ -4145,6 +4175,7 @@ async function playfulInk() {
     }
     inner.remove();
     box.classList.remove("e2e-inkon");
+    box.classList.toggle("is-sing", had.sing);
     box.classList.toggle("is-playful", had.p);
     im.classList.toggle("is-plyr", had.q);
     box.classList.toggle("is-lv-subtle", had.s);
@@ -4157,6 +4188,7 @@ async function playfulInk() {
     const im = document.getElementById("mirage-immersive"), box = im.querySelector(".m-im-lyrics");
     x.inner.remove();
     box.classList.remove("e2e-inkon");
+    box.classList.toggle("is-sing", !!x.had.sing);
     box.classList.toggle("is-playful", x.had.p);
     im.classList.toggle("is-plyr", x.had.q);
     box.classList.toggle("is-lv-subtle", x.had.s);
@@ -4176,8 +4208,11 @@ async function playfulInk() {
         let found = 0;
         for (const level of ["normal", "subtle", "playful", "wild"]) {
           for (const seed of level === "normal" ? ["a"] : ["a", "b", "c"]) {
-            for (const [name, song] of songs) {
-              const list = specs(song, level === "normal" ? "playful" : level, name + seed);
+            for (const [name, song, extra] of songs) {
+              // (Handschrift-Songs: eine Saat, nur verspielt; der Einzähler-Song auch im normalen Stil)
+              if (extra && seed !== "a") continue;
+              if (extra?.hand && level === "normal") continue;
+              const list = specs(song, level === "normal" ? "playful" : level, name + seed, extra);
               const shot = SHOTS && name === "ink" && seed === "a";
               const r = await measure(list, level, shot);
               if (r.shot) {
@@ -4200,7 +4235,7 @@ async function playfulInk() {
     T.win.setContentSize(1280, 800);
     await wait(300);
   }
-  console.log(`  tinte: ${pairs} Zeilenpaare (6 Songs × Normal/Dezent/Verspielt/Wild × Liedtext/Mix/Party × 3 Fenstergrößen), ${fails.length} Überdeckungen`);
+  console.log(`  tinte: ${pairs} Zeilenpaare (6 Songs + 8 Handschriften + Einzähler × Normal/Dezent/Verspielt/Wild × Liedtext/Mix/Party × 3 Fenstergrößen), ${fails.length} Überdeckungen`);
   if (fails.length) console.log("    " + fails.slice(0, process.env.E2E_INK === "report" ? 3000 : 60).join("\n    "));
   if (process.env.E2E_INK !== "report") ok(!fails.length, "tinte: Zeilen überdecken sich:\n    " + fails.slice(0, 12).join("\n    "));
 }
@@ -4452,6 +4487,214 @@ async function autoSettings() {
   }
 }
 CASES.push(["auto-settings", autoSettings]);
+/* ---- [1.35] Handschrift nach Genre und Mitsing-Hilfe.
+   · Einstellungen: Schalter „Stil nach Genre“ (unter dem verspielten Stil) und die Wahl „Mitsing-Hilfe“ (drei Stufen)
+   · je Handschrift zwei Beispiel-Songs (fixtures/hand-songs.js) aus dem echten Plan in einer eigenen Textfläche:
+     eine Refrain- und eine Strophen-Zeile aktiv und gelandet – nichts ragt aus der Textfläche, dem Fenster oder in
+     den Ausblend-Rand (Liedtext und Party, 820×620, 1600×900, 2560×1400; Dezent/Wild bei 1600×900)
+   · Einzähler: der echte Ablauf im Test-Song (erste Zeile bei 8 s, Schläge alle 0,5 s) – die Marken erscheinen vor
+     dem Einsatz, füllen sich nacheinander und verschwinden danach; nichts verschiebt sich dabei
+   E2E_SHOTS=<Ordner>: Bilder je Handschrift (hand-<handschrift>-<song>-<ansicht>-<größe>-<stufe>-<teil>.png) und vom
+   Einzähler (countin-…png) */
+async function playfulHand() {
+  const L = require(path.join(ROOT, "tests", "unit", "load.js"));
+  STYLE ||= L.load("lyricstyle.js");
+  const { bgFlags } = L.load("lyricvoices.js"), { LEX, NEG } = L.load("lexicon.js"), SING = L.load("singalong.js"), HAND = L.load("lyrichand.js");
+  const { HAND_SONGS, buildHand } = require(path.join(ROOT, "tests", "unit", "fixtures", "hand-songs.js"));
+  const M = { STYLE, bgFlags, LEX, NEG, SING };
+  if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  // Einstellungen: beide Bedienelemente da, „Stil nach Genre“ an, Mitsing-Hilfe „Nur Party“
+  await T.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`);
+  const ui = await until(() => T.js(`(() => { const g = document.querySelector('.mirage-settings input[data-key="lyrGenre"]'), s = document.querySelectorAll('.mirage-settings [data-key="singAlong"] button'); return g && s.length ? { genre: g.checked, inSub: !!g.closest('.m-sub[data-parent="lyrPlayful"]'), sing: [...s].map((b) => b.getAttribute("aria-pressed")) } : null; })()`), 3000, "hand: Schalter „Stil nach Genre“ und Wahl „Mitsing-Hilfe“ im Dialog");
+  ok(ui.genre === true && ui.inSub, "hand: „Stil nach Genre“ ist an und steht unter dem verspielten Stil " + JSON.stringify(ui));
+  ok(ui.sing.join() === "false,true,false", "hand: Mitsing-Hilfe steht auf „Nur Party“ " + JSON.stringify(ui.sing));
+  const setSing = async (k) => {
+    await T.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`);
+    await until(() => T.js(`!!document.querySelector('.mirage-settings [data-key="singAlong"] button')`), 2000, "hand: Wahl Mitsing-Hilfe");
+    await T.js(`document.querySelectorAll('.mirage-settings [data-key="singAlong"] button')[${["off", "party", "all"].indexOf(k)}].click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
+  };
+  await T.js(`document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
+
+  // ---- Einzähler im echten Ablauf (Liedtext-Ansicht: nur mit „Überall“; Party: schon mit „Nur Party“)
+  const cin = () => T.js(`(() => { const b = document.querySelector("${IM} .m-im-lyrics"), c = b.querySelector(".m-im-cin"), ln = c?.parentElement; return { sing: b.classList.contains("is-sing"), has: !!c, vis: !!c?.classList.contains("is-in"), n: c ? c.children.length : 0, on: c ? c.querySelectorAll(".is-on").length : 0, next: !!ln?.classList.contains("is-sa-next"), first: ln ? [...ln.parentElement.children].indexOf(ln) : -1, top: ln ? Math.round(ln.getBoundingClientRect().top) : 0, h: ln ? Math.round(ln.offsetHeight) : 0, pos: Spicetify.Player.getProgress() }; })()`);
+  await toMode("lyrics");
+  await T.js(`Spicetify.Player.seek(3000); 1`);
+  await wait(700);
+  const off = await cin();
+  ok(!off.sing && !off.has, "hand: Mitsing-Hilfe in der Liedtext-Ansicht an, obwohl „Nur Party“ gilt " + JSON.stringify(off));
+  for (const [mode, pick] of [["lyrics", "all"], ["party", "party"]]) {
+    await setSing(pick);
+    await toMode(mode);
+    await T.js(`Spicetify.Player.seek(4300); 1`);
+    const a = await until(async () => { const x = await cin(); return x.has && x.vis && x; }, 4000 * SLOW, `hand ${mode}: Einzähler erscheint vor dem ersten Einsatz`);
+    ok(a.sing && a.next && a.first === 0 && (a.n === 3 || a.n === 4), `hand ${mode}: Einzähler an der ersten Zeile mit drei oder vier Marken ${JSON.stringify(a)}`);
+    const seen = new Set([a.on]), jumps = [];
+    let last = a, gone = null;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 7000 * SLOW) {
+      const x = await cin();
+      if (!x.has) { gone = x; break; }
+      // (springt die Songuhr zurück – Songwechsel, Neustart –, zählt der Einzähler zu Recht neu: Beobachtung von vorn)
+      if (x.pos < last.pos - 300) {
+        jumps.push(last.pos + "→" + x.pos);
+        seen.clear();
+        last = x;
+        continue;
+      }
+      ok(x.on >= last.on, `hand ${mode}: Marken leeren sich wieder ${last.on} → ${x.on}`);
+      // nichts verschiebt sich, solange die Zeile wartet (die Textfläche steht in der Pause still)
+      if (x.pos < 7800) ok(Math.abs(x.h - a.h) <= 1, `hand ${mode}: die Zeile ändert ihre Höhe mit den Marken (${a.h} → ${x.h})`);
+      seen.add(x.on);
+      last = x;
+      await wait(60);
+    }
+    ok(gone, `hand ${mode}: Einzähler bleibt nach dem Einsatz stehen`);
+    ok(seen.size >= 3 && last.on === a.n, `hand ${mode}: Marken füllen sich nicht nacheinander (${[...seen]} von ${a.n})`);
+    ok(gone.pos >= 7900, `hand ${mode}: Einzähler verschwindet vor dem Einsatz (bei ${gone.pos} ms)`);
+    if (SHOTS) {
+      await T.js(`Spicetify.Player.seek(6800); 1`);
+      await until(async () => (await cin()).on >= 2, 3000 * SLOW, `hand ${mode}: Einzähler fürs Bild`).catch(() => {});
+      await T.shot(path.join(SHOTS, `countin-live-${mode}.png`));
+    }
+    console.log(`  hand ${mode}: Einzähler mit ${a.n} Marken vor der ersten Zeile, gefüllt ${[...seen].join(" → ")}, weg bei ${gone.pos} ms${jumps.length ? ", Rücksprünge der Uhr " + jumps.join(" ") : ""}`);
+  }
+  await setSing("party");
+
+  // ---- Handschriften: Bilder und Beschnitt
+  const fontCss = fs.readFileSync(path.join(__dirname, "fonts", "fonts.css"), "utf8").replace(/url\(\/__fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, "fonts", f)).toString("base64")})`);
+  await T.js(`(async () => {
+    const st = document.createElement("style");
+    st.id = "e2e-hand";
+    st.textContent = ${JSON.stringify(fontCss)} + "#mirage-immersive .m-im-lyrics-inner.e2e-hand, #mirage-immersive .m-im-lyrics-inner.e2e-hand * { transition: none !important; animation: none !important } #mirage-immersive .m-im-lyrics.e2e-handon > .m-im-lyrics-inner:not(.e2e-hand) { display: none }";
+    document.head.append(st);
+    const want = [["700", "Outfit"], ["700", "Oswald"], ["700", "Fredoka"], ["700", "Playfair Display"], ["italic 700", "Playfair Display"], ["700", "JetBrains Mono"], ["500", "Unbounded"], ["400", "Permanent Marker"]];
+    await Promise.all(want.map(([w, f]) => document.fonts.load(w + ' 40px "' + f + '"', "AaЯ").catch(() => [])));
+    return 1;
+  })()`);
+  // eigene Textfläche mit den Zeilen; Zeile „at“ aktiv und gelandet, in die Mitte geschoben; misst den Beschnitt
+  const show = (list, level, at, sing) => T.js(`(async () => {
+    const im = document.getElementById("mirage-immersive"), box = im.querySelector(".m-im-lyrics");
+    window.__e2eHand?.undo();
+    const had = { p: box.classList.contains("is-playful"), q: im.classList.contains("is-plyr"), s: box.classList.contains("is-lv-subtle"), w: box.classList.contains("is-lv-wild"), g: box.classList.contains("is-sing") };
+    const level = ${JSON.stringify(level)}, playful = level !== "normal", at = ${at};
+    box.classList.toggle("is-playful", playful);
+    im.classList.toggle("is-plyr", playful);
+    box.classList.toggle("is-lv-subtle", level === "subtle");
+    box.classList.toggle("is-lv-wild", level === "wild");
+    box.classList.toggle("is-sing", ${JSON.stringify(!!sing)});
+    box.classList.add("e2e-handon");
+    const inner = document.createElement("div");
+    inner.className = "m-im-lyrics-inner e2e-hand";
+    const els = ${JSON.stringify(list)}.map((s, k) => {
+      const d = document.createElement("div");
+      d.className = s.cls + (k === at ? " is-active" : k < at ? " is-past" : "");
+      d.dir = "auto";
+      d.style.cssText = s.style;
+      d.style.setProperty("--d", Math.min(Math.abs(k - Math.max(at, 0)), 6));
+      d.innerHTML = s.html;
+      inner.append(d);
+      return d;
+    });
+    box.append(inner);
+    const mid = els[Math.max(at, 0)];
+    if (at >= 0) mid.querySelectorAll(".m-w").forEach((w) => (w.classList.add("is-sung"), w.style.setProperty("--p", 1)));
+    inner.style.transform = "translateY(" + Math.round(box.clientHeight * 0.5 - mid.offsetTop - mid.offsetHeight / 2) + "px)";
+    window.__e2eHand = { undo() {
+      inner.remove();
+      box.classList.remove("e2e-handon");
+      box.classList.toggle("is-playful", had.p);
+      im.classList.toggle("is-plyr", had.q);
+      box.classList.toggle("is-lv-subtle", had.s);
+      box.classList.toggle("is-lv-wild", had.w);
+      box.classList.toggle("is-sing", had.g);
+      delete window.__e2eHand;
+    } };
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const bad = [];
+    let over = 0;
+    if (at >= 0) {
+      const party = im.dataset.mode === "party", b = box.getBoundingClientRect();
+      const fadeTop = b.top + b.height * (party ? 0.18 : 0.16), fadeBot = b.top + b.height * (party ? 0.82 : 0.8);
+      let top = Infinity, bot = -Infinity;
+      for (const w of mid.querySelectorAll(".m-w")) {
+        const q = w.getBoundingClientRect(), f = parseFloat(getComputedStyle(w).fontSize) || 16;
+        top = Math.min(top, q.top + 0.12 * f);
+        bot = Math.max(bot, q.bottom - 0.26 * f);
+        if (q.left < b.left - 1 || q.right > b.right + 1) bad.push("Textfläche „" + w.textContent + "“ " + [q.left, q.right].map(Math.round) + " / " + [b.left, b.right].map(Math.round));
+        if (q.left < -1 || q.right > innerWidth + 1) bad.push("Fenster „" + w.textContent + "“");
+      }
+      over = Math.max(0, fadeTop - top) + Math.max(0, bot - fadeBot);
+    }
+    const cs = getComputedStyle(mid);
+    return { bad, over: Math.round(over), font: cs.fontFamily.split(",")[0].replace(/"/g, ""), size: Math.round(parseFloat(cs.fontSize)), rows: Math.round(mid.offsetHeight / parseFloat(cs.lineHeight)) };
+  })()`);
+  const fails = [];
+  let checked = 0, shots = 0, worst = 0;
+  try {
+    for (const [w, h] of (process.env.E2E_HAND_SIZES || "820x620,1600x900,2560x1400").split(",").map((x) => x.split("x").map(Number))) {
+      T.win.setContentSize(w, h);
+      await wait(500);
+      for (const m of ["lyrics", "party"]) {
+        await toMode(m);
+        await wait(300);
+        for (const name of Object.keys(HAND_SONGS)) {
+          // (E2E_HAND_OFF=1: dieselben Songs ohne Handschrift – zum Vergleich)
+          const song = buildHand(name), hand = process.env.E2E_HAND_OFF ? "" : HAND.handFor(song.info);
+          if (name === "countin") continue;
+          const d = { beats: song.beats, bars: song.beats.filter((_, k) => k % 4 === 0), segs: [], avg: -10 };
+          for (const level of w === 1600 ? ["playful", "subtle", "wild"] : ["playful"]) {
+            // (zum Vergleich derselbe Song ohne Handschrift: in Party ragen lange zweireihige Zeilen mit groß gesetzten
+            // Wörtern auch ohne sie ein Stück in den Ausblend-Rand – die Handschrift darf es nicht verschlimmern)
+            const list = lineSpecs(M, song, level, name, { hand, d }), base = hand ? lineSpecs(M, song, level, name, { d }) : null;
+            // die zweite Refrain-Zeile des ersten Refrains (die erste ist der große Moment) und die zweite Strophen-Zeile,
+            // dazu jede Zeile in Großbuchstaben (die breitesten)
+            const c0 = song.kinds.findIndex((k) => k === "chorus" || k === "drop");
+            const picks = [["chorus", c0 + 1], ["verse", song.kinds.indexOf("verse") + 1], ["first", c0]];
+            list.forEach((x, k) => / is-p-up/.test(x.cls) && !picks.some((p) => p[1] === k) && picks.length < 6 && picks.push(["upper" + k, k]));
+            for (const [tag, at] of picks) {
+              const over0 = base ? (await show(base, level, at)).over : 0;
+              let r = await show(list, level, at);
+              // (wechselt im Hintergrund gerade der Song, baut sich die Fläche um: einmal nachmessen)
+              if (r.bad.length || r.over > Math.max(2, over0 + 3)) {
+                await wait(400);
+                r = await show(list, level, at);
+              }
+              if (r.over > Math.max(2, over0 + 3)) r.bad.push("Ausblend-Rand " + r.over + " px (ohne Handschrift " + over0 + " px)");
+              worst = Math.max(worst, r.over - over0);
+              checked++;
+              if (r.bad.length) fails.push(`${w}×${h} ${m} ${hand}/${name} ${level} „${song.lines[at].text}“ (${list[at].t}, ${r.font} ${r.size} px, ${r.rows} Reihen): ${r.bad.slice(0, 2).join("; ")}`);
+              if (SHOTS && (tag === "chorus" || tag === "verse") && (level === "playful" || tag === "chorus")) {
+                await wait(60);
+                await T.shot(path.join(SHOTS, `hand-${hand}-${name}-${m}-${w}x${h}-${level}-${tag}.png`));
+                shots++;
+              }
+            }
+          }
+        }
+        // Einzähler als Standbild: die erste Zeile des Songs mit langem Intro wartet, zwei Marken gefüllt – normaler und
+        // verspielter Stil
+        if (SHOTS) {
+          const song = buildHand("countin");
+          for (const level of ["normal", "playful"]) {
+            await show(lineSpecs(M, song, level === "normal" ? "playful" : level, "countin", { sing: 2 }), level, -1, true);
+            await wait(60);
+            await T.shot(path.join(SHOTS, `countin-${m}-${w}x${h}-${level}.png`));
+            shots++;
+          }
+        }
+        console.log(`  hand ${w}×${h} ${m}: ${fails.length} Funde bisher`);
+      }
+    }
+  } finally {
+    await T.js(`window.__e2eHand?.undo(); document.getElementById("e2e-hand")?.remove(); 1`).catch(() => {});
+    T.win.setContentSize(1280, 800);
+    await wait(300);
+  }
+  console.log(`  hand: ${checked} Zeilen (${Object.keys(HAND_SONGS).length - 1} Songs, ${HAND.HAND_NAMES.length} Handschriften × Liedtext/Party × 3 Fenstergrößen), ${fails.length} abgeschnitten, in den Ausblend-Rand höchstens ${worst} px weiter als ohne Handschrift${SHOTS ? ", " + shots + " Bilder" : ""}`);
+  if (fails.length) console.log("    " + fails.slice(0, 60).join("\n    "));
+  if (process.env.E2E_HAND !== "report") ok(!fails.length, "hand: abgeschnitten:\n    " + fails.slice(0, 12).join("\n    "));
+}
+CASES.push(["playful-hand", playfulHand]);
 
 // Selbsttest des zweiten Versuchs: E2E_SELFTEST=1 E2E_ONLY=selftest-flaky,selftest-fail npm run test:games
 // (erwartet: selftest-flaky „[flaky: passed on retry]“, selftest-fail FEHLER, Ende mit Code 1)

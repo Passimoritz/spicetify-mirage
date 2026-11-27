@@ -23,8 +23,9 @@ import { matchAny, detectSong } from "./words.js";
 import { senseLine, planSong as planSense, EXPLICIT } from "./wordsense.js";
 import { lineMood } from "./mood.js";
 import { bgFlags } from "./lyricvoices.js";
-import { RECIPES, TREATMENTS, FAMILIES, EASE, songDeck, allowed, wordPose, poseVars, letterPoses, leadOf, ACCENTS, fxVariant, fxVars, particleVars, exitOf, balladOk } from "./lyricdeck.js";
-import { lineRole, markerOk, limitFonts, covers } from "./lyricfont.js";
+import { RECIPES, TREATMENTS, FAMILIES, EASE, songDeck, allowed, wordPose, poseVars, letterPoses, leadOf, ACCENTS, fxVariant, fxVars, particleVars, exitOf, balladOk, LEAD_MAX } from "./lyricdeck.js";
+import { lineRole, markerOk, limitFonts, covers, LONG_CHARS, LONG_WORDS } from "./lyricfont.js";
+import { handDeck, handRole, songTone } from "./lyrichand.js";
 import { CUE_KIND } from "./lyriccolor.js";
 import { categoryOf as conceptCategory } from "./concepts.js";
 import { runSync } from "./idlework.js";
@@ -636,6 +637,8 @@ export function pickTreatments(feats, deck) {
       const r = RECIPES[t];
       if (!r || !allowed(t, level) || r.only) return false;
       if (!f.words) return WORDLESS.includes(t);
+      // Handschrift (lyrichand.js): was zu diesem Genre nicht passt, fällt ganz aus der Wahl
+      if (D.ban?.has(t)) return false;
       if (r.L && !f.lettersOk) return false;
       // Aufzählung: nur, wo die Zeile aus so vielen Teilen besteht
       if (r.segs && !(f.segs >= r.segs)) return false;
@@ -666,7 +669,8 @@ export function pickTreatments(feats, deck) {
     const mirror = f.resp >= 0 && f.resp < i ? out[f.resp] : "";
     let best = "plain", bv = -Infinity;
     for (const [t, base] of cands) {
-      let v = base + hash01(D.seed + "|" + f.key + "|" + t + "|" + used.length) * 0.6;
+      // (D.w: Bonus für die Rezepte der Handschrift – auch dort, wo sie nur im allgemeinen Vorrat liegen)
+      let v = base + hash01(D.seed + "|" + f.key + "|" + t + "|" + used.length) * 0.6 + (D.w?.[t] || 0);
       // drei und mehr Teile zwischen Kommas: die Aufzählung im Wechsel der Seiten liegt nahe
       if (t === "volley") v += f.segs >= 3 ? 1.6 : 0.2;
       if (t === mirror) v += 3.2;
@@ -732,9 +736,10 @@ export const VIB_MIN = 1400;
 // lines: Zeilen ({ t, text, who?, bg? }), wordLists[i]: Wörter der Zeile i ({ text, a, b, est?, bg?, el? }) oder leer,
 // d: Analyse aus audio.js (oder null). o: { lexicon, neg (lexicon.js), explicit ("on"|"soft"|"off"), still (ohne
 // Bewegung: nur Größe, Stärke, Satz, Farbe), level ("subtle"|"playful"|"wild"), seed (Song-Kennung fürs Deck),
-// parts/drops (statt aus der Regie), match (eigener Treffer-Sucher, Tests) }
+// parts/drops (statt aus der Regie), match (eigener Treffer-Sucher, Tests), hand (Handschrift nach Genre, lyrichand.js –
+// ohne: alles wie bisher), mood ({ v }: Stimmung statt aus Liedtext und Tonart) }
 // → je Zeile { t: Rezept, v: Spielart, cls: [], vars: {}, font, words: [{ cls, vars, lead, chars?, tx? }] }
-//   (das Ergebnis trägt zusätzlich .deck)
+//   (das Ergebnis trägt zusätzlich .deck, .hand (Name der Handschrift oder "") und .sets (Satz je Zeile))
 const planCache = new WeakMap();
 function partsOf(d) {
   if (!d?.beats?.length || d.synthetic) return { parts: null, drops: [] };
@@ -768,8 +773,9 @@ function answers(a, b) {
 export const planPlayful = (lines, wordLists, d, o) => runSync(planSteps(lines, wordLists, d, o));
 // Länge der Zeile für die Größe in Party (Reihen bei voller Größe, grob aus den Zeichen): kurze Zeilen dürfen so groß
 // werden wie im normalen Stil
-export const lenClass = (text) => {
-  const n = [...String(text || "").trim()].length;
+// (wide: so viel breiter läuft die Zeile als in der normalen Liedtext-Schrift – Handschrift, lyrichand.js)
+export const lenClass = (text, wide = 1) => {
+  const n = [...String(text || "").trim()].length * wide;
   return !n ? "" : n <= 22 ? "is-p-len1" : n <= 40 ? "is-p-len2" : "";
 };
 export function* planSteps(lines, wordLists, d, o = {}) {
@@ -780,7 +786,11 @@ export function* planSteps(lines, wordLists, d, o = {}) {
   const bars = d?.bars || null;
   const still = !!o.still;
   const level = o.level === "subtle" || o.level === "wild" ? o.level : "playful";
-  const deck = songDeck(o.seed || "lyr:" + hash01(L.map((l) => l.text).join("\n")), level);
+  const deck0 = songDeck(o.seed || "lyr:" + hash01(L.map((l) => l.text).join("\n")), level);
+  // Handschrift nach Genre (lyrichand.js): lenkt Vorräte, Schriften, Kurven, Betonung und Farbe des Decks – ohne
+  // Genre bleibt das Deck, wie es ist
+  const deck = o.hand ? handDeck(deck0, o.hand, songTone(L, d, o.mood)) : deck0;
+  const hand = deck.hand || null;
   const { parts, drops } = o.parts !== undefined ? { parts: o.parts, drops: o.drops || [] } : partsOf(d);
   const match = o.match || cueMatcher(L, o.lexicon, { neg: o.neg, explicit: o.explicit || "on" });
   const hitsOf = match.hitsOf || (() => []);
@@ -981,7 +991,7 @@ export function* planSteps(lines, wordLists, d, o = {}) {
       }
     }
     const kw = keyWord(ws, em, cues, no);
-    return { em, cues, concept, kw, no, calmAt };
+    return { em, cues, concept, kw, no, calmAt, rhyme: nb.some((x) => rhymes(lastW, x)) };
   };
   const wordInfo = [];
   for (let i = 0; i < pre.length; i++) {
@@ -1001,17 +1011,29 @@ export function* planSteps(lines, wordLists, d, o = {}) {
   const fontsRaw = pre.map((p, i) => {
     const f = feats[i], t = treat[i];
     if (!f || !t) return null;
-    const line = lineRole({ ...f, t }, deck.fonts, level);
+    // Handschrift: die Schrift, die der Teil von sich aus trägt, geht vor (dieselben Grenzen: Schriftsystem, lange
+    // Zeilen nur ruhige Schrift) – sonst die Rolle aus Rezept und Wortbild wie bisher
+    let line = "";
+    if (hand?.part && level !== "subtle") {
+      const r = handRole(hand, f), long = f.n > LONG_WORDS || [...p.text].length > LONG_CHARS;
+      if (r && r !== "marker" && deck.fonts.includes(r) && covers(r, p.text) && !(long && ((r !== "serif" && r !== "mono") || f.n > 12))) line = r;
+    }
+    line ||= lineRole({ ...f, t }, deck.fonts, level);
     let word = "";
     const wi = wordInfo[i];
     if (deck.fonts.includes("marker") && level !== "subtle") {
       if (level === "wild" && f.shout && markerOk(p.text, f.n) && !line) return { line: "marker", word: "" };
-      if (t === "key" && wi && wi.kw.k >= 0 && markerOk(p.ws[wi.kw.k].text, 1)) word = "marker";
+      // (Handschrift mit Pinsel fürs Schlüsselwort: im Refrain auch ohne das Rezept „key“)
+      const keyed = t === "key" || (hand?.keyFont === "marker" && (f.kind === "chorus" || f.kind === "drop") && wi?.kw.strength >= 0.55);
+      if (keyed && wi && wi.kw.k >= 0 && markerOk(p.ws[wi.kw.k].text, 1)) word = "marker";
     }
+    // Handschrift mit Pointe: das Reimwort am Zeilenende in der zweiten Schrift (nur, wo die Zeile selbst keine trägt)
+    if (!word && !line && hand?.punch && level !== "subtle" && wi?.rhyme && f.n >= 3 && deck.fonts.includes(hand.punch) && covers(hand.punch, p.ws[p.ws.length - 1].text)) word = hand.punch;
     if (!word && !line && wi && deck.fonts.includes("wide")) for (const [k, c] of wi.cues) if ((c === "jolt" || c === "neon") && covers("wide", p.ws[k].text)) word = "wide";
     return { line, word };
   });
-  const fonts = limitFonts(fontsRaw, { max: 2, share: level === "wild" ? 0.6 : 0.4 });
+  // (mit Handschrift ist die Schrift der Satz des Songs: mehr Zeilen dürfen sie tragen – das Fenster bleibt bei zwei)
+  const fonts = limitFonts(fontsRaw, { max: 2, share: hand?.part ? 0.8 : level === "wild" ? 0.6 : 0.4 });
   // Je Teil eine Anzeige-Schrift für ganze Zeilen: die erste, die im Teil fällt, bleibt – andere Zeilen des Teils stehen
   // in der normalen Liedtext-Schrift (vorher wechselten zwei Schriften Zeile um Zeile, das Bild flackerte typografisch).
   // „Teil“ ist, was man sieht: der Satz der Zeile (Strophe, Refrain, Bridge, ruhig). Ein Teil ohne Wechsel (Songs ohne
@@ -1093,6 +1115,57 @@ export function* planSteps(lines, wordLists, d, o = {}) {
     if (A.rise) amp *= 1 + 0.12 * A.rise;
     if (A.rep && !A.fade) amp *= 1 + 0.2 * A.rep;
     if (level === "subtle") amp = 0.55;
+    // Handschrift: ruhender Satz der Zeile – Größe und Stärke auf jeder Stufe, Sperren/Schräge/Großbuchstaben nicht bei „Dezent“
+    // (je Eigenschaft eine eigene Klasse: is-p-hw Stärke, is-p-htr Laufweite, is-p-hsl Schräge, is-p-up Großbuchstaben;
+    // die Größe hz geht unten in --prz ein – dieselbe Stellgröße wie die wachsende Wiederholung)
+    let hz = 1, emphK = hand?.emph ?? 1;
+    if (hand && f) {
+      cls.push("is-p-hd-" + hand.name);
+      hz = hand.size?.[kind] || 1;
+      // (trägt die Zeile eine Anzeige-Schrift, gelten deren Stärke und Laufweite: auf sie sind die Breiten abgestimmt)
+      if (hand.weight && !fo.line) {
+        cls.push("is-p-hw");
+        vars["--phw"] = String(hand.weight);
+      }
+      if (level !== "subtle") {
+        if (hand.track && !fo.line) {
+          cls.push("is-p-htr");
+          vars["--pht"] = hand.track;
+        }
+        // (die Bridge steht ohnehin kursiv: mit schräger Handschrift steht sie zum Unterschied gerade)
+        if (hand.slant) {
+          cls.push("is-p-hsl");
+          vars["--phs"] = kind === "bridge" ? "normal" : hand.slant;
+        }
+        // Großbuchstaben nur für kurze Zeilen (sie laufen breiter): etwas kleiner, und in Party mit der Höhen-Grenze
+        // für zwei Reihen statt einer
+        if (hand.upper.includes(kind) && nch <= 22 && !p.shout && t !== "caps") {
+          cls.push("is-p-up");
+          hz *= 0.92;
+        }
+      }
+      // Party misst die Höhe der Zeile an der geschätzten Reihenzahl (lenClass). Was die Handschrift breiter setzt
+      // (Großbuchstaben, Sperren, fetter Schnitt, größer), zählt dort mit – sonst bräche die Zeile in eine Reihe mehr
+      // um, als ihre Höhen-Grenze vorsieht, und ragte in den Ausblend-Rand
+      let wide = Math.max(1, hz);
+      if (cls.includes("is-p-up") || cls.includes("is-p-shout") || t === "caps") wide *= 1.18;
+      if (cls.includes("is-p-htr") && parseFloat(hand.track) > 0) wide *= 1.12;
+      if (cls.includes("is-p-hw") && hand.weight >= 800) wide *= 1.05;
+      if (fo.line === "round" || fo.line === "serif") wide *= 1.04;
+      else if (fo.line === "wide" || fo.line === "mono") wide *= 1.12;
+      // (die enge Schrift steht mit Zeilenhöhe 1,3 statt 1,2: jede Reihe ist höher)
+      else if (fo.line === "shout") wide *= 1.2;
+      // starke Betonung (größere Wörter machen die Reihe höher) nur in Zeilen, die in eine Reihe passen
+      if (hand.emph > 1 && nch * wide > 22) emphK = 1;
+      else if (hand.emph > 1) wide *= 1.06;
+      // (deutlich breiter: doppelt gezählt – eine Reihe mehr als gedacht kostet in Party mehr Höhe, als die Grenze hergibt;
+      // lieber eine Stufe kleiner gesetzt als im Ausblend-Rand)
+      const lc2 = lenClass(p.text, wide > 1.1 ? wide * wide : wide);
+      if (lc2 !== lc) {
+        const k1 = cls.indexOf(lc);
+        if (k1 >= 0) lc2 ? (cls[k1] = lc2) : cls.splice(k1, 1);
+      }
+    }
     if (f) {
       // ruhender Satz (gilt auch ohne Bewegung): Aufbau wird enger, der große Moment größer (nur kurze Zeilen)
       if (A.build) {
@@ -1140,6 +1213,7 @@ export function* planSteps(lines, wordLists, d, o = {}) {
       cls.push("is-p-fast");
       vars["--plt"] = Math.round(clamp(0.8 * lineDur, 150, 700)) + "ms";
     }
+    if (hz !== 1) vars["--prz"] = String(r2((Number(vars["--prz"]) || 1) * hz));
     const easeKey = R?.ease || (kind === "chorus" || kind === "drop" ? deck.ease[0] : deck.ease[1]);
     const v = t ? `${t}:${dir > 0 ? "r" : "l"}:${Math.round(amp * 10)}:${easeKey}` : "";
     if (t && !still) {
@@ -1154,7 +1228,9 @@ export function* planSteps(lines, wordLists, d, o = {}) {
     const hold = heldNotes(ws);
     const n = ws.length, mid = (n - 1) / 2, half = Math.ceil(n / 2);
     // Aufbau: je weiter im Pre-Chorus, desto kürzer (schneller) die Landungen – bis zu 30 %, nie unter 90 ms
-    const lead = still ? 0 : Math.max(90, Math.round(leadOf(p.adlib ? "aside" : t) * (1 - 0.3 * A.build)));
+    let lead = still ? 0 : Math.max(90, Math.round(leadOf(p.adlib ? "aside" : t) * (1 - 0.3 * A.build)));
+    // Handschrift: Charakter der Landung – kürzer und härter oder länger und weicher, nie über den geprüften Vorlauf
+    if (lead && hand?.lead && !p.adlib) lead = clamp(Math.round(Math.max(lead * hand.lead[0], hand.lead[1])), 90, LEAD_MAX);
     // Zählen, Aufzählung, Wort-Wiederholung, Frage
     const nums = p.nums, numAt = nums ? [...nums].sort((x, y) => x - y) : [];
     const seg = p.seg || [], again = wordRepeats(ws.map((w) => w.text)), zFirst = new Map();
@@ -1163,6 +1239,21 @@ export function* planSteps(lines, wordLists, d, o = {}) {
     // Hook-Wort der Zeile (höchstens eins): das Erkennungszeichen des Songs
     const hookAt = level === "subtle" ? -1 : ws.findIndex((w, k) => !w.bg && !wi.no.has(k) && sigWords.has(bare(w.text)));
     let coloured = !!tint;
+    // Handschrift: welche Wörter die Akzentfarbe tragen (höchstens zwei je Zeile; Duett-Farben und derbe Wörter nie)
+    const accAt = new Set();
+    if (hand?.accent && !l.who && f) {
+      const how = hand.accent.on, lastW = ws[n - 1]?.text, prevW = String(L[i - 1]?.text || "").trim().split(/\s+/).pop();
+      const onBar = how === "bar" && bars?.length && real;
+      ws.forEach((w, k) => {
+        if (accAt.size >= 2 || w.bg || wi.no.has(k) || !isContent(w.text)) return;
+        const hit =
+          how === "rhyme" ? (k < n - 1 ? rhymes(w.text, lastW) || rhymes(w.text, prevW) : wi.rhyme)
+          : how === "hook" ? hook.has(bare(w.text)) || sigWords.has(bare(w.text))
+          : onBar ? !w.est && onBeat(w.a, bars, 70) && em[k].e >= 0
+          : em[k].cls === "is-p-loud";
+        if (hit) accAt.add(k);
+      });
+    }
     const wideAt = fo.word === "wide" ? [...cues].find(([, c]) => c === "jolt" || c === "neon")?.[0] : -1;
     const words = ws.map((w, k) => {
       const wc = [], wv = {};
@@ -1176,6 +1267,11 @@ export function* planSteps(lines, wordLists, d, o = {}) {
         z = 1 + (0.24 * numAt.indexOf(k)) / (numAt.length - 1);
       } else if (again[k] && !w.bg && !wi.no.has(k)) z = Math.max(z, (zFirst.get(bare(w.text)) ?? 1) + (level === "subtle" ? 0.05 : 0.09) * again[k]);
       else zFirst.set(bare(w.text), z);
+      // Handschrift: Betonung stärker oder zurückgenommen (die Grenzen bleiben)
+      if (hand && emphK !== 1 && !nums?.has(k)) z = 1 + (z - 1) * emphK;
+      // … und das Schlüsselwort im Pinsel steht groß (der Pinsel läuft schmaler: sonst wirkte es kleiner als die Nachbarn) –
+      // nur in kurzen Zeilen: in umbrochenen machte es die Reihe höher (Party: Ausblend-Rand)
+      if (hand?.keyFont && fo.word === hand.keyFont && k === kw.k && t !== "key" && nch <= 22) z = Math.max(z, 1.3);
       z = r2(clamp(z, 0.84, 1.3));
       if (z !== 1) wv["--pz"] = String(z);
       const isKey = k === kw.k && (t === "key" || t === "wave");
@@ -1188,7 +1284,9 @@ export function* planSteps(lines, wordLists, d, o = {}) {
       if (t === "split") wc.push(k < half ? "is-p-l" : "is-p-r");
       if (t === "stagger" && k % 2 === 1) wc.push("is-p-odd");
       if (t === "collide" && n > 1) wv["--pc"] = String(r2((k - mid) / Math.max(1, mid)));
-      if ((fo.word === "marker" && k === kw.k) || k === wideAt) wc.push("is-f-" + fo.word);
+      if ((fo.word === "marker" && k === kw.k) || k === wideAt || (fo.word && fo.word === hand?.punch && k === n - 1)) wc.push("is-f-" + fo.word);
+      // Handschrift: gehaltene Wörter kursiv in der Serifenschrift (Ballade, Soul) – ruhender Satz, auch ohne Bewegung
+      else if (hand?.held && hold[k].held && !w.bg && !fo.line && deck.fonts.includes(hand.held) && covers(hand.held, w.text)) wc.push("is-f-" + hand.held, "is-p-ital");
       if (k === hookAt) {
         wc.push("is-p-hook", "is-p-hm-" + deck.hookMark);
         // zweite Schrift, die das Hook-Wort auf der Eins jedes zweiten Takts annimmt (immersive.js): nur kurze Zeilen, nur
@@ -1202,6 +1300,9 @@ export function* planSteps(lines, wordLists, d, o = {}) {
       if (ck) {
         wc.push("is-k", "is-k-" + ck);
         if (ck === "fire" || ck === "gold" || ck === "neon") wc.push("is-kg");
+        coloured = true;
+      } else if (accAt.has(k)) {
+        wc.push("is-k", "is-k-" + hand.accent.kind);
         coloured = true;
       }
       let chars = false, tx = "";
@@ -1315,6 +1416,8 @@ export function* planSteps(lines, wordLists, d, o = {}) {
     if (i % 6 === 5) yield;
   }
   plan.deck = deck;
+  plan.hand = hand?.name || "";
+  plan.sets = pre.map((p) => sectionStyle(sectionKind(parts, p.l.t), { repeated: p.repeated }));
   return plan;
 }
 
@@ -1403,18 +1506,21 @@ function paintLine(el, p, ws) {
 // lineEls: die Zeilen-Elemente (gleiche Reihenfolge wie lines), wordLists[i][k].el: das Wort-Element.
 // plan = null: alles wieder entfernen (Option aus). Merkt sich den Vorlauf je Wort (wordLists[i][k].lead).
 // Als Generator: zuerst die Zeilen um at (die aktive), dann nach außen – je Häppchen ein paar Zeilen
-export function* paintSteps(lineEls, plan, wordLists, at = 0) {
+// from: erste Zeile, die gemalt wird (späte Handschrift, lyrichand.applyFrom: Zeilen davor bleiben, wie sie stehen)
+export function* paintSteps(lineEls, plan, wordLists, at = 0, from = 0) {
   const n = lineEls?.length || 0;
   const c = Math.max(0, Math.min(n - 1, at | 0));
   for (let r = 0, done = 0; done < n; r++) {
     for (const i of r ? [c - r, c + r] : [c]) {
       if (i < 0 || i >= n) continue;
+      done++;
+      if (i < from) continue;
       paintLine(lineEls[i], plan?.[i], wordLists?.[i] || []);
-      if (++done % 2 === 0) yield;
+      if (done % 2 === 0) yield;
     }
   }
 }
-export const paintPlayful = (lineEls, plan, wordLists, at) => runSync(paintSteps(lineEls, plan, wordLists, at));
+export const paintPlayful = (lineEls, plan, wordLists, at, from) => runSync(paintSteps(lineEls, plan, wordLists, at, from));
 
 /* ---- ♪ (Instrumental-Lücke): wippt im Takt, auf der Eins stärker. Lage im Takt (vier Schläge) beim Zeilenwechsel */
 // → { p: Schlaglänge, bar: Taktlänge, d: Verzögerung (negativ: so weit ist der Takt schon) } oder null

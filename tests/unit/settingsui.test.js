@@ -147,7 +147,8 @@ assert.ok(/calm: false,/.test(cfgSrc.slice(cfgSrc.indexOf("const DEFAULTS = {"))
   // was nur über die Handys geht, hängt am Live-Link; die Stärke am verspielten Stil; die Unschärfe am Glas
   const subBody = (k) => body.slice(body.search(new RegExp(`\\bsub\\(\\s*"${k}"`))).slice(0, 900);
   for (const k of ["partyWishes", "partyReacts", "partyPhotos", "partyWave"]) assert.ok(subBody("partyLive").includes(k), `${k} unter dem Live-Link`);
-  assert.ok(/sub\("lyrPlayful", playLevel\(\)\)/.test(body), "Verspieltheit unter dem verspielten Stil");
+  assert.ok(/sub\("lyrPlayful", playLevel\(\)[,)]/.test(body), "Verspieltheit unter dem verspielten Stil");
+  assert.ok(subBody("lyrPlayful").includes('toggle("lyrGenre"'), "Stil nach Genre unter dem verspielten Stil");
   assert.ok(/sub\("glass", range\("blur"/.test(body), "Unschärfe unter Echtes Glas");
   assert.ok(!/cfg\.lyrPlayful \? playLevel/.test(st), "Verspieltheit wird nicht mehr versteckt, sondern gesperrt");
   // gesperrt heißt: Bedienelemente disabled, Kasten aria-disabled, Hinweis „Nur mit …“

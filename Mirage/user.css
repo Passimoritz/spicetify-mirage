@@ -10626,6 +10626,131 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
   margin-top: 0.8vh;
 }
 /* === end i-playful === */
+
+/* === 1.35 Liedtext: Handschrift nach Genre, Mitsing-Hilfe === */
+/* Handschrift (lyrichand.js): ruhender Satz der Zeile, je Eigenschaft eine Klasse mit ihrer Stellgröße aus dem Plan
+   (is-p-hw Stärke, is-p-htr Laufweite, is-p-hsl Schräge, is-p-up Großbuchstaben). Stärke und Laufweite setzt
+   lyricstyle.js nur an Zeilen ohne Anzeige-Schrift (dort gelten deren Werte: auf sie sind die Breiten abgestimmt).
+   Die Größe der Handschrift steckt in --prz (wie die wachsende Wiederholung). Eigener Block hinter „i-playful“:
+   dessen Wächter (tests/unit/lyricstyle.test.js) erlaubt dort keine Überblendungen außerhalb des Bewegungs-Blocks. */
+#mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-p-hw {
+  font-weight: var(--phw, 700);
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-p-htr {
+  letter-spacing: var(--pht, -0.03em);
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-p-hsl {
+  font-style: var(--phs, normal);
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-p-up {
+  text-transform: uppercase;
+}
+/* gehaltenes Wort in der Serifenschrift der Handschrift: kursiv (Ballade, Soul) */
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-p-ital {
+  font-style: italic;
+}
+
+/* Mitsing-Hilfe (singalong.js). Die nächste Zeile hellt früher auf – nur Farbe und Deckkraft, kein Maß ändert sich */
+#mirage-immersive .m-im-lyrics.is-sing .m-im-line.is-sa-next {
+  position: relative;
+}
+#mirage-immersive .m-im-lyrics.is-sing .m-im-line.is-sa-next:not(.is-active) {
+  opacity: 0.9;
+}
+#mirage-immersive .m-im-lyrics.is-sing .m-im-line.is-sa-next:not(.is-active, [data-who]) {
+  color: rgba(255, 255, 255, 0.66);
+}
+/* Einzähler: drei oder vier Marken über dem Anfang der Zeile, die kommt. Liegt absolut am oberen Rand der Zeile, knapp
+   über ihren Großbuchstaben und mit Abstand zu den Unterlängen der Zeile davor (gemessen im e2e-Fall „playful-ink“)
+   (nichts wird reserviert, nichts verschiebt sich) und folgt ihrer Ausrichtung (links, mittig, rechts-nach-links). */
+#mirage-immersive .m-im-line > .m-im-cin {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(0.01em - 0.11em * var(--m-lyr-gap, 1));
+  box-sizing: border-box;
+  padding-left: inherit;
+  padding-right: inherit;
+  line-height: 0;
+  font-size: 1em;
+  letter-spacing: 0;
+  text-align: inherit;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease-out;
+}
+#mirage-immersive .m-im-line > .m-im-cin.is-in {
+  opacity: 1;
+}
+#mirage-immersive .m-im-line > .m-im-cin i {
+  display: inline-block;
+  width: 0.18em;
+  height: 0.18em;
+  margin-inline-end: 0.2em;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 0.03em solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0);
+  vertical-align: top;
+  transition:
+    background-color 0.12s ease-out,
+    border-color 0.12s ease-out;
+}
+#mirage-immersive .m-im-line > .m-im-cin i.is-on {
+  background: #fff;
+  border-color: #fff;
+}
+/* gefüllt mit einem kleinen Stoß – nur mit Bewegung (sonst füllt sich die Marke still) */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-line > .m-im-cin i.is-on {
+    animation: m-sa-tick 0.22s ease-out;
+  }
+}
+@keyframes m-sa-tick {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.45);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* Gehaltenes Wort im normalen Stil: ein schmaler Strich unter dem Wort füllt sich über seine Dauer (--p wie die
+   Karaoke-Füllung; liegt im Polster unter dem Wort). Der verspielte Stil hat dafür das Vibrato. */
+#mirage-immersive.is-karaoke .m-im-lyrics.is-sing:not(.is-playful) .m-im-line.is-active .m-w.is-sa-held {
+  position: relative;
+}
+#mirage-immersive.is-karaoke .m-im-lyrics.is-sing:not(.is-playful) .m-im-line.is-active .m-w.is-sa-held::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.1em;
+  height: 0.05em;
+  border-radius: 0.05em;
+  background: rgba(255, 255, 255, 0.8);
+  transform: scaleX(var(--p, 0));
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+#mirage-immersive.is-karaoke .m-im-lyrics.is-sing:not(.is-playful) .m-im-line.is-active:dir(rtl) .m-w.is-sa-held::after {
+  transform-origin: 100% 50%;
+}
+/* „Ruhig“, „Keine Blitze“, weniger Bewegung: der Strich steht ganz da, sobald das Wort beginnt */
+html:is(.mirage-calm, .mirage-noflash) #mirage-immersive.is-karaoke .m-im-lyrics.is-sing:not(.is-playful) .m-im-line.is-active .m-w.is-sa-held::after {
+  transform: none;
+  opacity: min(0.6, calc(var(--p, 0) * 20));
+}
+@media (prefers-reduced-motion: reduce) {
+  #mirage-immersive.is-karaoke .m-im-lyrics.is-sing:not(.is-playful) .m-im-line.is-active .m-w.is-sa-held::after {
+    transform: none;
+    opacity: min(0.6, calc(var(--p, 0) * 20));
+  }
+}
+/* === end 1.35 Liedtext === */
 /* === 1.33 menu === */
 /* Menü „Mehr“: Schnellschalter als Kacheln (immersive.js quickTiles) – Symbol, Name, Zustand; an = Leitfarbe.
    Darunter Wiedergabe als drei Knöpfe in einer Reihe (playChips). */

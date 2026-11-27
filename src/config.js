@@ -104,6 +104,11 @@ const DEFAULTS = {
   lyrPlayLevel: "playful",
   // wann der verspielte Stil gilt, wenn er an ist: "always" (jeder Song) · "auto" (nur mit echten Wortzeiten, autoview.js)
   lyrPlayWhen: "auto",
+  // Verspielter Stil folgt dem Genre des Songs: je Genre eine typografische Handschrift (lyrichand.js)
+  lyrGenre: true,
+  // Mitsing-Hilfe (singalong.js: Einzähler, nächste Zeile früher, Strich unter gehaltenen Wörtern):
+  // "party" (nur in der Party-Ansicht) · "all" (überall, wo Liedtext steht) · "off"
+  singAlong: "party",
   font: "outfit",
   lyricPicks: {},
   // „Nicht der richtige Liedtext“: je Song die abgelehnten Ergebnisse (Quelle oder Quelle:Kennung)
