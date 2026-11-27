@@ -218,6 +218,8 @@ const DEFAULTS = {
   // ab Stufe „Extrem“: Lichtstrahlen und Kamera-Stöße; ruhige Maus blendet die Bedienung aus
   partyLasers: true,
   partyZoom: false,
+  // ruhige Bildausschnitte (stagecam.js): die Bühne rückt nur an Refrain/Drop einmal langsam näher – kein ständiges Zoomen
+  partyFraming: true,
   partyIdle: true,
   // Tempo und Tonart als Pille in Titellisten – kostet je sichtbarem Song eine Anfrage, darum aus
   libBpm: false,

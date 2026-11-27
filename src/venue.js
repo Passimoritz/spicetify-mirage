@@ -2,7 +2,7 @@
 // Bühnenlicht, Dekor und Publikum des Party-Modus – ohne Zugriff auf Spotify oder das Fenster, darum läuft
 // dasselbe Modul im Hintergrund-Thread (eigenes OffscreenCanvas, venue-worker.js) und, wo das nicht geht,
 // im Hauptfenster. Jedes Bild bekommt seinen Zustand als „st“ (Takt, Energie, Farben, Kamera …) mitgeteilt.
-import { createShow } from "./show.js";
+import { createShow, BEAM_W, BEAM_H, beamFall, beamBody, beamCore } from "./show.js";
 import { createFlashCap } from "./flashcap.js";
 import { kin, kinSet } from "./styles.js";
 import { createCrowdMind, dance, jumps, armsUp } from "./crowd.js";
@@ -14,6 +14,10 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rgbaF = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a, 0, 1).toFixed(4)})`;
 // Abfall eines Kegels: wie vorher (Mitte ~35 %), nur glatt statt in zwei geraden Stücken
 const coneFall = (u) => (1 - u) ** 1.6;
+const smoothstep = (x) => {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 // Messung (tools/party-perf.js): Zeit je Ebene, neue Leuchtbilder, Körperbilder und Canvas – nur mit st.prof,
 // sonst kostet sie nichts (ein Vergleich je Ebene)
@@ -109,8 +113,112 @@ function createVenue(mkCanvas) {
   // Blitz-Schranke der Bühne (zweite Sicherung neben dem Budget des Hauptthreads, flashcap.js): Stroboskop, Blinder,
   // Gitarrenblitze und die Blitze der Bühnenbilder zünden nur mit Freigabe (st.flashGo) UND durch diese Schranke –
   // zusammen höchstens drei pro Sekunde, auch wenn eine Freigabe einmal doppelt ankommt
+  // Strahl-Bilder der Moving Heads (show.js): die Form eines Strahls im Dunst wird einmal je Pixel gerechnet (Körper
+  // mit weichem Rand, dazu der helle Kern), je Farbe nur eingefärbt – ein Kopf kostet dann ein bis zwei drawImage statt
+  // dreier Verläufe je Bild. Farben in 16er-Stufen (show.js), die zuletzt benutzten 40 bleiben.
+  const beams = new Map();
+  let beamTmp = null;
+  function beamMask(core) {
+    const key = core ? "beamC" : "beamB";
+    if (masks[key]) return masks[key];
+    const cv = makeCanvas(BEAM_W, BEAM_H);
+    cv.width = BEAM_W;
+    cv.height = BEAM_H;
+    const x = cv.getContext("2d"), img = x.createImageData(BEAM_W, BEAM_H), d = img.data, h = BEAM_H / 2;
+    let seed = 4711;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let j = 0; j < BEAM_H; j++) {
+      for (let i = 0; i < BEAM_W; i++) {
+        // am Kopf ist der Kegel schmaler als ein Pixel: dort zählt die Fläche, die er vom Pixel bedeckt
+        const u = (i + 0.5) / BEAM_W, half = h * u, v = (j + 0.5 - h) / Math.max(0.75, half);
+        const a = Math.abs(v) < 1 ? beamFall(u) * (core ? 0.55 * beamCore(v) : beamBody(v)) * Math.min(1, half / 0.75) : 0;
+        const o = (j * BEAM_W + i) * 4;
+        d[o] = d[o + 1] = d[o + 2] = 255;
+        d[o + 3] = a > 0 ? Math.max(0, Math.min(255, Math.round(a * 255 + rnd() + rnd() - 1))) : 0;
+      }
+    }
+    x.putImageData(img, 0, 0);
+    return (masks[key] = cv);
+  }
+  function beamSprite(c, core) {
+    const k = (((c[0] >> 3) << 10) | ((c[1] >> 3) << 5) | (c[2] >> 3)) * 2 + (core ? 1 : 0);
+    let cv = beams.get(k);
+    if (cv) {
+      beams.delete(k);
+      beams.set(k, cv);
+      return cv;
+    }
+    prof.glowMiss++;
+    if (beams.size >= 40) {
+      const old = beams.keys().next().value;
+      cv = beams.get(old);
+      beams.delete(old);
+    } else {
+      cv = makeCanvas(BEAM_W, BEAM_H);
+      cv.width = BEAM_W;
+      cv.height = BEAM_H;
+    }
+    const x = cv.getContext("2d");
+    x.globalCompositeOperation = "copy";
+    x.drawImage(beamMask(false), 0, 0);
+    x.globalCompositeOperation = "source-in";
+    x.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+    x.fillRect(0, 0, BEAM_W, BEAM_H);
+    if (core) {
+      // Kern: zur Hälfte ins Weiße gemischt, als Licht dazu
+      if (!beamTmp) {
+        beamTmp = makeCanvas(BEAM_W, BEAM_H);
+        beamTmp.width = BEAM_W;
+        beamTmp.height = BEAM_H;
+      }
+      const y = beamTmp.getContext("2d");
+      y.globalCompositeOperation = "copy";
+      y.drawImage(beamMask(true), 0, 0);
+      y.globalCompositeOperation = "source-in";
+      y.fillStyle = `rgb(${(c[0] + 255) >> 1},${(c[1] + 255) >> 1},${(c[2] + 255) >> 1})`;
+      y.fillRect(0, 0, BEAM_W, BEAM_H);
+      x.globalCompositeOperation = "lighter";
+      x.drawImage(beamTmp, 0, 0);
+    }
+    x.globalCompositeOperation = "source-over";
+    beams.set(k, cv);
+    return cv;
+  }
+  // Dunstband: ein senkrechter Verlauf (oben aus, zur Mitte dichter, unten etwas lichter), je Farbe einmal gemalt und
+  // dann nur gestreckt – für den Dunst zwischen den Reihen der Menge und die Rückwand (kein Verlauf je Bild)
+  const bands = new Map();
+  function bandSprite(c) {
+    const k = ((c[0] >> 3) << 10) | ((c[1] >> 3) << 5) | (c[2] >> 3);
+    let cv = bands.get(k);
+    if (cv) {
+      bands.delete(k);
+      bands.set(k, cv);
+      return cv;
+    }
+    prof.glowMiss++;
+    if (bands.size >= 12) {
+      const old = bands.keys().next().value;
+      cv = bands.get(old);
+      bands.delete(old);
+    } else {
+      cv = makeCanvas(2, 64);
+      cv.width = 2;
+      cv.height = 64;
+    }
+    const x = cv.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 64);
+    for (let i = 0; i <= 8; i++) {
+      const u = i / 8, w = u / 0.55, a = u < 0.55 ? w * w * (3 - 2 * w) : 1 - 0.3 * ((u - 0.55) / 0.45);
+      g.addColorStop(u, rgbaF(c, a));
+    }
+    x.globalCompositeOperation = "copy";
+    x.fillStyle = g;
+    x.fillRect(0, 0, 2, 64);
+    x.globalCompositeOperation = "source-over";
+    bands.set(k, cv);
+    return cv;
+  }
   const flashCap = createFlashCap();
-  const show = createShow(glowSprite, flashCap);
+  const show = createShow(glowSprite, flashCap, beamSprite);
   // Szenarien (scenarios.js → stagefx.js): Bühnenbilder auf gesungene Wörter und Momente der Musik
   const sfx = createStageFx(glowSprite, flashCap);
   // Reaktionen der Gäste (Lichtzeichen aus der Menge, stagefx.js)
@@ -679,7 +787,8 @@ function createVenue(mkCanvas) {
       ctx.globalCompositeOperation = "lighter";
       for (const n of neonSigns) {
         const x = n.side < 0 ? vw * (0.03 + n.d * 0.15) : vw * (0.97 - n.d * 0.15), y = vh * n.y, h = vh * n.h;
-        const flick = Math.sin(t * 13 + n.ph) > 0.97 ? 0.3 : 1;
+        // (ohne Blitze flackern die Röhren nicht)
+        const flick = !st.noFlash && Math.sin(t * 13 + n.ph) > 0.97 ? 0.3 : 1;
         const a = clamp((0.35 + beat * 0.5) * flick, 0, 1), c = pal[n.c];
         ctx.fillStyle = rgba(c, (a * 0.9).toFixed(3));
         ctx.fillRect(x - 4 * dpr, y, 8 * dpr, h);
@@ -1273,6 +1382,8 @@ function createVenue(mkCanvas) {
     if (crowd.pk !== pk) {
       crowd.pk = pk;
       crowd.T = v.rows.map((_, lv) => tones(v.rows.length > 1 ? lv / (v.rows.length - 1) : 1, cp));
+      // Farbe des Dunsts zwischen den Reihen: Bühnenlicht, etwas entsättigt (steht mit den Körperfarben fest)
+      crowd.veilC = mixC(mixC(cp[1], cp[0], 0.4), [150, 150, 165], 0.35);
     }
     // neue Farben: höchstens 4 neue Körperbilder je Bild (je ~3 ms im Venue-Thread) – der Rest behält kurz die alten (dunkle Silhouetten,
     // der Wechsel ist nach gut einer halben Sekunde durch und fällt nicht auf)
@@ -1367,6 +1478,17 @@ function createVenue(mkCanvas) {
       }
       ctx.globalCompositeOperation = "source-over";
     };
+    // Luftperspektive: nach jeder hinteren Reihe ein Schleier Dunst in der Farbe des Bühnenlichts – wer weiter hinten
+    // steht, liegt unter mehr Schleiern (heller, flauer, weniger Kontrast); die vorderste Reihe bleibt schwarz und scharf
+    const medNow = st.med ?? 0.7, veilC = crowd.veilC;
+    const veil = (lv) => {
+      const [row, sc] = v.rows[lv], top = vh - 150 * sc * u, al = (0.05 + 0.1 * medNow) * Math.min(1.5, v.haze) * A * rowA[row];
+      if (al < 0.01 || (st.quality ?? 2) < 1) return;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = Math.min(0.3, al);
+      ctx.drawImage(bandSprite(veilC), 0, top, vw, vh - top);
+      ctx.globalCompositeOperation = "source-over";
+    };
     const mid = vw / 2;
     // sichtbarer Ausschnitt (mit Kamerazoom): Leute außerhalb nur weiterrechnen, nicht zeichnen
     const cs = st.cam?.s || 1, ctx0 = ((1 - cs) * vw) / 2 + ((st.cam?.x || 0) + (st.dep?.on ? st.dep.x * 34 : 0)) * dpr;
@@ -1376,6 +1498,7 @@ function createVenue(mkCanvas) {
         if (curLv >= 0) {
           flushArms(curLv);
           flushLights(curLv);
+          veil(curLv);
         }
         curLv = p.lv;
       }
@@ -1564,6 +1687,39 @@ function createVenue(mkCanvas) {
     ctx.globalAlpha = 1;
   }
 
+  /* ---------------------------------------------------------------- Rückwand */
+  // Was hinter der Bühne steht, trägt die Farben des Covers – schwach, damit Liedtext und Cover davor ruhig bleiben:
+  // · große Bühnen (Festival, Stadion) und Clubs: LED-Wände aus senkrechten Streifen links und rechts der Bühne, über
+  //   die langsam eine Helligkeitswelle zieht (über viele Sekunden, nie im Takt – nichts blinkt); hinter Cover und
+  //   Liedtext in der Mitte bleibt die Wand fast dunkel, damit die Zeile ruhig lesbar bleibt
+  // · unter freiem Himmel: ein Lichtsaum am Horizont · drinnen ohne Bühne: ein weicher Schein an der Wand
+  // Alles liegt hinter Licht und Menge und im Dunst (je dichter, desto flauer und breiter der Schein).
+  const WALL = { towers: 34, stands: 40, club: 22, warehouse: 18, neon: 26 };
+  function drawBackdrop(ctx, v, st) {
+    const px = st.px, pal = st.pal, q = st.quality ?? 2;
+    const vis = px.blackout ? 0 : clamp(1 - (px.low || 0) * 0.6, 0.3, 1) * (0.55 + 0.45 * (px.I ?? 1));
+    if (vis <= 0 || q < 1) return;
+    ctx.globalCompositeOperation = "lighter";
+    const n = WALL[v.decor] || 0, yF = vh * (v.floor ?? 0.8);
+    if (n && q >= 2) {
+      const x0 = vw * 0.1, w = (vw * 0.8) / n, t = st.t;
+      for (let i = 0; i < n; i++) {
+        // Lage 0 = Bildmitte … 1 = außen: außen hoch und kräftig, zur Mitte hin niedrig und fast aus
+        const e = Math.abs((i + 0.5) / n - 0.5) * 2, side = smoothstep((e - 0.3) / 0.5);
+        // eine langsame Welle (ein Durchlauf ~20 s) zieht über die Wand; die Streifen tragen reihum die drei Lichtfarben
+        const f = 0.5 + 0.5 * Math.sin(i * 0.5 - t * 0.31), top = vh * (0.62 - 0.2 * side);
+        ctx.globalAlpha = clamp((0.03 + 0.07 * f) * (0.25 + 0.75 * side) * vis * (1.15 - 0.4 * med), 0, 0.2);
+        // (reicht bis hinter die Köpfe der Menge: sie verdeckt das untere Ende)
+        ctx.drawImage(bandSprite(pal[i % 3]), x0 + i * w + w * 0.16, top, w * 0.68, vh * 0.93 - top);
+      }
+    }
+    // Schein der Wand bzw. Lichtsaum am Horizont: ein flaches, breites Leuchtbild in der Grundfarbe
+    const r = vw * (v.open ? 0.7 : 0.5), ry = vh * (v.open ? 0.1 : 0.2);
+    ctx.globalAlpha = clamp((v.open ? 0.09 : 0.055) * vis * (0.6 + 0.6 * med), 0, 0.2);
+    ctx.drawImage(glowSprite(pal[v.open ? 0 : 1], true), vw / 2 - r, yF - ry * (v.open ? 1 : 1.4), r * 2, ry * 2);
+    ctx.globalAlpha = 1;
+  }
+
   /* ---------------------------------------------------------------- ein Bild der Location */
   function stageCam(ctx, st) {
     const dx = st.cam.x + (st.dep.on ? st.dep.x * 34 : 0), dy = st.cam.y + (st.dep.on ? st.dep.y * 14 : 0);
@@ -1571,7 +1727,7 @@ function createVenue(mkCanvas) {
     ctx.setTransform(st.cam.s, 0, 0, st.cam.s, ((1 - st.cam.s) * vw) / 2 + dx * st.dpr, ((1 - st.cam.s) * vh) / 2 + dy * st.dpr);
   }
   // Überblendung zwischen Locations: das letzte Bild der alten bleibt kurz liegen und blendet aus
-  let lastV = null, vSnap = null, vT = 0;
+  let lastV = null, vSnap = null, vT = 0, med = 0.6;
   const V_FADE = 1.3;
   function draw(ctx, st) {
     vw = st.vw;
@@ -1606,10 +1762,15 @@ function createVenue(mkCanvas) {
     }
     const rgba = (c, al) => `rgba(${c[0]},${c[1]},${c[2]},${al})`;
     const v = vNext;
+    // Dunst als Medium: steht immer leicht im Raum und wird mit der Energie des Songs dichter (träge, über Sekunden –
+    // er pumpt nicht). Lichthöfe der Strahlen, Lichtflecken am Boden, Rückwand und die Schleier der Menge hängen daran.
+    med += (clamp((0.42 + 0.5 * (st.px.energy || 0)) * (st.px.haze ?? 1) * (0.7 + 0.3 * Math.min(1.5, v.haze)), 0.3, 1) - med) * (1 - Math.exp(-(st.dt || 0.016) * 0.6));
+    st.med = med;
     ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
     stageCam(ctx, st);
     if (st.stage) {
+      drawBackdrop(ctx, v, st);
       drawStage(ctx, st.pal, st.px, rgba, st.cx, st.cy, st.R, st.dpr, st.dt, st, v);
       lap(0);
       show.drawRig(ctx, st, v, st.px, st.pal, st.dpr);

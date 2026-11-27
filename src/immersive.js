@@ -22,6 +22,7 @@ import { currentItem, covers, titleOf, artistOf, toggleMute, PLR } from "./playe
 import { party } from "./party.js";
 import { createCueFlash } from "./flashcap.js";
 import { grade as gradePal } from "./director.js";
+import { createStageCam, createBusy } from "./stagecam.js";
 import { jamMembers } from "./jam.js";
 import { createVenue } from "./venue.js";
 import { songPos } from "./clock.js";
@@ -3465,6 +3466,7 @@ Probe-FX: ${pfx}`;
   // von der Bildmitte aus und schöbe das Publikum unten aus dem Bild – darum unten verankert (y ≈ −(Zoom−1)/2)
   const SHOTS = [[1, 0, 0], [1.13, 0.05, -0.065], [1.13, -0.05, -0.065], [1.22, 0, -0.13], [1.07, 0, -0.02]];
   const shot = { i: 0, s: 1, x: 0, y: 0, bars: 0, bar: -1 };
+  const stageCam = createStageCam(), lyrBusy = createBusy();
   const cam = { s: 1, x: 0, y: 0, key: "" }, depth = { x: 0, y: 0, tx: 0, ty: 0, at: 0, key: "" };
   // pro Bild, vor dem Zeichnen: Übergang, Hype, Kamera, 3D-Tiefe, Liedtext-Funken, Live-Zustand fürs Overlay
   // Läuft Party zu langsam (unter ~48 Bilder/s über 2 s), schaltet Mirage teure Details selbst herunter:
@@ -3562,7 +3564,20 @@ Probe-FX: ${pfx}`;
     // Kamerafahrt: in ruhigen Stellen weit, mit der Energie näher, beim Drop ein kurzer Ruck; langsames Schweben
     // Kameraschnitte: harte Schnitte auf dem Taktanfang zwischen festen Einstellungen (weit, nah links/rechts,
     // in die Menge, von oben) – alle 8 Takte, in der Spitze alle 4; der Drop schneidet zurück auf die Totale
-    if ((cfg.partyCamera || cfg.partyCuts) && px.fx && quality.level > 0) {
+    if (cfg.partyFraming && !cfg.partyCamera && !cfg.partyCuts) {
+      // ruhige Bildausschnitte (stagecam.js): nur an Refrain/Drop und bei der Landung im nächsten Song, eine langsame
+      // Fahrt, dann lange Ruhe. Bewegt wie die alte Kamera nur die Bühne (Canvas der Location und Hintergrund).
+      const t = now / 1000;
+      const f = stageCam.step(t, { kind: px.kind, land: !!px.land, busy: lyrBusy(t, activeEl), off: !px.fx || quality.level < 1 || px.level < 2, calm: stillMotion() });
+      cam.s = f.s;
+      cam.x = f.x * innerWidth;
+      cam.y = f.y * innerHeight;
+      const k = cam.x || cam.y ? `${cam.x.toFixed(1)}|${cam.y.toFixed(1)}` : "";
+      if (k !== cam.key) {
+        cam.key = k;
+        q.bg.style.translate = k ? `${cam.x.toFixed(1)}px ${cam.y.toFixed(1)}px` : "";
+      }
+    } else if ((cfg.partyCamera || cfg.partyCuts) && px.fx && quality.level > 0) {
       const t = now / 1000;
       if (cfg.partyCuts) {
         // neuer Takt: der erste Schlag des Takts hat sich geändert (übersteht auch ein übersprungenes Bild)

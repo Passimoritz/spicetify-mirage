@@ -37,9 +37,20 @@ const mixW = (c, f) => c.map((v) => v + (255 - v) * f);
 const WIPE_TRAIL = [[0.1, 0.22], [0.05, 0.45], [0, 1]];
 const WIPE_BELL = Array.from({ length: 9 }, (_, s) => Math.pow(0.5 + 0.5 * Math.cos((Math.PI * s) / 8), 1.4));
 
+// Form eines Strahls im Dunst, einmal als Bild gerechnet (venue.js beamSprite) und in der Messung „Keine Blitze“
+// (tests/unit/noflash.test.js) nachgerechnet: u = 0..1 entlang des Strahls, v = −1..1 quer (1 = Rand des Kegels).
+// Entlang fällt das Licht wie bisher (hell am Kopf, 31 % bei 0,4 der Länge, aus am Ende); quer hat der Strahl
+// einen weichen Rand statt einer Dreieckskante und (BEAM_CORE) einen schmalen, helleren Kern.
+const BEAM_W = 256, BEAM_H = 128, BEAM_CORE = 0.24;
+const beamFall = (u) => (u <= 0 ? 1 : u < 0.4 ? 1 - (0.6875 * u) / 0.4 : u < 1 ? (0.3125 * (1 - u)) / 0.6 : 0);
+const beamBody = (v) => smooth((1 - Math.abs(v)) / 0.55);
+const beamCore = (v) => (Math.abs(v) < BEAM_CORE ? (1 - (v / BEAM_CORE) ** 2) ** 2 : 0);
+
 // cap = die gemeinsame Blitz-Schranke der Bühne (flashcap.js): Blinder und Gitarrenblitze teilen sie sich mit dem Stroboskop
-function createShow(glowSprite, cap) {
+// beamSprite(farbe, kern) = Strahl-Bild der Location (fehlt es – Tests ohne Canvas –, zeichnen die Köpfe mit Verläufen)
+function createShow(glowSprite, cap, beamSprite) {
   let vw = 0, vh = 0;
+  const beamC = [0, 0, 0], headC = [0, 0, 0];
   // prev/pt: Muster vor dem letzten Wechsel und wann er war – die Köpfe schwenken in 0,4 s hinüber statt zu springen
   const rig = { blk: -1, pat: "", prev: "", pt: -9, col: 0, drop: 0, blind: 0, sn: false, sheet: 0, wall: 0, wallOn: false, hand: 0, land: 0, landL: 0 };
   // Farbe eines Kopfes im Farbprogramm (colProg): Mischung zweier Lichtfarben – ein Speicher für alle Köpfe (keine
@@ -147,6 +158,8 @@ function createShow(glowSprite, cap) {
       const y = vh * 0.035, base = vis * (0.05 + 0.15 * px.I) * (1 - kp + kp * px.kickEnv) * (1 + 0.45 * (px.pulse || 0) + 0.4 * (px.lift || 0) + 0.5 * ld) * (1 - 0.4 * conv);
       // Lichtrampe im Aufbau: die Köpfe werden weißer (ohne Blitze nicht – dort wird nur der Riser ruhig heller)
       const wR = st.noFlash ? 0 : 0.5 * (px.ramp || 0);
+      // Dunst als Medium (venue.js, 0,3..1), Qualitätsstufe, Höhe des Bodens hinter der Menge
+      const med = st.med ?? 0.7, q2 = st.quality ?? 2, yF = vh * (v.floor ?? 0.8);
       // Traverse
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "rgba(8,6,16,0.7)";
@@ -179,13 +192,43 @@ function createShow(glowSprite, cap) {
         const pa = pal[cA], pb = pal[cB];
         for (let k2 = 0; k2 < 3; k2++) cBuf[k2] = pa[k2] + (pb[k2] - pa[k2]) * cF;
         const wht = Math.max(rig.drop * 0.8, wR);
-        const c = mixW(cBuf, wht);
         // (ohne Blitze: breitere, schwächere Kegel – ein weicher Lichtfächer statt scharfer Strahlen, die beim Schwenken über
         // eine Stelle dort jedes Mal hell und wieder dunkel machen; zusammen mit dem fehlenden hellen Kern, siehe unten)
         const nf = st.noFlash ? 0.55 : 1;
         const len = vh * 1.2, wd = (0.03 + px.energy * 0.015 + rig.drop * 0.02) * (px.spread ?? 1) * (1 + 0.4 * ld) / nf ** 0.9;
         // Kegel mit weichem Rand: ein breiter, schwacher Lichthof (nur in voller Qualität), der Kegel selbst und
         // ein heller, schmaler Kern – wirkt wie ein Strahl im Dunst statt wie ein flaches Dreieck
+        if (beamSprite) {
+          // ein Bild je Farbe (in 16er-Stufen, zuletzt benutzte bleiben) statt dreier Verläufe je Kopf und Bild: der Strahl
+          // wird nur gedreht und gestreckt. Der Lichthof (nur volle Qualität) steht im Dunst: je dichter, desto sichtbarer
+          for (let k2 = 0; k2 < 3; k2++) beamC[k2] = (cBuf[k2] + (255 - cBuf[k2]) * wht) & ~15;
+          const a1 = clamp(k * 1.6 * nf, 0, 1), sx = len / BEAM_W, sy = (len * Math.tan(wd * 1.25)) / (BEAM_H / 2), sh = (len * Math.tan(wd * 2.2)) / (BEAM_H / 2);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(a);
+          if (q2 >= 2) {
+            ctx.scale(sx, sh);
+            ctx.globalAlpha = a1 * 0.28 * (0.55 + 0.75 * med);
+            ctx.drawImage(beamSprite(beamC, false), 0, -BEAM_H / 2, BEAM_W, BEAM_H);
+            ctx.scale(1, sy / sh);
+          } else ctx.scale(sx, sy);
+          ctx.globalAlpha = a1;
+          // (ohne Blitze ohne den hellen Kern: ein Strahl, der über eine Stelle zieht, wird dort sonst zu einem harten Hell-dunkel)
+          ctx.drawImage(beamSprite(beamC, !st.noFlash), 0, -BEAM_H / 2, BEAM_W, BEAM_H);
+          ctx.restore();
+          // Lichtfleck, wo der Strahl im Dunst über dem Boden ankommt (hinter der Menge – sie steht davor): gibt der Bühne
+          // Tiefe. Schwach und breit; ohne Blitze noch schwächer und breiter (er wandert mit dem Strahl)
+          const si = Math.sin(a);
+          if (q2 >= 1 && si > 0.3) {
+            const d = (yF - y) / si, lx = x + Math.cos(a) * d;
+            if (d < len * 0.97 && lx > -vw * 0.1 && lx < vw * 1.1) {
+              const pr = vh * (0.07 + wd) * (st.noFlash ? 1.5 : 1);
+              ctx.globalAlpha = clamp(k * 2.4 * beamFall(d / len) * (0.4 + 0.6 * med) * (st.noFlash ? 0.45 : 1), 0, 0.4);
+              ctx.drawImage(glowSprite(cF < 0.5 ? pa : pb, true), lx - pr * 2.6, yF - pr * 0.5, pr * 5.2, pr);
+            }
+          }
+        } else {
+        const c = mixW(cBuf, wht);
         const cone = (w, al, col) => {
           const g = ctx.createRadialGradient(x, y, 0, x, y, len);
           g.addColorStop(0, rgba(col, k * 1.6 * al * nf));
@@ -199,14 +242,16 @@ function createShow(glowSprite, cap) {
           ctx.closePath();
           ctx.fill();
         };
-        if ((st.quality ?? 2) >= 2) cone(wd * 2.2, 0.28, c);
+        if (q2 >= 2) cone(wd * 2.2, 0.28, c);
         cone(wd, 1, c);
-        // (ohne Blitze ohne den hellen Kern: ein Strahl, der über eine Stelle zieht, wird dort sonst zu einem harten Hell-dunkel)
         if (!st.noFlash) cone(wd * 0.3, 0.55, mixW(c, 0.5));
+        }
         const r = (8 + k * 70) * dpr;
         ctx.globalAlpha = clamp(k * 5, 0, 1);
         // Leuchtbild in 1/16-Stufen des Weißanteils (sonst bräuchte jedes Bild des Abklingens neue Leuchtbilder)
-        ctx.drawImage(spr(mixW(cF < 0.5 ? pa : pb, Math.round(wht * 16) / 16).map((q) => q | 0), r), x - r, y - r, r * 2, r * 2);
+        const w16 = Math.round(wht * 16) / 16, ph = cF < 0.5 ? pa : pb;
+        for (let k2 = 0; k2 < 3; k2++) headC[k2] = (ph[k2] + (255 - ph[k2]) * w16) | 0;
+        ctx.drawImage(spr(headC, r), x - r, y - r, r * 2, r * 2);
         ctx.globalAlpha = 1;
       }
     }
@@ -589,4 +634,4 @@ function createShow(glowSprite, cap) {
   return { drawRig, drawInst };
 }
 
-export { createShow };
+export { BEAM_W, BEAM_H, BEAM_CORE, beamFall, beamBody, beamCore, createShow };
