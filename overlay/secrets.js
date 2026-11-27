@@ -3,59 +3,101 @@
 // Einstellungsdatei, sondern verschlüsselt über Electrons safeStorage (Windows DPAPI, macOS-Schlüsselbund,
 // Linux libsecret/kwallet). Im Speicher des Hauptprozesses bleiben sie Klartext – nur dort werden sie gebraucht.
 // Eigene Datei ohne Electron-Abhängigkeit, damit sich das mit einem nachgebauten safeStorage testen lässt.
+// Seit Electron 45 nur noch über die asynchronen Aufrufe (isAsyncEncryptionAvailable, encryptStringAsync,
+// decryptStringAsync) – die synchronen sind abgekündigt und fallen mit Electron 46 weg. Was die synchronen
+// verschlüsselt haben, liest decryptStringAsync weiter; das Format der Datei bleibt gleich.
 const SECRET = ["hueUser", "hueClientKey", "haToken", "nanoleafToken"];
 // Feld in der Einstellungsdatei: { hueUser: "<base64>", … }
 const FIELD = "secrets";
+// so lange wartet ein Aufruf höchstens auf den Schlüsselbund (LINUX: er kann gesperrt sein und nachfragen)
+const WAIT = 8000;
 
-function createSecrets(safeStorage) {
+const SLOW = Symbol("slow");
+const within = (p, ms) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(SLOW), ms);
+    Promise.resolve(p).then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      (e) => (clearTimeout(timer), reject(e))
+    );
+  });
+
+function createSecrets(safeStorage, { wait = WAIT } = {}) {
   // Blobs, die sich gerade nicht entschlüsseln lassen (Schlüsselbund gesperrt, anderer Nutzer): nicht
   // wegwerfen, sondern unverändert zurückschreiben – beim nächsten Start klappt es vielleicht wieder
   let kept = {};
-  // LINUX: „basic_text“ heißt, es gibt keinen Schlüsselbund – das wäre nur verschleiert, nicht verschlüsselt
-  function available() {
+  // zuletzt bekannter Stand von check(); davor gilt „nicht verfügbar“
+  let ok = false;
+  // Wert → Blob, wie er in der Datei steht: ein unveränderter Schlüssel wird nicht bei jedem Speichern neu verschlüsselt
+  let cache = {};
+  // LINUX: „basic_text“ heißt, es gibt keinen Schlüsselbund – das wäre nur verschleiert, nicht verschlüsselt.
+  // Erst fragen, dann den Speicher lesen: er steht erst fest, wenn die Verschlüsselung eingerichtet ist.
+  async function check() {
     try {
-      if (!safeStorage?.isEncryptionAvailable()) return false;
-      return safeStorage.getSelectedStorageBackend?.() !== "basic_text";
+      const on = typeof safeStorage?.isAsyncEncryptionAvailable === "function" && !!(await within(safeStorage.isAsyncEncryptionAvailable(), wait));
+      ok = on && safeStorage.getSelectedStorageBackend?.() !== "basic_text";
     } catch {
-      return false;
+      ok = false;
     }
+    return ok;
   }
+  const available = () => ok;
   // gelesene Datei → Einstellungen im Speicher (Klartext). migrated: es lagen noch Klartext-Werte in der
-  // Datei, die jetzt verschlüsselt werden können – der Aufrufer speichert dann gleich neu.
-  function open(saved) {
-    const out = { ...saved }, ok = available();
+  // Datei, die jetzt verschlüsselt werden können (oder der Schlüsselbund will einen Blob neu verschlüsselt
+  // haben) – der Aufrufer speichert dann gleich neu.
+  // late: nur wenn der Schlüsselbund länger als „wait“ brauchte – Promise mit den Werten, die danach noch
+  // kamen ({ hueUser: "…" }); bis dahin gelten sie als nicht lesbar und bleiben als Blob erhalten.
+  async function open(saved) {
+    const out = { ...saved }, can = await check();
     const blobs = saved && typeof saved[FIELD] === "object" && saved[FIELD] && !Array.isArray(saved[FIELD]) ? saved[FIELD] : {};
     delete out[FIELD];
     kept = {};
+    cache = {};
     let migrated = false;
-    for (const k of SECRET) {
+    const slow = [];
+    await Promise.all(SECRET.map(async (k) => {
       const plain = typeof out[k] === "string" ? out[k] : "";
       if (plain) {
         // Klartext aus einer älteren Version (oder von einem Rechner ohne Schlüsselbund)
-        if (ok) migrated = true;
-        continue;
+        if (can) migrated = true;
+        return;
       }
-      if (typeof blobs[k] !== "string" || !blobs[k]) continue;
-      let value = "";
-      if (ok) {
-        try {
-          value = safeStorage.decryptString(Buffer.from(blobs[k], "base64"));
-        } catch {}
+      const blob = blobs[k];
+      if (typeof blob !== "string" || !blob) return;
+      kept[k] = blob;
+      if (!can) return;
+      const value = (r) => (typeof r?.result === "string" ? r.result : "");
+      let job;
+      try {
+        job = Promise.resolve(safeStorage.decryptStringAsync(Buffer.from(blob, "base64")));
+        const r = await within(job, wait);
+        if (!value(r)) return;
+        out[k] = value(r);
+        delete kept[k];
+        // der Schlüssel dahinter wurde erneuert: gleich mit dem neuen verschlüsseln lassen
+        if (r.shouldReEncrypt) migrated = true;
+        else cache[k] = { value: out[k], blob };
+      } catch (e) {
+        if (e !== SLOW) return;
+        slow.push(job.then((r) => {
+          if (value(r) && kept[k] === blob) delete kept[k];
+          return [k, value(r)];
+        }, () => [k, ""]));
       }
-      if (value) out[k] = value;
-      else kept[k] = blobs[k];
-    }
-    return { cfg: out, migrated };
+    }));
+    const late = slow.length ? Promise.all(slow).then((list) => Object.fromEntries(list.filter(([, v]) => v))) : null;
+    return { cfg: out, migrated, late };
   }
   // Einstellungen im Speicher → Objekt für die Datei. Ohne Verschlüsselung bleibt es beim alten Verhalten
   // (Klartext-Felder), damit die Lampen trotzdem funktionieren; die Einstellungen weisen darauf hin.
-  function seal(cfg) {
-    const out = { ...cfg }, ok = available(), blobs = {};
+  async function seal(cfg) {
+    const out = { ...cfg }, can = await check(), blobs = {};
     for (const k of SECRET) {
       const v = typeof out[k] === "string" ? out[k] : "";
-      if (v && ok) {
+      if (v && can) {
         try {
-          blobs[k] = safeStorage.encryptString(v).toString("base64");
+          if (cache[k]?.value !== v) cache[k] = { value: v, blob: Buffer.from(await within(safeStorage.encryptStringAsync(v), wait)).toString("base64") };
+          blobs[k] = cache[k].blob;
           delete out[k];
           continue;
         } catch {}
@@ -68,8 +110,8 @@ function createSecrets(safeStorage) {
     return out;
   }
   // liegen Zugangsdaten gerade im Klartext in der Datei? (für den Hinweis in den Einstellungen)
-  const plain = (cfg) => !available() && SECRET.some((k) => !!cfg[k]);
-  return { available, open, seal, plain };
+  const plain = (cfg) => !ok && SECRET.some((k) => !!cfg[k]);
+  return { check, available, open, seal, plain };
 }
 
 /* ---- Zugangsdaten gehören zu einer Adresse: der Hue-Schlüssel zu genau dieser Bridge, das Token zu genau

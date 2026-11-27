@@ -82,6 +82,15 @@ jobs:
       - name: Build app folder
         run: npx electron-builder --win --dir --publish never
 
+      # Starttest (overlay/test/smoke.js): die gebaute App wirklich starten – eigener Einstellungsordner, eigene
+      # Ports –, Song ansagen lassen, Einstellungsfenster laden, sauber beenden. Erst danach wird signiert und
+      # der Installer gebaut.
+      - name: Start the built app
+        run: node test/smoke.js "$env:SMOKE_BUILD"
+        shell: pwsh
+        env:
+          SMOKE_BUILD: dist/win-unpacked
+
       - name: Upload app folder for signing
         if: env.SIGN == 'true'
         id: app-unsigned
@@ -172,6 +181,18 @@ jobs:
         env:
           # unsigniert bauen (kein Zertifikat hinterlegt)
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      # Starttest (overlay/test/smoke.js) für Linux: der App-Ordner, aus dem AppImage und .deb entstehen, auf einem
+      # virtuellen Bildschirm. --no-sandbox nur hier im Test: der CI-Rechner erlaubt Chromiums Sandbox nicht
+      # (wie beim Spieletest in ci.yml); die ausgelieferte App startet weiter mit Sandbox.
+      - name: Install libraries for the start test
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libnss3 libatk-bridge2.0-0 libgtk-3-0 libgbm1 libasound2t64
+      - name: Start the built app
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node test/smoke.js "$SMOKE_BUILD"
+        env:
+          SMOKE_BUILD: dist/linux-unpacked
+          SMOKE_ARGS: --no-sandbox
       - name: Attach to release
         uses: softprops/action-gh-release@v3
         with:

@@ -259,7 +259,7 @@ const nameOf = (el) => {
 
 /* ---- 3) Texte: die neuen Schlüssel gibt es in jeder Sprache, und jede Seite nennt nur Schlüssel, die es gibt */
 {
-  const NEW = ["posTop", "posMiddle", "posBottom", "posLeft", "posCenter", "posRight", "axisX", "axisY", "ctlPrev", "ctlToggle", "ctlNext"];
+  const NEW = ["posTop", "posMiddle", "posBottom", "posLeft", "posCenter", "posRight", "axisX", "axisY", "ctlPrev", "ctlToggle", "ctlNext", "noteDismiss"];
   for (const l of LANGS) for (const k of NEW) assert.ok(typeof I18N[l][k] === "string" && I18N[l][k].trim(), `${l}.${k}`);
   // Anzahl gleich: keine Sprache hat einen Schlüssel mehr oder weniger als Englisch
   for (const l of LANGS) assert.deepStrictEqual(Object.keys(I18N[l]).filter((k) => !(k in I18N.en)), [], `${l}: nur bekannte Schlüssel`);
@@ -298,6 +298,34 @@ const nameOf = (el) => {
   assert.ok(/function closeServer\(\) \{[\s\S]*?server = null;[\s\S]*?srv\.close\(\);/.test(cast));
   assert.ok(/if \(!active\.size\) idle\(keep\);/.test(cast) && /if \(!active\.size\) idle\(\);/.test(cast));
   assert.ok(/function serve\(\) \{\s*if \(server\) return;/.test(cast));
+}
+
+/* ---- 5) Electron 45: Hinweise in der App, Fensterknöpfe links oder rechts, Start wartet auf die Zugangsdaten */
+{
+  const main = read("overlay/main.js"), pkg = JSON.parse(read("overlay/package.json"));
+  // Statuszeile für Hinweise, die keine Benachrichtigung zeigen konnte: wird vorgelesen, Knopf zum Ausblenden hat einen Namen
+  const note = byId("note");
+  assert.strictEqual(note.getAttribute("role"), "status");
+  assert.ok(note.hasAttribute("hidden"), "ohne Hinweis unsichtbar");
+  assert.ok(LANGS.some((l) => I18N[l].noteDismiss === byId("noteX").getAttribute("aria-label")), "„Ausblenden“ hat seinen Namen aus den Texten");
+  assert.ok(/ipcMain\.on\("noteRun", \(e, kind\) => fromSettings\(e\) &&/.test(main) && /ipcMain\.on\("noteDrop", \(e, kind\) => fromSettings\(e\) &&/.test(main), "Hinweise bedient nur das Einstellungsfenster");
+  // keine Benachrichtigung mehr an notes.js vorbei, und die abgekündigten synchronen safeStorage-Aufrufe sind weg
+  assert.ok(!/new Notification\(/.test(main), "Benachrichtigungen nur über notes.show");
+  for (const f of ["overlay/main.js", "overlay/secrets.js"]) assert.ok(!/\.(isEncryptionAvailable|encryptString|decryptString)\(/.test(read(f)), `${f}: nur asynchrones safeStorage`);
+  // Start: erst die Einstellungen laden, dann Tray, Server und Fenster
+  const start = main.slice(main.indexOf("app.whenReady().then(async () => {"));
+  assert.ok(start.indexOf("await load();") > 0 && start.indexOf("await load();") < start.indexOf("buildTray();") && start.indexOf("buildTray();") < start.indexOf("startServer();"));
+  assert.ok(/app\.on\("second-instance", \(\) => whenStarted\.then\(openSettings\)\)/.test(main));
+  // der Kopf weicht den Fensterknöpfen auf beiden Seiten aus
+  for (const f of ["overlay/settings.html", "overlay/setup.html"]) {
+    const head = /\n  header \{[^}]*\}/.exec(read(f))[0];
+    assert.ok(/env\(titlebar-area-x, 0px\)/.test(head) && /env\(titlebar-area-width, calc\(100vw - \d+px\)\)/.test(head), `${f}: titlebar-area-*`);
+    assert.ok(!/padding: 0 1[56]0px 0/.test(head), `${f}: kein fester Platz rechts mehr`);
+  }
+  // was main.js lädt, muss im gebauten Paket liegen
+  for (const m of main.matchAll(/require\("\.\/([\w-]+?)(?:\.js)?"\)/g)) assert.ok(pkg.build.files.includes(m[1] + ".js"), `${m[1]}.js fehlt in build.files`);
+  // Prüfhaken und Testaktionen gibt es nur mit MIRAGE_TEST
+  assert.ok(/const testHook = TEST\s*\? require\("\.\/testhook\.js"\)/.test(main) && /else testHook\?\.onControl\(ws, m\);/.test(main));
 }
 
 console.log("overlay-ui: ok (Namen der Felder, Klick auf den Text, Statuszeilen, Texte in " + LANGS.length + " Sprachen, Absender-Prüfungen)");

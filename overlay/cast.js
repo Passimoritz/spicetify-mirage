@@ -13,7 +13,8 @@ const path = require("path");
 const crypto = require("crypto");
 const { BrowserWindow, desktopCapturer, session, ipcMain } = require("electron");
 
-const PORT = 47330;
+// MIRAGE_CAST_PORT: nur zum Testen neben einer laufenden Installation
+const PORT = Number(process.env.MIRAGE_CAST_PORT) || 47330;
 // so viel darf sich für einen Fernseher stauen, der nicht mitliest (bei 6 Mbit/s rund 10 s Bild)
 const MAX_BACKLOG = 8 * 1024 * 1024;
 
@@ -354,7 +355,15 @@ function createCast({ log = () => {}, track = () => null } = {}) {
     require("child_process").execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { windowsHide: true }, () => {});
     return true;
   }
-  return { scan, start, stop, stopAll, list, miracast };
+  // Starttest: das Aufnahme-Fenster anlegen, seine Seite laden und es wieder schließen – ohne etwas aufzunehmen
+  async function probe() {
+    if (active.size) return { busy: true };
+    await captureWindow();
+    const ok = !!capWin && !capWin.isDestroyed() && /capture\.html$/.test(capWin.webContents.getURL());
+    if (capWin && !capWin.isDestroyed()) capWin.destroy();
+    return { ok };
+  }
+  return { scan, start, stop, stopAll, list, miracast, probe };
 }
 
 module.exports = { createCast };

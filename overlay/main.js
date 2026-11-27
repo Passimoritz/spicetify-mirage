@@ -11,6 +11,7 @@ const { WebSocketServer, WebSocket } = require("ws");
 const { createLights } = require("./lights.js");
 const { createSecrets, SECRET, rebind, cleanPatch, senderIs } = require("./secrets.js");
 const { createPartyGuard } = require("./flashcap.js");
+const { createNotes, signedFrom } = require("./notes.js");
 const { make } = require("./i18n");
 
 const WIN = process.platform === "win32";
@@ -44,8 +45,11 @@ if (LINUX) {
   }
 }
 
-// MIRAGE_PORT / MIRAGE_OBS_PORT: nur zum Testen neben einer laufenden Installation
+// MIRAGE_PORT / MIRAGE_OBS_PORT / MIRAGE_CONTROL_PORT / MIRAGE_CAST_PORT: nur zum Testen neben einer laufenden
+// Installation (dazu ein eigener Ordner über --user-data-dir: an ihm hängt auch die Sperre gegen einen zweiten Start)
 const PORT = Number(process.env.MIRAGE_PORT) || 47321;
+// MIRAGE_TEST=1: Starttest (overlay/test/smoke.js) – Prüfhaken an, nichts fasst Spotify oder das Theme an
+const TEST = !!process.env.MIRAGE_TEST;
 const BASE_W = 600;
 const BASE_H = 240;
 // Rand rund um die Karte, damit ihr Schatten nie am Fensterrand abgeschnitten wird
@@ -142,24 +146,54 @@ function remember(tr) {
 }
 const openUri = (uri) => /^spotify:track:[A-Za-z0-9]{22}$/.test(uri) && shell.openExternal(uri).catch(() => {});
 let cfg = { ...DEFAULTS };
-// Zugangsdaten liegen verschlüsselt in der Datei (secrets.js); safeStorage geht erst nach app „ready“
+// Zugangsdaten liegen verschlüsselt in der Datei (secrets.js); safeStorage geht erst nach app „ready“ und
+// antwortet seit Electron 45 asynchron. Deshalb wartet der Start auf load(), bevor irgendetwas die Einstellungen
+// liest: kein Fenster, kein Server und keine Lampe sieht je den Stand „noch nicht gekoppelt“.
 const secrets = createSecrets(safeStorage);
-function load() {
+let loaded = false;
+async function load() {
+  // auch ohne Datei fragen: der Hinweis „liegt im Klartext“ braucht die Antwort
+  await secrets.check();
   try {
     const saved = JSON.parse(fs.readFileSync(file(), "utf8"));
     // Bestandsnutzer: eine Einstellungsdatei aus der Zeit vor dem Assistenten heißt „längst eingerichtet“
     if (saved && typeof saved === "object" && !("setupDone" in saved)) saved.setupDone = true;
-    const opened = secrets.open(saved);
+    const opened = await secrets.open(saved);
     cfg = { ...DEFAULTS, ...opened.cfg };
+    loaded = true;
     // Klartext aus einer älteren Version: gleich verschlüsselt zurückschreiben, das Klartextfeld verschwindet
     if (opened.migrated) save();
+    // Der Schlüsselbund hat länger als 8 s gebraucht (LINUX: gesperrt, fragt nach dem Passwort): die App läuft
+    // schon ohne die Schlüssel. Kommen sie doch noch, übernehmen – aber nichts überschreiben, was inzwischen
+    // neu gekoppelt oder eingetippt wurde.
+    opened.late?.then((vals) => {
+      const patch = Object.fromEntries(Object.entries(vals).filter(([k]) => !cfg[k]));
+      if (Object.keys(patch).length) update(patch);
+    });
   } catch {}
+  loaded = true;
 }
+// Speichern verschlüsselt asynchron: immer nur ein Schreiben zur Zeit und zuletzt der neueste Stand – zwei
+// schnelle Änderungen können sich so nicht überholen. Vor load() wird nie geschrieben (das wären die Standardwerte).
+let saving = null, saveAgain = false;
 function save() {
-  try {
-    fs.mkdirSync(path.dirname(file()), { recursive: true });
-    fs.writeFileSync(file(), JSON.stringify(secrets.seal(cfg), null, 2));
-  } catch {}
+  if (!loaded) return Promise.resolve();
+  if (saving) {
+    saveAgain = true;
+    return saving;
+  }
+  saving = (async () => {
+    do {
+      saveAgain = false;
+      try {
+        const data = await secrets.seal(cfg);
+        fs.mkdirSync(path.dirname(file()), { recursive: true });
+        fs.writeFileSync(file(), JSON.stringify(data, null, 2));
+      } catch {}
+    } while (saveAgain);
+    saving = null;
+  })();
+  return saving;
 }
 
 let overlay = null, settingsWin = null, setupWin = null, tray = null;
@@ -172,6 +206,27 @@ const cast = () => (castApi ||= require("./cast.js").createCast({ log: (s) => dl
 let track = null, lastPlaying = null, lastShow = 0, lyric = null, pointerT = 0;
 let t = make("en");
 const clients = new Set();
+
+// Hinweise (Update, Theme, belegter Port): als Benachrichtigung des Systems – und wo die nicht ankommt, in der
+// App selbst (notes.js): Eintrag und Punkt am Tray-Symbol, Statuszeile im Einstellungsfenster.
+// MAC: Benachrichtigungen brauchen seit Electron 42 eine signierte App; codesign sagt, ob diese es ist
+// (bis die Antwort da ist, gilt „nein“ – lieber ein Hinweis in der App als gar keiner).
+let macSigned = MAC ? null : true;
+function checkSigned() {
+  if (!MAC) return;
+  // …/Mirage Overlay.app/Contents/MacOS/Mirage Overlay → das Bündel; codesign schreibt nach stderr
+  const bundle = process.execPath.replace(/\/Contents\/MacOS\/[^/]+$/, "");
+  execFile("/usr/bin/codesign", ["-dv", "--verbose=2", bundle], { timeout: 10000 }, (err, _out, text) => (macSigned = !err && signedFrom(text)));
+}
+const notes = createNotes({
+  Notification,
+  signed: () => macSigned,
+  icon: () => trayIcon(64),
+  onChange: () => {
+    if (tray) buildTray();
+    settingsWin?.webContents.send("notes", notes.view());
+  },
+});
 
 // Alles, was das Overlay-Fenster bekommt, bekommt auch eine offene OBS-Browserquelle
 // Zugangsdaten (Hue-Schlüssel, Home-Assistant-Token) bleiben im Hauptprozess: Overlay und OBS-Quellen
@@ -363,7 +418,10 @@ function startServer() {
       }
     }
   }
-  wss.on("listening", () => (portTries = 0));
+  wss.on("listening", () => {
+    portTries = 0;
+    notes.drop("port");
+  });
   wss.on("error", (e) => {
     if (e?.code === "EADDRINUSE") portBusy();
   });
@@ -381,14 +439,12 @@ function portBusy() {
     });
     c.on("error", () => {});
   } catch {}
-  if (portTries === 3 && Notification.isSupported()) {
+  if (portTries === 3) {
     const de = /^de/i.test(t.lang || app.getLocale());
-    new Notification({
-      title: "Mirage Overlay",
-      body: de
-        ? "Eine andere (alte) Mirage Overlay belegt die Verbindung zu Spotify. Bitte beende sie – z. B. im Task-Manager „electron.exe“ aus einem alten Mirage-Ordner."
-        : "Another (old) Mirage Overlay holds the connection to Spotify. Please close it – e.g. 'electron.exe' from an old Mirage folder in Task Manager.",
-    }).show();
+    const body = de
+      ? "Eine andere (alte) Mirage Overlay belegt die Verbindung zu Spotify. Bitte beende sie – z. B. im Task-Manager „electron.exe“ aus einem alten Mirage-Ordner."
+      : "Another (old) Mirage Overlay holds the connection to Spotify. Please close it – e.g. 'electron.exe' from an old Mirage folder in Task Manager.";
+    notes.show({ kind: "port", title: "Mirage Overlay", body, line: body });
   }
   setTimeout(startServer, 4000);
 }
@@ -540,11 +596,20 @@ function openSetup() {
 /* ------------------------------------------------------------------ Tray */
 // Symbol wird gezeichnet statt mitgeliefert: leuchtender Ring im Mirage-Violett
 // (MAC: schwarze Vorlage, die macOS selbst hell/dunkel einfärbt)
-function ringBitmap(size, mono) {
+// badge: Punkt oben rechts – es steht ein Hinweis in der App, den keine Benachrichtigung zeigen konnte
+function ringBitmap(size, mono, badge) {
   const buf = Buffer.alloc(size * size * 4);
   const c = size / 2, R = size * 0.42, w = size * 0.13;
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
+      const i0 = (y * size + x) * 4;
+      if (badge && Math.hypot(x + 0.5 - size * 0.76, y + 0.5 - size * 0.24) <= size * 0.22) {
+        buf[i0] = mono ? 0 : 129; // B
+        buf[i0 + 1] = mono ? 0 : 107; // G
+        buf[i0 + 2] = mono ? 0 : 255; // R
+        buf[i0 + 3] = 255;
+        continue;
+      }
       const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
       const ring = 1 - Math.min(1, Math.abs(d - R) / w);
       const core = Math.max(0, 1 - d / (R * 0.45));
@@ -559,32 +624,33 @@ function ringBitmap(size, mono) {
     }
   return buf;
 }
-function trayIcon(size) {
-  return nativeImage.createFromBitmap(ringBitmap(size, false), { width: size, height: size });
+function trayIcon(size, badge) {
+  return nativeImage.createFromBitmap(ringBitmap(size, false, badge), { width: size, height: size });
 }
-function trayImage() {
+function trayImage(badge) {
   if (MAC) {
     // 16 pt Menüleistensymbol mit @2x-Variante für Retina
     const img = nativeImage.createEmpty();
     for (const scaleFactor of [1, 2]) {
       const px = 16 * scaleFactor;
-      img.addRepresentation({ scaleFactor, width: px, height: px, buffer: ringBitmap(px, true) });
+      img.addRepresentation({ scaleFactor, width: px, height: px, buffer: ringBitmap(px, true, badge) });
     }
     img.setTemplateImage(true);
     return img;
   }
   if (LINUX) {
-    // AppIndicator/StatusNotifier lädt Symbole am zuverlässigsten als PNG-Datei
-    const png = path.join(app.getPath("userData"), "tray.png");
+    // AppIndicator/StatusNotifier lädt Symbole am zuverlässigsten als PNG-Datei (eigener Name mit Punkt: manche
+    // Leisten merken sich das Bild zum Pfad)
+    const png = path.join(app.getPath("userData"), badge ? "tray-note.png" : "tray.png");
     try {
       fs.mkdirSync(path.dirname(png), { recursive: true });
-      fs.writeFileSync(png, trayIcon(24).toPNG());
+      fs.writeFileSync(png, trayIcon(24, badge).toPNG());
       return png;
     } catch {
-      return trayIcon(24);
+      return trayIcon(24, badge);
     }
   }
-  return trayIcon(32);
+  return trayIcon(32, badge);
 }
 /* ------------------------------------------------------------------ Theme-Wartung */
 // Nach einem Spotify-Update ist das Theme weg, bis Spicetify es wieder einspielt. Die App erkennt das (Windows),
@@ -631,24 +697,24 @@ const runSpicetify = (args) =>
     execFile(spicetifyBin(), args, { timeout: 180000, windowsHide: true }, (err) => resolve(!err));
   });
 let themeBusy = false, themeLatest = "", themeTold = "";
-const themeNote = (title, body, onClick) => {
-  if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body: body || "", icon: trayIcon(64) });
-  if (onClick) n.on("click", onClick);
-  n.show();
+// Ergebnis von Reparatur/Update des Themes; hat es geklappt, ist der Hinweis „Mirage ist weg“ erledigt
+const themeResult = (ok) => {
+  if (ok) notes.drop("themeGone");
+  notes.show({ kind: "themeResult", title: t(ok ? "themeDone" : "themeFail"), body: ok ? "" : t("themeFailBody") });
 };
 async function repairTheme() {
-  if (themeBusy || !spicetifyBin()) return;
+  // im Starttest (MIRAGE_TEST) fasst die App Spotify nie an
+  if (themeBusy || !spicetifyBin() || TEST) return;
   themeBusy = true;
   // erst der übliche Weg nach einem Update, dann der gründliche
   const ok = (await runSpicetify(["backup", "apply"])) || (await runSpicetify(["restore", "backup", "apply"]));
   themeBusy = false;
-  themeNote(t(ok ? "themeDone" : "themeFail"), ok ? "" : t("themeFailBody"));
+  themeResult(ok);
   buildTray();
 }
 async function updateTheme() {
   const dir = themeDir();
-  if (themeBusy || !dir || !themeLatest || !spicetifyBin()) return;
+  if (themeBusy || !dir || !themeLatest || !spicetifyBin() || TEST) return;
   themeBusy = true;
   let ok = false;
   try {
@@ -667,7 +733,7 @@ async function updateTheme() {
     ok = (await runSpicetify(["apply"])) || (await runSpicetify(["backup", "apply"]));
   } catch {}
   themeBusy = false;
-  themeNote(t(ok ? "themeDone" : "themeFail"), ok ? "" : t("themeFailBody"));
+  themeResult(ok);
   buildTray();
 }
 const themeOutdated = () => {
@@ -679,23 +745,42 @@ function watchTheme() {
   if (themeMissing()) {
     if (themeTold !== "missing") {
       themeTold = "missing";
-      themeNote(t("themeGone"), t("themeGoneBody"), repairTheme);
+      notes.show({ kind: "themeGone", title: t("themeGone"), body: t("themeGoneBody"), action: repairTheme, label: t("themeRepairNow") });
       buildTray();
     }
   } else if (themeTold === "missing") {
     themeTold = "";
+    notes.drop("themeGone");
     buildTray();
   }
 }
-setTimeout(watchTheme, 20000);
-setInterval(watchTheme, 5 * 60e3);
+if (!TEST) {
+  setTimeout(watchTheme, 20000);
+  setInterval(watchTheme, 5 * 60e3);
+}
 
+let trayBadge = false;
 function buildTray() {
+  // Hinweise, die keine Benachrichtigung zeigen konnte: Punkt am Symbol, Text im Tooltip, Einträge ganz oben
+  const open = notes.all(), badge = open.length > 0;
   if (!tray) {
-    tray = new Tray(trayImage());
+    tray = new Tray(trayImage(badge));
+    trayBadge = badge;
     tray.on("double-click", openSettings);
+  } else if (badge !== trayBadge) {
+    trayBadge = badge;
+    tray.setImage(trayImage(badge));
   }
-  tray.setToolTip("Mirage Overlay");
+  // MAC: Zahl neben dem Symbol in der Menüleiste
+  if (MAC) tray.setTitle(badge ? String(open.length) : "");
+  tray.setToolTip(badge ? `Mirage Overlay – ${open[0].line}`.slice(0, 120) : "Mirage Overlay");
+  // das Update hat schon seinen eigenen Eintrag („Update … installieren“)
+  const noteItems = open.filter((n) => n.kind !== "update").map((n) => ({
+    label: n.line.length > 90 ? n.line.slice(0, 89) + "…" : n.line,
+    // mit Aktion: ausführen; ohne: die Einstellungen zeigen den ganzen Text
+    click: () => (n.action ? notes.run(n.kind) : openSettings()),
+  }));
+  const updItems = upd.state === "available" || upd.state === "ready" ? [{ label: t("updateInstall").replace("{v}", upd.version), click: installUpdate }] : [];
   const radio = (mode, label) => ({
     label,
     type: "radio",
@@ -704,7 +789,9 @@ function buildTray() {
   });
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      ...(upd.state === "available" || upd.state === "ready" ? [{ label: t("updateInstall").replace("{v}", upd.version), click: installUpdate }, { type: "separator" }] : []),
+      ...updItems,
+      ...noteItems,
+      ...(updItems.length || noteItems.length ? [{ type: "separator" }] : []),
       { label: t("settings"), click: openSettings },
       { label: t("test"), click: () => preview() },
       { label: t("setupAgain"), click: openSetup },
@@ -1126,6 +1213,8 @@ function startControl() {
       let m;
       try { m = JSON.parse(raw); } catch { return; }
       if (CONTROL_CMDS.has(m?.cmd)) command(m.cmd);
+      // nur im Starttest (MIRAGE_TEST): „status“ und Testaktionen
+      else testHook?.onControl(ws, m);
     });
   });
   wss.on("error", () => {});
@@ -1136,6 +1225,29 @@ function stopControl() {
   controlServer?.close();
   controlServer = null;
 }
+// Prüfhaken für den Starttest (testhook.js): meldet über „status“, was die Fenster zeigen und was schiefging
+const testHook = TEST
+  ? require("./testhook.js").createTestHook({
+      app,
+      windows: () => ({ overlay, settings: settingsWin, setup: setupWin, volume: volWin, edges: edges || [] }),
+      // Einstellungen wie die Fenster sie sehen: Zugangsdaten nur als „gesetzt / nicht gesetzt“
+      extra: () => ({ cfg: settingsCfg(cfg), notes: notes.view(), keyStore: secrets.available(), clients: clients.size, trayBadge }),
+      actions: {
+        // eine Einstellung ändern, wie es der Assistent dürfte (keine Schlüssel, keine Adressen) – und speichern
+        set: (patch) => {
+          const p = cleanPatch(patch, cfg, false).patch;
+          if (Object.keys(p).length) update(p);
+          return save();
+        },
+        // Größe des Einstellungsfensters (Inhalt) setzen
+        resize: (v) => Array.isArray(v) && settingsWin?.setContentSize(Number(v[0]) || 860, Number(v[1]) || 760),
+        // ein Hinweis, wie er entsteht, wenn keine Benachrichtigung möglich ist
+        note: () => notes.put({ kind: "update", title: t("updateAvail").replace("{v}", "9.9.9"), body: t("updateNotifyBody"), label: t("updatePage"), action: () => dlog("test: note action") }),
+        // Aufnahme-Fenster für die Party auf dem Fernseher anlegen und wieder schließen (ohne Aufnahme)
+        capture: () => cast().probe(),
+      },
+    })
+  : null;
 
 /* ------------------------------------------------------------------ Updates */
 // Fragt GitHub nach der neuesten Version. WIN: Installer laden, fragen, still installieren und neu
@@ -1148,8 +1260,12 @@ const newer = (a, b) => {
   for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return false;
 };
+// kann sich die App hier selbst aktualisieren? Sonst öffnet „installieren“ die Download-Seite
+const CAN_UPDATE = WIN || (LINUX && !!process.env.APPIMAGE);
 function setUpd(patch) {
   upd = { ...upd, ...patch };
+  // wird geladen oder ist erledigt: der Hinweis in der App hat sich überholt
+  if (["current", "loading", "ready"].includes(upd.state)) notes.drop("update");
   settingsWin?.webContents.send("upd", upd);
   buildTray();
 }
@@ -1166,11 +1282,9 @@ async function checkUpdate(manual) {
     const asset = (rel.assets || []).find((a) => a.name === want);
     if (!newer(version, app.getVersion())) return setUpd({ state: "current", version: app.getVersion() });
     setUpd({ state: "available", version, page: rel.html_url, asset: asset?.browser_download_url || "" });
-    if (!manual && notified !== version && Notification.isSupported()) {
+    if (!manual && notified !== version) {
       notified = version;
-      const n = new Notification({ title: t("updateAvail").replace("{v}", version), body: t("updateNotifyBody"), icon: trayIcon(64) });
-      n.on("click", installUpdate);
-      n.show();
+      notes.show({ kind: "update", title: t("updateAvail").replace("{v}", version), body: t("updateNotifyBody"), action: installUpdate, label: CAN_UPDATE && asset ? t("updateInstall").replace("{v}", version) : t("updatePage") });
     }
   } catch {
     setUpd({ state: "failed" });
@@ -1229,7 +1343,7 @@ async function askRestart() {
 }
 function scheduleUpdates() {
   clearInterval(updT);
-  if (!cfg.autoUpdate || process.defaultApp) return;
+  if (!cfg.autoUpdate || process.defaultApp || TEST) return;
   setTimeout(() => checkUpdate(false), 15000);
   updT = setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
 }
@@ -1351,9 +1465,10 @@ ipcMain.handle("get", uiOnly(() => ({
   lang: t.lang,
   version: app.getVersion(),
   upd,
+  notes: notes.view(),
   obsUrl: obsUrl(),
   history,
-  canUpdate: WIN || (LINUX && !!process.env.APPIMAGE),
+  canUpdate: CAN_UPDATE,
   displays: screen.getAllDisplays().map((d, i) => ({
     id: String(d.id),
     n: i + 1,
@@ -1377,6 +1492,9 @@ ipcMain.on("set", (e, patch) => {
 ipcMain.on("preview", (e) => fromUi(e) && preview());
 ipcMain.on("openCss", (e) => fromSettings(e) && openCss());
 ipcMain.on("checkUpdate", (e) => fromSettings(e) && (upd.state === "available" || upd.state === "ready" ? installUpdate() : checkUpdate(true)));
+// Hinweis in der Statuszeile: Knopf (führt aus, was sonst der Klick auf die Benachrichtigung täte) oder ausblenden
+ipcMain.on("noteRun", (e, kind) => fromSettings(e) && notes.run(String(kind || "")));
+ipcMain.on("noteDrop", (e, kind) => fromSettings(e) && notes.drop(String(kind || "")));
 ipcMain.on("cmd", (_e, c) => CONTROL_CMDS.has(c) && command(c));
 ipcMain.on("openUri", (_e, uri) => openUri(String(uri || "")));
 // Hue einrichten
@@ -1453,24 +1571,32 @@ ipcMain.on("hover", (_e, on) => overlay?.setIgnoreMouseEvents(!on, { forward: tr
 ipcMain.on("done", () => cfg.mode !== "always" && Date.now() - lastShow > 1200 && overlay?.hide());
 
 /* ------------------------------------------------------------------ Start */
-app.on("second-instance", openSettings);
-app.on("activate", openSettings); // MAC: erneutes Öffnen aus Finder/Launchpad
+// Fenster erst, wenn die Einstellungen (samt Zugangsdaten) geladen sind – auch wenn ein zweiter Start oder
+// macOS schon vorher danach fragt
+let started = () => {};
+const whenStarted = new Promise((r) => (started = r));
+app.on("second-instance", () => whenStarted.then(openSettings));
+app.on("activate", () => whenStarted.then(openSettings)); // MAC: erneutes Öffnen aus Finder/Launchpad
 app.on("window-all-closed", () => {}); // im Infobereich weiterlaufen
 // Beim Beenden bekommen die Lampen ihren Zustand von vor der Party zurück. Das sind Netzaufrufe: kurz
-// darauf warten (höchstens 3 s), sonst ist der Prozess weg, bevor sie ankommen.
+// darauf warten (höchstens 3 s), sonst ist der Prozess weg, bevor sie ankommen. Ein noch laufendes Speichern
+// der Einstellungen (verschlüsselt asynchron) wird genauso abgewartet.
 let quitReady = false;
 app.on("before-quit", (e) => {
   castApi?.stopAll();
   if (quitReady) return;
   e.preventDefault();
   quitReady = true;
-  Promise.race([lights.stopAll(), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit());
+  Promise.race([Promise.all([lights.stopAll(), saving]).then(() => "done"), new Promise((r) => setTimeout(r, 3000, "late"))])
+    .then((how) => dlog(how === "done" ? "quit: lamps restored, settings saved" : "quit: gave up waiting after 3 s"), () => {})
+    .finally(() => app.quit());
 });
 app.on("before-quit", () => busyProc?.kill());
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (WIN) app.setAppUserModelId("Mirage Overlay");
   if (MAC) app.dock?.hide(); // nur in der Menüleiste, kein Dock-Symbol
-  load();
+  checkSigned();
+  await load();
   subscribed = JSON.stringify(topics());
   t = make(app.getLocale());
   // Das Overlay-Fenster entsteht erst mit der ersten Ansage (ensureOverlay). Nebenbei erledigt das auch die
@@ -1494,4 +1620,5 @@ app.whenReady().then(() => {
   // Beim allerersten Start der Assistent, sonst (ohne Autostart-Aufruf) gleich die Einstellungen
   if (!cfg.setupDone) openSetup();
   else if (!startedHidden()) openSettings();
+  started();
 });
