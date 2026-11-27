@@ -5,8 +5,10 @@
 // ganz ohne all das an JEDEM Element der Seite. Gemessen mit Chromiums Selektor-Statistik (npm run perf:selectors):
 //   · [class*="x"] landet im Fach „hat ein class-Attribut“ – also praktisch überall;
 //   · [class*="x"] in einem Teil DAVOR (Vorfahre, Geschwister, :has) ist noch teurer: dann lässt jede Änderung
-//     irgendeiner Klasse irgendwo den ganzen Unterbaum neu berechnen (rechte Leiste auf/zu: 131 ms statt 8 ms Stil);
-//   · „… *“ und nackte Pseudo-Elemente (::selection) werden an jedem Element probiert.
+//     irgendeiner Klasse irgendwo den ganzen Unterbaum neu berechnen (rechte Leiste dreimal auf und zu im
+//     Prüfstand: 60 ms Stil statt 11 ms; ohne Mirage 10 ms);
+//   · „… *“ und nackte Pseudo-Elemente werden an jedem Element probiert; „::selection“ für alle Elemente war der
+//     teuerste einzelne Selektor (jedes Element bekam einen eigenen Auswahl-Stil).
 // Diese Prüfung liest nur user.css. Regeln für Mirages eigene Bausteine (#mirage-…, .mirage-…, .m-…) sind
 // ausgenommen; für sie gilt nur eine Obergrenze (auch sie werden überall probiert, aber sofort verworfen).
 const assert = require("assert");
