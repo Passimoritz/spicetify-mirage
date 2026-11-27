@@ -137,6 +137,8 @@ const DEFAULTS = {
   partyJam: true,
   // Genre je Song über die iTunes-Suche (nur Titel + Künstler)
   partyOnline: true,
+  // Lokale Dateien: Cover, Genre und Taktdaten online ergänzen (nur Titel + Künstler gehen raus)
+  localOnline: true,
   // Party-Erweiterungen, alle einzeln abschaltbar
   partyBlend: true,
   partyHype: true,

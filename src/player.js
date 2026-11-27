@@ -6,8 +6,16 @@ function currentItem() {
   return S.Player.data?.item || S.Player.data?.track || null;
 }
 const toHttp = (u) => (u && u.startsWith("spotify:image:") ? "https://i.scdn.co/image/" + u.slice(14) : u || "");
+// Lokale Dateien (localfiles.js): Cover und saubere Namen kommen von dort. Als Haken, damit dieses Modul ohne
+// Nachbarn bleibt – { cover(item) → { small, big } | null, names(item) → { title, artist } | null }
+let local = null;
+const setLocalHooks = (h) => (local = h);
+const isLocal = (item) => !!local && typeof item?.uri === "string" && item.uri.startsWith("spotify:local:");
 // klein = sofort da (die Leiste unten nutzt es schon), groß = scharf
 function covers(item) {
+  // lokale Datei: zugeordnetes oder gezeichnetes Cover (null = die Datei bringt ein eigenes Bild mit)
+  const mine = isLocal(item) ? local.cover(item) : null;
+  if (mine) return mine;
   const m = item?.metadata || {};
   const imgs = item?.images || [];
   const domImg = document.querySelector(SEL.nowPlayingCover)?.src;
@@ -16,9 +24,13 @@ function covers(item) {
   return { small, big: big || small };
 }
 function titleOf(item) {
-  return item?.metadata?.title || item?.name || "";
+  // lokale Datei: ohne Dateiendung, Titelnummer und „(Official Video)“
+  const mine = isLocal(item) ? local.names(item)?.title : "";
+  return mine || item?.metadata?.title || item?.name || "";
 }
 function artistOf(item) {
+  const mine = isLocal(item) ? local.names(item)?.artist : "";
+  if (mine) return mine;
   const m = item?.metadata || {};
   if (m.artist_name) {
     const more = Object.keys(m)
@@ -95,4 +107,4 @@ const PLR = {
   },
 };
 
-export { currentItem, toHttp, covers, titleOf, artistOf, readVolume, writeVolume, toggleMute, PLR };
+export { setLocalHooks, currentItem, toHttp, covers, titleOf, artistOf, readVolume, writeVolume, toggleMute, PLR };

@@ -3,6 +3,7 @@ import { cfg } from "./config.js";
 import { titleOf } from "./player.js";
 import { analyzePcm } from "./tempo.js";
 import { pickDeezer, pickApple, sameArtist, sameTitle, bareTitle } from "./srcmatch.js";
+import { localFiles, isLocalUri } from "./localfiles.js";
 
 /* ---------------------------------------------------------------- Öffentliche Musik-Quellen */
 // Was Mirage ohne Spotify über einen Song erfährt: Deezer (Tempo – oft 0 –, Lautheit, Album-Genre, 30-s-Hörprobe)
@@ -41,6 +42,8 @@ const who = (item) => ({
 const dzCache = lru(60);
 function deezer(item) {
   const uri = item?.uri || "";
+  // lokale Datei: eigener, strengerer Abgleich mit Gedächtnis (localfiles.js) – nur mit beiden Schaltern
+  if (isLocalUri(uri)) return cfg.partyOnline && cfg.localOnline ? localFiles.sourceInfo(uri, "deezer") : Promise.resolve(null);
   const { title, artist } = who(item);
   if (!cfg.partyOnline || !uri || !title || !artist) return Promise.resolve(null);
   if (dzCache.has(uri)) return dzCache.get(uri);
@@ -67,6 +70,7 @@ function deezer(item) {
 const itCache = lru(200);
 function itunes(item) {
   const uri = item?.uri || "";
+  if (isLocalUri(uri)) return cfg.partyOnline && cfg.localOnline ? localFiles.sourceInfo(uri, "itunes") : Promise.resolve(null);
   const { title, artist } = who(item);
   if (!cfg.partyOnline || !uri.startsWith("spotify:track:") || !title || !artist) return Promise.resolve(null);
   if (itCache.has(uri)) return itCache.get(uri);
@@ -92,7 +96,7 @@ function itunes(item) {
 const pvCache = lru(30);
 function previewSound(item, hint = 0) {
   const uri = item?.uri || "";
-  if (!uri || !cfg.partyOnline || typeof OfflineAudioContext !== "function") return Promise.resolve(null);
+  if (!uri || !cfg.partyOnline || (isLocalUri(uri) && !cfg.localOnline) || typeof OfflineAudioContext !== "function") return Promise.resolve(null);
   if (pvCache.has(uri)) return pvCache.get(uri);
   const job = (async () => {
     const [dz, it] = await Promise.all([within(deezer(item), 12000), within(itunes(item), 8000)]);

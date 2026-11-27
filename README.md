@@ -320,7 +320,7 @@ Still broken? Right after a big Spotify update, Spicetify sometimes needs a few 
 
 - **No account, no tracking, no ads.** Mirage has no server of its own.
 - **Stays on your computer:** your settings, saved lyrics, and the passwords for your lights (encrypted).
-- **Only song details leave your computer**, never who you are: to find and compare lyrics, Mirage asks free lyrics collections (LRCLIB, NetEase, Kugou, lyrics.ovh) at the same time as Spotify; when Spotify has no tempo or style for a song, it asks Deezer, Apple's iTunes search and MusicBrainz. Only song details such as title and artist are sent. You can switch these lookups off.
+- **Only song details leave your computer**, never who you are: to find and compare lyrics, Mirage asks free lyrics collections (LRCLIB, NetEase, Kugou, lyrics.ovh) at the same time as Spotify; when Spotify has no tempo or style for a song, it asks Deezer, Apple's iTunes search and MusicBrainz. For your own local files it looks for the same song on Spotify, iTunes and Deezer to add a cover, genre and beat data; the cover image then loads from Spotify's, Apple's or Deezer's image server. Only song details such as title and artist are sent. You can switch these lookups off.
 - **Translation** (off unless you turn it on) sends lyric lines to Google Translate.
 - **Phones at the party** (off unless you turn it on): everything is end-to-end encrypted – nobody but your guests can read it, not even the relay service that passes it on. The key is only in the QR code. It works only while party mode runs and expires 10 minutes after.
 - **Karaoke:** the singing is scored on the singer's phone. The recording never leaves it.

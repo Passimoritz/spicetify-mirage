@@ -41,6 +41,7 @@ import { LEX, NEG } from "./lexicon.js";
 import { bridge } from "./bridge.js";
 import { dj } from "./dj.js";
 import { UI, GAME, iconEl } from "./icons.js";
+import { localFiles } from "./localfiles.js";
 import { games, GAME_LIST, WHEEL_FIELDS, WHEELS, GUEST_COLORS, TOUR_POOL } from "./games.js";
 import { free } from "./lock.js";
 import { setPreset, setPerf, presetFill, openSettings, ECO } from "./settings.js";
@@ -549,6 +550,30 @@ Probe-FX: ${pfx}`;
       if (el.dataset.mode === "party") party.prepare(currentItem()).then(updateKicker);
       else updateKicker();
       if (playWanted() && lyr?.synced) playfulSoon(lyrToken);
+    });
+    // lokale Datei: Zuordnung kam, wurde geändert oder entfernt – Cover blendet über, Canvas, Anzeige und Menü folgen
+    let localCanvas = "";
+    document.addEventListener("mirage:local", (e) => {
+      const it = currentItem();
+      if (!isOpen() || !it?.uri || (e.detail?.uri && e.detail.uri !== it.uri)) return;
+      setCover(it);
+      // Canvas nur neu holen, wenn sich der Zwilling ändert – sonst setzte jeder Zwischenstand das laufende Video zurück
+      const twKey = it.uri + "|" + localFiles.twinNow(it.uri);
+      if (twKey !== localCanvas) {
+        const known = localCanvas.startsWith(it.uri + "|");
+        localCanvas = twKey;
+        if (known || !twKey.endsWith("|")) setCanvas(it);
+      }
+      // der Spotify-Zwilling kam (oder ging): Liedtext noch einmal laden – jetzt mit (oder ohne) Spotifys Text
+      // (der Schlüssel des Liedtext-Auftrags enthält den Zwilling: gibt es für den jetzigen noch keinen, lief die Suche ohne ihn)
+      if (lyrUri === it.uri && !lyricsApi.lyricsStarted(it.uri)) {
+        lyrUri = "";
+        lyrGate.reset();
+        if (LYR.has(el.dataset.mode)) loadLyrics();
+      }
+      if (side === "song") showSide("song");
+      if (el.dataset.mode === "party") party.prepare(it).then(updateKicker);
+      else updateKicker();
     });
   }
 
@@ -1074,6 +1099,9 @@ Probe-FX: ${pfx}`;
       q.kicker.textContent = ["Party", t("party_" + p.key), p.bpm ? (audio.data?.synthetic ? "≈ " : "") + p.bpm + (p.src === "guess" ? "?" : "") + " BPM" : ""].filter(Boolean).join(" · ");
       return;
     }
+    // lokale Datei: in der Cover-Ansicht steht, was Mirage dazu gefunden hat („Lokale Datei · auf Spotify gefunden“)
+    const lf = m === "cover" ? localFiles.status(currentItem()?.uri) : null;
+    if (lf) return void (q.kicker.textContent = t("lfKicker") + " · " + t(lf.key));
     q.kicker.textContent = m === "viz" ? t(audio.data ? "vizBeat" : "vizAmbient") : m === "lyrics" ? t("lyrics") : m === "mix" ? t("tabMix") : t("now");
   }
   // Party-Effekte (Farbfläche, Wackeln) zurücknehmen, wenn eine andere Ansicht kommt
@@ -4332,7 +4360,29 @@ Probe-FX: ${pfx}`;
     for (const a of ctl.artistsOf(it).slice(0, 4)) row(t("smArtist"), a.name, () => goTo(a.uri), UI.user, true).classList.add("m-im-song-artist");
     const al = ep ? ctl.showOf(it) : ctl.albumOf(it);
     if (/^spotify:(album|show):/.test(al || "")) row(t(ep ? "smShow" : "smAlbum"), it?.album?.name || it?.metadata?.album_title || "", () => goTo(al), ep ? UI.podcast : UI.disc, true);
+    // lokale Datei: was Mirage zugeordnet hat – und der Weg, es zu ändern oder zu entfernen (localfiles.js)
+    const lf = local ? localFiles.status(uri) : null;
+    if (lf) {
+      sep();
+      const m = lf.match;
+      const info = row(t(lf.key), m ? [m.title + (m.artist ? " – " + m.artist : ""), [m.album, m.year, m.genre].filter(Boolean).join(" · "), localFiles.SRC_NAME[m.src] || ""].filter(Boolean).join(" · ") : lf.state === "local" ? t("lfLocalOnlySub") : "", null, UI.album);
+      info.classList.add("m-im-song-wrap", "m-im-local-info");
+      const act = (label, sub, fn, icon) => {
+        const b = row(label, sub, async () => {
+          if (b.classList.contains("is-busy")) return;
+          b.classList.add("is-busy");
+          await fn(uri);
+          if (side === "song" && currentItem()?.uri === uri) showSide("song");
+        }, icon);
+        return b;
+      };
+      if (m) {
+        act(t("lfWrong"), t("lfWrongSub"), localFiles.reject, UI.excl);
+        act(t("lfUnlink"), t("lfUnlinkSub"), localFiles.unlink, UI.remove);
+      } else if (cfg.localOnline && lf.state !== "searching") act(t("lfSearch"), "", localFiles.relink, UI.disc);
+    }
     // Teilen: Link und Bild
+    if (local) row(t("smShare"), "", () => { showSide(null); nowPlayingCard(); }, UI.share).classList.add("m-im-song-share");
     if (track || ep) {
       sep();
       const lb = row(t(ep ? "smLinkEp" : "smLink"), "", async () => {

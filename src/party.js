@@ -15,6 +15,7 @@ import { bassTarget, createBassEnv } from "./bass.js";
 import { alignFor, alignedOf } from "./sonic.js";
 import { createTalkGate, vividOf, lerpPal, tempoRatio, djVoice, outroWindow } from "./handover.js";
 import { analysisDb } from "./analysis-db.js";
+import { localFiles } from "./localfiles.js";
 import { t } from "./i18n.js";
 
 /* ---------------------------------------------------------------- Party-Modus */
@@ -349,12 +350,14 @@ const party = (() => {
     if (/^spotify:(episode|chapter|audiobook|show):/.test(u) || m.is_podcast === "true" || m.is_audiobook === "true") return "talk";
     return "";
   }
-  async function prepare(item) {
+  async function prepare(item0) {
+    // lokale Datei: saubere Namen und der Künstler des Spotify-Zwillings (für Genre und eigene Festlegung)
+    const item = localFiles.effective(item0);
     const u = item?.uri || "";
     // Song + gewählter Stil: wer in den Einstellungen umstellt, bekommt sofort das neue Profil
     // (auch die eigene Festlegung für den Künstler: setArtistGenre wirkt sofort)
     lastItem = item;
-    const pk = u + "|" + cfg.partyStyle + "|" + cfg.partyOnline + "|" + manualFor(cfg.genreArtist, artistUriOf(item));
+    const pk = u + "|" + cfg.partyStyle + "|" + cfg.partyOnline + "|" + manualFor(cfg.genreArtist, artistUriOf(item)) + "|" + localFiles.matchKey(u);
     if (pk === picked) {
       // Taktdaten kamen inzwischen (Schätzung, Wiederholung): Tempo gleich nachtragen, sonst zeigt die Anzeige
       // bis zum nächsten Song kein BPM (updateKicker liest info direkt nach prepare)

@@ -3589,6 +3589,160 @@ async function songMenu() {
 }
 CASES.push(["song-menu", songMenu]);
 
+/* ---- Lokale Dateien (localfiles.js): gezeichnetes Cover, saubere Namen, Spotify-Zwilling, Schalter aus = keine Anfrage.
+   E2E_SHOTS=<Ordner>: Bilder der Cover-, Mix- und Party-Ansicht mit einer lokalen Datei */
+// was das große Bild laden wollte und nicht durfte (siehe make): Adressen
+const BLOCKED = [];
+// Server, die Mirage überhaupt ansprechen darf (README „Privacy“): Spotify, Liedtext-Sammlungen, Deezer, Apple, Schriften
+const HOSTS_OK = /(^|\.)(spotify\.com|scdn\.co|apple\.com|mzstatic\.com|deezer\.com|dzcdn\.net|lrclib\.net|163\.com|kugou\.com|lyrics\.ovh|musicbrainz\.org|githubusercontent\.com|github\.io|googleapis\.com|gstatic\.com)$/;
+async function localFile() {
+  const SIDE = `${IM} .m-im-side`;
+  const shot = async (name) => SHOTS && (fs.mkdirSync(SHOTS, { recursive: true }), await wait(700), await T.shot(path.join(SHOTS, name + ".png")));
+  const st = () => T.js(`(() => {
+    const im = document.getElementById("mirage-immersive"), on = im.querySelector(".m-im-cover img.is-on"), cs = getComputedStyle(document.documentElement);
+    const rgb = (k) => (cs.getPropertyValue(k).match(/\\d+/g) || []).map(Number);
+    return { kicker: im.querySelector(".m-im-kicker").textContent, title: im.querySelector(".m-im-title").textContent, artist: im.querySelector(".m-im-artist").textContent,
+      src: (on?.src || "").slice(0, 40), full: on?.src || "", w: on?.naturalWidth || 0, a: rgb("--m-a"), b: rgb("--m-b"), net: __sp.log.net.slice(), mode: im.dataset.mode, uri: __sp.now().uri };
+  })()`);
+  const rows = () => T.js(`[...document.querySelectorAll("${SIDE} .m-im-side-body .m-im-side-item")].filter((b) => b.getClientRects().length).map((b) => [b.querySelector("b")?.textContent, b.querySelector("small")?.textContent || ""].join(" | "))`);
+  const openSong = async () => {
+    await big.hover();
+    if (!(await T.js(`!document.querySelector("${SIDE}").hidden && document.querySelector("${SIDE}").dataset.kind === "song"`))) await T.click(`${IM} .m-im-songbtn`);
+    await until(() => T.js(`!document.querySelector("${SIDE}").hidden && document.querySelector("${SIDE}").dataset.kind === "song"`), 2500, "lokal: Song-Menü offen");
+  };
+  const closeSide = () => T.js(`if (!document.querySelector("${SIDE}").hidden) document.querySelector("${SIDE} .m-im-side-x").click(); 1`);
+  const hue = ([r, g, b]) => {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    if (!d) return 0;
+    return ((mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360;
+  };
+  const gap = (x, y) => Math.min(Math.abs(hue(x) - hue(y)), 360 - Math.abs(hue(x) - hue(y)));
+  const host = (u) => { try { return new URL(u).hostname; } catch { return ""; } };
+  if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  BLOCKED.length = 0;
+  await T.js(`__sp.log.net.length = 0; 1`);
+  try {
+    // 1) Datei ohne Treffer: gezeichnetes Cover, Farben daraus, „Lokale Datei · Keine Zuordnung“
+    await toMode("cover");
+    await T.js(`__sp.playSpecial("local"); 1`);
+    let s = await until(async () => { const x = await st(); return x.uri.startsWith("spotify:local:") && x.src.startsWith("data:image/jpeg") && x.w === 640 && /Keine Zuordnung$/.test(x.kicker) && x; }, 9000, "lokal: gezeichnetes Cover und Anzeige");
+    ok(s.kicker === "Lokale Datei · Keine Zuordnung", "lokal: Kicker: " + s.kicker);
+    ok(s.title === "Local Song" && s.artist === "Mirage Ensemble", "lokal: Titel und Künstler: " + s.title + " / " + s.artist);
+    s = await until(async () => { const x = await st(); return x.a.length === 3 && x.b.length === 3 && x; }, 4000, "lokal: Farben aus dem gezeichneten Cover");
+    ok(gap(s.a, s.b) > 25, "lokal: zwei klar verschiedene Leitfarben: " + JSON.stringify([s.a, s.b]));
+    const first = s.full;
+    await shot("local-cover");
+    // gesucht wurde bei Spotify (Titel + Künstler), dann bei iTunes und Deezer – und nie mit dem Künstler als Song-ID
+    ok(s.net.some((u) => /api\.spotify\.com\/v1\/search\?q=Mirage%20Ensemble%20Local%20Song/.test(u)), "lokal: Spotify-Suche mit Künstler und Titel: " + s.net.join(" "));
+    ok(s.net.some((u) => /itunes\.apple\.com\/search/.test(u)) && s.net.some((u) => /api\.deezer\.com\/search/.test(u)), "lokal: danach iTunes und Deezer");
+    await wait(1500);
+    s = await st();
+    ok(!s.net.some((u) => /audio-(features|attributes)/.test(u)), "lokal: keine audio-features-Anfrage für eine lokale Datei: " + s.net.filter((u) => /audio-/.test(u)).join(" "));
+    ok(!s.net.some((u) => /Glass|215|\.mp3/.test(decodeURIComponent(u)) && !/lrclib|163|kugou|ovh/.test(u)), "lokal: Album, Länge und Dateiname gehen nicht an die Song-Quellen");
+    // 2) Song-Menü: Stand der Zuordnung, neu suchen, als Bild teilen
+    await openSong();
+    let r = await rows();
+    ok(r.some((x) => x.startsWith("Keine Zuordnung")) && r.some((x) => x.startsWith("Zuordnung suchen")) && r.some((x) => x.startsWith("Als Bild teilen")), "lokal: Menü ohne Treffer: " + r.join(" / "));
+    await shot("local-menu-none");
+    await closeSide();
+    // 3) Mix und Party: Cover bleibt, Tempo ist als Schätzung oder Richtwert markiert
+    await toMode("mix");
+    await shot("local-mix");
+    await toMode("party");
+    s = await until(async () => { const x = await st(); return / BPM$/.test(x.kicker) && x; }, 12000, "lokal: Party zeigt ein Tempo");
+    ok(/^Party · .+ · ≈ \d+\??\sBPM$/.test(s.kicker), "lokal: Tempo als Schätzung markiert: " + s.kicker);
+    await shot("local-party");
+    // Sichtprüfung in klein und groß (nur mit E2E_SHOTS)
+    if (SHOTS) {
+      for (const [w, h] of [[820, 620], [1600, 900]]) {
+        T.win.setContentSize(w, h);
+        await wait(900);
+        for (const m of ["cover", "mix", "party"]) {
+          await toMode(m);
+          await shot(`local-${m}-${w}x${h}`);
+        }
+      }
+      T.win.setContentSize(1280, 800);
+      await wait(700);
+    }
+    // 4) Dateiname statt Angaben: sauberer Titel und Künstler, eigenes (anderes) gezeichnetes Cover
+    await toMode("cover");
+    await T.js(`__sp.playSpecial("localRaw"); 1`);
+    s = await until(async () => { const x = await st(); return x.uri.includes("Nordlicht") && x.src.startsWith("data:image/jpeg") && x.full !== first && /Keine Zuordnung$/.test(x.kicker) && x; }, 9000, "lokal: zweite Datei mit eigenem Cover");
+    ok(s.title === "Kalte Hände" && s.artist === "Nordlicht", "lokal: Dateiname gesäubert: " + s.title + " / " + s.artist);
+    ok(s.net.some((u) => /v1\/search\?q=Nordlicht%20Kalte%20H%C3%A4nde(&|$)/.test(u)), "lokal: gesucht wird mit den sauberen Angaben: " + s.net.filter((u) => /v1\/search/.test(u)).join(" "));
+    await shot("local-cover-raw");
+    // dieselbe Datei noch einmal: dasselbe Bild (aus dem Namen), und aus dem Gedächtnis – keine neue Suche
+    const before = s.net.filter((u) => /v1\/search|itunes|deezer/.test(u)).length;
+    await T.js(`__sp.playSpecial("local"); 1`);
+    s = await until(async () => { const x = await st(); return x.uri.includes("Local+Song") && x.full === first && x; }, 6000, "lokal: gleiche Datei, gleiches Cover");
+    await wait(800);
+    ok((await st()).net.filter((u) => /v1\/search|itunes|deezer/.test(u)).length === before, "lokal: zweites Abspielen ohne neue Suche");
+    // 5) Spotify-Zwilling: Anzeige, echte Taktanalyse (kein „≈“), Menü mit „falscher Song“ und „entfernen“
+    await T.js(`__sp.playSpecial("localTwin"); 1`);
+    s = await until(async () => { const x = await st(); return x.kicker === "Lokale Datei · Auf Spotify gefunden" && x; }, 9000, "lokal: Zwilling gefunden");
+    await openSong();
+    r = await rows();
+    ok(r.some((x) => x.startsWith("Auf Spotify gefunden | Song of Aurora – Aurora")) && r.some((x) => x.startsWith("Falsches Cover oder falscher Song")) && r.some((x) => x.startsWith("Zuordnung entfernen")), "lokal: Menü mit Treffer: " + r.join(" / "));
+    await shot("local-menu-twin");
+    await closeSide();
+    await toMode("party");
+    s = await until(async () => { const x = await st(); return /· \d+ BPM$/.test(x.kicker) && !/≈/.test(x.kicker) && x; }, 12000, "lokal: Zwilling bringt die echte Taktanalyse (kein „≈“)");
+    ok(s.net.some((u) => /color-lyrics\/v2\/track\/t0+(\?|$)/.test(u)), "lokal: Spotifys Liedtext des Zwillings");
+    // „Zuordnung entfernen“ (Song-Menü der Cover-Ansicht): zurück zur Schätzung, Anzeige sagt es
+    await toMode("cover");
+    await openSong();
+    await T.click(`${SIDE} .m-im-side-item`, { text: "Zuordnung entfernen" });
+    await until(async () => (await rows()).some((x) => x.startsWith("Zuordnung entfernt")), 5000, "lokal: Zuordnung entfernt (Menü)");
+    await closeSide();
+    ok((await st()).kicker === "Lokale Datei · Zuordnung entfernt", "lokal: Kicker nach dem Entfernen: " + (await st()).kicker);
+    await toMode("party");
+    s = await until(async () => { const x = await st(); return /≈ \d+\??\sBPM$/.test(x.kicker) && x; }, 12000, "lokal: ohne Zwilling wieder geschätzt");
+    await toMode("cover");
+    // 6) Schalter aus: für eine neue Datei geht keine Suche mehr raus
+    const netSoFar = (await st()).net;
+    await setRule("localOnline", false);
+    if (SHOTS) {
+      // der Dialog liegt unter der Immersiv-Ebene: fürs Bild kurz schließen
+      await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+      await wait(700);
+      await T.js(`(() => { const i = document.querySelector('.mirage-settings [data-key="localOnline"]'); i.closest("details").open = true; i.closest(".m-row").scrollIntoView({ block: "center" }); return 1; })()`);
+      await shot("local-settings");
+      await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+      await until(() => T.js(`document.getElementById("mirage-immersive").classList.contains("is-on")`), 4000, "lokal: Immersiv wieder offen");
+    }
+    await T.js(`document.querySelector(".mirage-settings")?.remove(); __sp.log.net.length = 0; 1`);
+    await T.js(`__sp.playSpecial("localRaw"); 1`);
+    s = await until(async () => { const x = await st(); return x.uri.includes("Nordlicht") && x.kicker === "Lokale Datei · Nur lokal" && x.src.startsWith("data:image/jpeg") && x; }, 9000, "lokal: Schalter aus – nur lokal, gezeichnetes Cover");
+    await wait(2500);
+    s = await st();
+    ok(!s.net.some((u) => /v1\/search|itunes\.apple|api\.deezer|audio-features|dzcdn|mzstatic/.test(u)), "lokal: Schalter aus – keine Suche, keine Hörprobe: " + s.net.join(" "));
+    await setRule("localOnline", true);
+    // Einstellungen → System: Schalter mit Erklärung und „Zuordnungen lokaler Dateien löschen“
+    const sys = await T.js(`(() => { const d = document.querySelector('.mirage-settings [data-group="system"]'); return { text: d.textContent, btn: [...d.querySelectorAll("button")].map((b) => b.textContent) }; })()`);
+    ok(sys.text.includes("Lokale Dateien online ergänzen") && sys.text.includes("nur Titel und Künstler"), "lokal: Schalter mit Erklärung im Bereich System");
+    ok(sys.btn.includes("Zuordnungen lokaler Dateien löschen"), "lokal: Knopf zum Löschen: " + sys.btn.join(" / "));
+    await T.js(`[...document.querySelectorAll('.mirage-settings [data-group="system"] button')].find((b) => b.textContent === "Zuordnungen lokaler Dateien löschen").click(); 1`);
+    await until(() => T.js(`__sp.log.notes.some((n) => n.msg === "Zuordnungen gelöscht")`), 4000, "lokal: Löschen bestätigt");
+    await T.js(`document.querySelector(".mirage-settings")?.remove(); 1`);
+    // gelöscht heißt auch: die vorhin entfernte Zuordnung wird neu gesucht und wieder gefunden
+    await T.js(`__sp.playSpecial("localTwin"); 1`);
+    await until(async () => (await st()).kicker === "Lokale Datei · Auf Spotify gefunden", 9000, "lokal: nach dem Löschen wird neu zugeordnet");
+    // 7) nichts ging an einen Server, den Mirage nicht nennt (Anfragen des Themes und alles, was der Browser laden wollte)
+    const all = [...netSoFar, ...(await st()).net, ...BLOCKED].map(host).filter(Boolean);
+    const odd = [...new Set(all.filter((h) => !HOSTS_OK.test(h)))];
+    ok(!odd.length, "lokal: Anfragen an unbekannte Server: " + odd.join(", "));
+    ok(all.length > 3, "lokal: die Messung hat Anfragen gesehen");
+  } finally {
+    await closeSide().catch(() => {});
+    await T.js(`document.querySelector(".mirage-settings")?.remove(); __sp.resetArtists(); 1`).catch(() => {});
+    await setRule("localOnline", true).then(() => T.js(`document.querySelector(".mirage-settings")?.remove(); 1`)).catch(() => {});
+    await toMode("party").catch(() => {});
+  }
+}
+CASES.push(["local-file", localFile]);
+
+
 /* ---- Menü „Mehr“ in festen Gruppen, Seiten-Stapel mit Zurück, Tastenhilfe aus der Tastentabelle, Hinweise */
 async function moreMenu() {
   const SIDE = `${IM} .m-im-side`;
@@ -4362,6 +4516,8 @@ app.whenReady().then(async () => {
       const img = COVERS && /^https:\/\/i\.scdn\.co\/image\/(\w+)/.exec(d.url);
       if (img) return cb({ redirectURL: base + "__cover/" + img[1] });
       const allowed = /^(http|ws):\/\/(localhost|127\.0\.0\.1)|^data:|^blob:|^devtools:/.test(d.url) || (PUBLIC && /^wss:\/\/broker\.(hivemq\.com|emqx\.io)/.test(d.url));
+      // was das große Bild laden wollte und nicht durfte (Bilder, Schriften …): Fälle prüfen daran die Ziel-Server
+      if (!allowed && name === "Big" && BLOCKED.length < 4000) BLOCKED.push(d.url);
       cb({ cancel: !allowed });
     });
     // gespeicherte Bilder landen ohne Dialog im Ausgabeordner der Tests

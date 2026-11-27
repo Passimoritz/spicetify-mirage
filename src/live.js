@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import { S } from "./core.js";
 import { cfg, save } from "./config.js";
 import { t as tr } from "./i18n.js";
-import { currentItem, titleOf, artistOf } from "./player.js";
+import { currentItem, titleOf, artistOf, covers } from "./player.js";
 import { PHOTO, createAssembler, createLimiter } from "./photos.js";
 
 /* ---------------------------------------------------------------- Live-Link: Handys leuchten mit */
@@ -719,7 +719,8 @@ const wishList = () => [...ranked(), ...wishes.filter((w) => w.st === "queued")]
 
 // kleines Cover für die Handykarte (Spotifys Bildserver); „spotify:image:…“ → https-Adresse
 const coverUrl = (item) => {
-  const m = item?.metadata || {}, raw = m.image_small_url || m.image_url || m.image_large_url || "";
+  // lokale Datei: das Cover des Spotify-Zwillings (nur Spotifys Bildserver geht an die Handys)
+  const m = item?.metadata || {}, raw = m.image_small_url || m.image_url || m.image_large_url || (item?.uri?.startsWith("spotify:local:") ? covers(item).big : "") || "";
   const id = String(raw).replace(/^spotify:image:/, "").replace(/^https:\/\/i\.scdn\.co\/image\//, "");
   return /^[\w]{20,60}$/.test(id) ? "https://i.scdn.co/image/" + id : "";
 };
