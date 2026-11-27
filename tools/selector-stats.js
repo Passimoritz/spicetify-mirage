@@ -28,6 +28,8 @@
 // läuft weiter (dasselbe DOM, Mirages eigene Ebenen dann ungestaltet); ganz ohne Mirage misst --bare.
 const { app, BrowserWindow, session, contentTracing, net } = require("electron");
 const fs = require("fs"), path = require("path");
+// theme-perf.js bringt den Nachbau der Spotify-Oberfläche mit; der Merker sagt ihm, dass es hier nicht selbst misst
+globalThis.__miragePerfLib = true;
 const P = require("./theme-perf.js");
 
 const arg = (n, d) => {
