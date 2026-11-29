@@ -8925,7 +8925,10 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
 /* Karaoke in Buchstaben: jeder füllt sich selbst, sein Stand folgt aus dem des Worts (--p) und seiner Stelle –
    die Füllung des Worts würde bewegte Buchstaben nicht mitnehmen. Farbe aus der Bedeutung (--pkc), sonst Weiß.
    Polster nur senkrecht gegen abgeschnittene Unterlängen (waagrechte negative Ränder machten Wörter zu schmal) */
-#mirage-immersive.is-karaoke .m-im-lyrics.is-playful .m-im-line.is-active .m-w.is-split {
+/* (:not(#m-none) hebt nur das Gewicht: die Füllung farbiger Zeilen – .is-pk:not([data-who]) .m-w – und der Duette
+   wiegt mehr und gab dem zerlegten Wort sonst seine eigene Füllung zurück. Dann malten Wort und Buchstaben dieselbe
+   Schrift zweimal, und sobald die Buchstaben einflogen oder schwangen, stand eine zweite, versetzte Kopie dahinter) */
+#mirage-immersive.is-karaoke .m-im-lyrics.is-playful .m-im-line.is-active .m-w.is-split:not(#m-none) {
   background: none;
 }
 #mirage-immersive.is-karaoke .m-im-lyrics.is-playful .m-im-line.is-active .m-w.is-split .m-ch {

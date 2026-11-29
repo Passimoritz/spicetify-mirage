@@ -279,6 +279,16 @@ function part8() {
   assert.ok(/vizRect\.head/.test(read("src/immersive.js")) && /Math\.max\(maxLen \* 0\.4, Math\.min\(maxLen,/.test(read("src/immersive.js")), "Kranz wird auf den Platz unter der Kopfleiste gekürzt");
   const side = /#mirage-immersive \.m-im-side \{([^}]*)\}/.exec(css);
   assert.ok(side && /max-height:/.test(side[1]) && !/bottom:/.test(side[1]), "Menüs oben rechts: Höhe nach Inhalt");
+  // Karaoke in Buchstaben: das zerlegte Wort hat keine eigene Füllung – auch nicht in farbigen Zeilen und Duetten,
+  // deren Regeln mehr wiegen. Sonst malten Wort und Buchstaben dieselbe Schrift zweimal (versetzte Doppelkopie)
+  const fills = [...css.matchAll(/^([^{}@/][^{]*)\{([^}]*)\}/gm)]
+    .map((m) => [m[0], m[1].split("*/").pop(), m[2]])
+    .filter((m) => /karaoke/.test(m[1]) && /\.m-w\b/.test(m[1]) && /background:/.test(m[2]) && !/\.m-ch\b/.test(m[1]));
+  const spec = (sel) => { const t = sel.replace(/:not\(#[\w-]+\)/g, " #x "); return [(t.match(/#[\w-]+/g) || []).length, (t.match(/\.[\w-]+|\[[^\]]+\]|:(?!not)[\w-]+/g) || []).length]; };
+  const off = fills.find((m) => /is-split/.test(m[1]) && /background:\s*none/.test(m[2]));
+  assert.ok(off, "Regel: zerlegtes Wort ohne eigene Füllung");
+  const [oi, oc] = spec(off[1]);
+  for (const m of fills) if (!/is-split/.test(m[1])) for (const sel of m[1].split(/,(?![^()]*\))/)) { const [i, c] = spec(sel); assert.ok(oi > i || (oi === i && oc > c), "Füllung wiegt mehr als die Regel für zerlegte Wörter: " + sel.trim()); }
   // Hinweis nach Spotify-Updates: die Laufzeit des Balkens übersteht „weniger Bewegung“ (sonst wäre er sofort weg)
   assert.ok(/setProperty\("animation-duration", .*"important"\)/.test(read("src/updnote.js")));
   // Antwortkacheln der Spiele: weiße Schrift mit mindestens 4,5 : 1 – am Handy und am großen Bild dieselben Farben
