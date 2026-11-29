@@ -1907,11 +1907,11 @@ textarea::selection,
 /* weiche Farbfläche im Takt (Deckkraft setzt immersive.js); liegt über dem Hintergrund, unter dem Inhalt */
 /* Farbe (--m-fc) setzt immersive.js beim Farbwechsel; sie gleitet in 0,35 s hinüber statt umzuspringen. Der Verlauf
    hat viele Stufen (vorher zwei: ein sichtbarer Ring am Rand des Scheins) */
-@property --m-fc {
-  syntax: "<color>";
-  inherits: false;
-  initial-value: transparent;
-}
+/* [1.35] Die Farbe gleitet als background-color unter einer Maske mit denselben Stufen – nicht mehr als Übergang
+   einer angemeldeten Variable (@property --m-fc, transition: --m-fc). Der ließ den Renderer bei Größenwechseln des
+   Fensters abstürzen (Zugriffsverletzung; Party offen, Fenster mehrmals größer und kleiner: meist nach 5–20
+   Wechseln, nachgestellt in Electron 33; so wie hier in 3 × 200 Wechseln kein Absturz). Gleiches Bild:
+   color-mix(Farbe p %, transparent) ist die Farbe mit Deckkraft p – genau das gibt die Maske je Stufe. */
 #mirage-immersive .m-im-flash {
   position: absolute;
   inset: 0;
@@ -1920,19 +1920,32 @@ textarea::selection,
   opacity: 0;
   mix-blend-mode: screen;
   will-change: opacity;
-  background: radial-gradient(
+  background-color: var(--m-fc, transparent);
+  -webkit-mask-image: radial-gradient(
     70% 60% at 50% 45%,
-    color-mix(in srgb, var(--m-fc) 90%, transparent) 0%,
-    color-mix(in srgb, var(--m-fc) 86%, transparent) 12%,
-    color-mix(in srgb, var(--m-fc) 76%, transparent) 24%,
-    color-mix(in srgb, var(--m-fc) 60%, transparent) 36%,
-    color-mix(in srgb, var(--m-fc) 41%, transparent) 47%,
-    color-mix(in srgb, var(--m-fc) 22%, transparent) 57%,
-    color-mix(in srgb, var(--m-fc) 9%, transparent) 65%,
-    color-mix(in srgb, var(--m-fc) 2%, transparent) 70%,
+    rgb(0 0 0 / 0.9) 0%,
+    rgb(0 0 0 / 0.86) 12%,
+    rgb(0 0 0 / 0.76) 24%,
+    rgb(0 0 0 / 0.6) 36%,
+    rgb(0 0 0 / 0.41) 47%,
+    rgb(0 0 0 / 0.22) 57%,
+    rgb(0 0 0 / 0.09) 65%,
+    rgb(0 0 0 / 0.02) 70%,
     transparent 74%
   );
-  transition: --m-fc 0.35s ease;
+  mask-image: radial-gradient(
+    70% 60% at 50% 45%,
+    rgb(0 0 0 / 0.9) 0%,
+    rgb(0 0 0 / 0.86) 12%,
+    rgb(0 0 0 / 0.76) 24%,
+    rgb(0 0 0 / 0.6) 36%,
+    rgb(0 0 0 / 0.41) 47%,
+    rgb(0 0 0 / 0.22) 57%,
+    rgb(0 0 0 / 0.09) 65%,
+    rgb(0 0 0 / 0.02) 70%,
+    transparent 74%
+  );
+  transition: background-color 0.35s ease;
 }
 #mirage-immersive:not([data-mode="party"]) .m-im-flash {
   display: none;
@@ -8035,9 +8048,9 @@ html.mirage-calm #mirage-immersive .m-ck-glow {
 #mirage-immersive.m-sparse .m-im-fill {
   transition: transform 0.3s linear;
 }
-#mirage-immersive.m-sparse .m-im-bar {
-  transition: --m-p 0.3s linear;
-}
+/* [1.35] Der Schein der Leiste (--m-p) springt dazwischen in seinen Schritten (alle 250 ms gut ein Pixel): ein
+   Übergang auf der angemeldeten Variable ließ den Renderer bei Größenwechseln des Fensters abstürzen (wie der Übergang
+   der Farbfläche, .m-im-flash; Cover-Ansicht: nach 60–120 Wechseln, ohne ihn in 2 × 200 Wechseln nicht) */
 /* „Farbstrom“ der spielenden Zeile: die m-flow-Animation (background-position) war nie zu sehen – der Verlauf darüber
    steht mit !important, und !important schlägt Animationen. Chromium rechnete sie trotzdem 60-mal pro Sekunde durch
    (auch mit steps(), gemessen gut 20 ms Hauptthread je Sekunde und in jedem Bild eine Stil-Neuberechnung).

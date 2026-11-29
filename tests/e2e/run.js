@@ -3,6 +3,7 @@
 // Mausklicks: ist ein Knopf verdeckt oder liegt er außerhalb des Bildes, schlägt der Test fehl.
 //   npm run test:games                     alles
 //   E2E_ONLY=quiz,bomb npm run test:games  nur diese
+//   E2E_PART=2 npm run test:games          nur der zweite von fünf Teilen (so teilt CI die Fälle auf)
 //   E2E_RELAY=public npm run test:games    über die echten öffentlichen Relays statt lokal
 //   E2E_LANG=en npm run test:games         die Handys auf Englisch
 const { app, BrowserWindow, session } = require("electron");
@@ -122,11 +123,21 @@ class Win {
     this.wc.on("console-message", (_e, level, msg) => {
       if (level >= 3 && !/Failed to load resource|net::ERR|Autofill|ResizeObserver/.test(msg)) this.errors.push(msg.slice(0, 400));
     });
-    this.wc.on("render-process-gone", (_e, d) => this.errors.push("Renderer weg: " + d.reason));
+    // Renderer abgestürzt: jeder weitere Aufruf schlägt sofort fehl (statt je 20 s × SLOW zu warten), der laufende Fall
+    // bricht über onGone ab, und vor dem nächsten Versuch lädt der Lauf die Seite neu (main: openParty)
+    this.gone = "";
+    this.onGone = null;
+    this.wc.on("render-process-gone", (_e, d) => {
+      this.errors.push("Renderer weg: " + d.reason);
+      this.gone = `${d.reason}, Code ${d.exitCode}`;
+      console.log(`  ${name}: Renderer abgestürzt (${this.gone})`);
+      this.onGone?.(this.gone);
+    });
   }
   // Skript in der Seite; antwortet die Seite nicht (Renderer hängt, Seite wurde mitten im Aufruf ersetzt: „Render frame
   // was disposed“), schlägt der Aufruf nach 20 s × SLOW fehl, statt den ganzen Lauf bis zum Gesamt-Zeitlimit zu blockieren
   js(code) {
+    if (this.gone) return Promise.reject(new Error(`${this.name}: Renderer abgestürzt (${this.gone})`));
     let t;
     const limit = new Promise((_, no) => (t = setTimeout(async () => {
       // hängt die Seite, einmal anhalten und den laufenden JS-Stapel ausgeben: so zeigt der Lauf, wo sie festsitzt
@@ -197,6 +208,7 @@ class Win {
     await wait(30);
   }
   async shot(file) {
+    if (this.gone) return;
     try {
       fs.writeFileSync(file, (await this.wc.capturePage()).toPNG());
     } catch {}
@@ -2709,10 +2721,33 @@ async function songShift(mode) {
     await wait(3000);
     idle = (await st()).all;
     let s0 = await until(async () => { const x = await st(); return x.src.endsWith(hex(base)) && x; }, 6000, `shift-${mode}: das Cover des ersten Songs lädt`);
-    // weiter
-    await T.js(`Spicetify.Player.next(); 1`);
+    // weiter – das Kreuzen wird in der Seite selbst aufgezeichnet, im Augenblick des Wechsels (das Abbild lebt nur
+    // 0,6 s; abgefragt von außen kam die erste Antwort in CI unter xvfb oft erst danach)
+    // Beim ersten Wechsel des Titeltextes hält der Mitschnitt außerdem fest, was das Theme in dem Moment sah (verdeckt?
+    // offen? Titel im Layout?) – schlägt die Prüfung fehl, steht der Grund in der Meldung.
+    await T.js(`(() => {
+      const el = document.getElementById("mirage-immersive"), q = (s) => el.querySelector(s), t0 = q(".m-im-title").textContent;
+      const rec = (window.__shiftRec = { ghosts: 0, moving: false, text: 0 });
+      const moves = (a) => a.effect?.getKeyframes?.().some((k) => k.transform && k.transform !== "none");
+      const mo = new MutationObserver(() => {
+        const g = el.querySelectorAll(".m-im-ghost");
+        if (!rec.at && q(".m-im-title").textContent !== t0) {
+          rec.at = { hidden: document.hidden, vis: document.visibilityState, on: el.classList.contains("is-on"), still: matchMedia("(prefers-reduced-motion: reduce)").matches,
+            calm: document.documentElement.classList.contains("mirage-calm"), titleBox: !!q(".m-im-title").offsetParent, artistBox: !!q(".m-im-artist").offsetParent, ghosts: g.length };
+        }
+        if (!g.length) return;
+        rec.ghosts = Math.max(rec.ghosts, g.length);
+        for (const n of g) if (n.getAnimations().some(moves)) rec.moving = true;
+        rec.text = Math.max(rec.text, [".m-im-title", ".m-im-artist"].reduce((s, k) => s + q(k).getAnimations().length, 0));
+      });
+      mo.observe(el, { childList: true, subtree: true, characterData: true });
+      setTimeout(() => mo.disconnect(), 6000);
+      Spicetify.Player.next();
+      return 1;
+    })()`);
     let mid = await changed(s0, "weiter");
-    ok(mid.ghosts > 0 && mid.textAnims > 0, `shift-${mode}: weiter – Titel und Künstler kreuzen sich (Abbild + Animation): ${JSON.stringify({ ghosts: mid.ghosts, text: mid.textAnims })}`);
+    const rec = await T.js(`window.__shiftRec`);
+    ok(rec.ghosts > 0 && rec.text > 0 && rec.moving, `shift-${mode}: weiter – Titel und Künstler kreuzen sich (Abbild + Animation mit Bewegung): ${JSON.stringify(rec)}`);
     if (SHOTS) {
       fs.mkdirSync(SHOTS, { recursive: true });
       for (let k = 1; k <= 7; k++) {
@@ -2754,6 +2789,30 @@ async function songShift(mode) {
   }
 }
 CASES.push(["shift-cover", () => songShift("cover")], ["shift-mix", () => songShift("mix")], ["shift-party", () => songShift("party")]);
+// [1.35] Größenwechsel überlebt der Renderer: Party und ruhige Cover-Ansicht offen, das Fenster mehrmals größer und
+// kleiner. Früher stürzte der Renderer dabei ab (Übergänge auf angemeldeten Variablen, tests/unit/regprop.test.js):
+// Party meist nach 5–20 Wechseln – so hing auch der Fall „playful“ (nach seinen Größenwechseln „Render frame was
+// disposed“, in CI lief der Job in sein Zeitlimit).
+async function imResize() {
+  try {
+    for (const [m, n] of [["party", 40], ["cover", 24]]) {
+      await toMode(m);
+      // (Cover: die Maus ruht, dann zeichnet die Ansicht nur noch alle 250 ms – der Zustand mit dem Übergang am Schein)
+      await wait(2000);
+      for (let c = 0; c < n; c++) {
+        T.win.setContentSize(...[[1600, 900], [820, 620], [1280, 800], [820, 620]][c % 4]);
+        await wait(350);
+        ok(!T.gone, `größe ${m}: Renderer abgestürzt nach ${c + 1} Wechseln (${T.gone})`);
+      }
+      ok((await T.js(`document.getElementById("mirage-immersive").dataset.mode`)) === m, `größe ${m}: Seite antwortet, Ansicht steht`);
+    }
+  } finally {
+    if (!T.gone) T.win.setContentSize(1280, 800);
+  }
+  await wait(400);
+  await toMode("party");
+}
+CASES.push(["im-resize", imResize]);
 CASES.push(["perf-menu", perfMenu]);
 CASES.push(["idle-hidden", idleHidden]);
 CASES.push(["soak-lite", soakLite]);
@@ -3211,6 +3270,12 @@ async function playfulLyrics() {
             if (${JSON.stringify(spec.style)}) ln.style.cssText += ";" + ${JSON.stringify(spec.style)};
             ln.innerHTML = ${JSON.stringify(spec.html)};
             ln.dataset.e2eClip = "1";
+            // [1.35] wie eine frisch gemalte Zeile: die Einpassung (ganze Wörter, wordfit.js: __wfk; ganze Reihen, --pfit)
+            // gilt für den alten Inhalt – sonst stünde ein riesiges Schlüsselwort uneingepasst breiter als die Textfläche
+            // (der echte Ablauf malt Zeilen neu und meldet das: wfit.bump)
+            ln.__wfk = "";
+            ln.__fit = "";
+            ln.style.removeProperty("--pfit");
             Spicetify.Player.seek(Number(ln.dataset.t) + 250);
             return i + 2;
           })()`);
@@ -3920,7 +3985,12 @@ async function lyricsNoWrap() {
         await new Promise((r) => setTimeout(r, 400));
         const ws = [...line.querySelectorAll(".m-im-bgl .m-w")].map((w) => Math.round(w.getBoundingClientRect().top));
         const mains = [...line.querySelectorAll(".m-im-words > .m-w")];
-        const neg = [...line.querySelectorAll(".m-w")].some((w) => parseFloat(getComputedStyle(w).marginLeft) < 0 || parseFloat(getComputedStyle(w).marginRight) < 0);
+        // (negativ nur so weit, wie Polster dieselbe Seite wieder auffüllt: die Malfläche der Wörter im verspielten Stil –
+        // Polster links/rechts, gleich großer negativer Rand, user.css – ändert die Breite im Satz nicht)
+        const neg = [...line.querySelectorAll(".m-w")].some((w) => {
+          const cs = getComputedStyle(w);
+          return parseFloat(cs.marginLeft) + parseFloat(cs.paddingLeft) < -0.5 || parseFloat(cs.marginRight) + parseFloat(cs.paddingRight) < -0.5;
+        });
         const tops = mains.map((w) => Math.round(w.getBoundingClientRect().top));
         line.remove();
         im.classList.toggle("is-karaoke", had.k);
@@ -3931,7 +4001,7 @@ async function lyricsNoWrap() {
       const tag = `${mode}${playful ? ", verspielt" : ""}`;
       ok(m.oneBgLine, `umbruch (${tag}): „(hey)“ bleibt in einer Zeile: ${m.bgl}`);
       ok(m.mainOneLine, `umbruch (${tag}): die kurze Hauptzeile bleibt in einer Zeile`);
-      ok(!m.neg, `umbruch (${tag}): Karaoke-Wörter ohne negative waagrechte Ränder`);
+      ok(!m.neg, `umbruch (${tag}): Karaoke-Wörter ohne negative waagrechte Ränder (über ihr Polster hinaus)`);
     }
   }
   await toMode("party");
@@ -4030,7 +4100,9 @@ function lineSpecs(M, song, level, seed, o = {}) {
     const held = new Set(M.SING ? M.SING.heldAt(ws) : []);
     const span = (w, k) => {
       const pw = p.words[k] || { cls: [], vars: {} };
-      const inner = Array.isArray(pw.chars) ? pw.chars.map((c, ci) => `<span class="m-ch" style="--ci:${ci};${css(c.vars)}">${esc(c.ch)}</span>`).join("") : esc(w.text);
+      // wie lyricstyle.js letters(): zerlegt wird auch ohne eigene Posen (chars: true – Karaoke in Buchstaben, Welle);
+      // ohne Buchstaben stand ein „is-split“-Wort ohne Füllung da (seit die Füllung zerlegter Wörter aus ist, 65acc79)
+      const inner = Array.isArray(pw.chars) ? pw.chars.map((c, ci) => `<span class="m-ch" style="--ci:${ci};${css(c.vars)}">${esc(c.ch)}</span>`).join("") : pw.chars ? [...String(w.text)].map((ch, ci) => `<span class="m-ch" style="--ci:${ci}">${esc(ch)}</span>`).join("") : esc(w.text);
       return `<span class="${["m-w", w.bg ? "is-bg" : "", held.has(k) ? "is-sa-held" : "", o.wf ? o.wf.wordClass(w.text) : "", ...pw.cls].filter(Boolean).join(" ")}" style="${css(pw.vars)}"${pw.tx ? ` data-tx="${esc(pw.tx)}"` : ""}>${inner}</span>`;
     };
     // wie immersive.js mkLine: Silben ohne Leerzeichen (sp: false) stehen ohne Lücke – [1.35] mit Wort-Verbinder
@@ -5110,6 +5182,16 @@ async function playfulClip() {
         const x = Math.max(0, Math.floor(r.left - m)), y = Math.max(0, Math.floor(r.top - m));
         return { x, y, width: Math.min(innerWidth, Math.ceil(r.right + m)) - x, height: Math.min(innerHeight, Math.ceil(r.bottom + m)) - y, t: (els[i].className.match(/is-t-[a-z]+/) || [""])[0], f: (els[i].className.match(/is-f-[a-z]+/) || [""])[0], band: [Math.round(b.top + b.height * 0.18), Math.round(b.top + b.height * 0.8)], top: Math.round(r.top), bottom: Math.round(r.bottom) };
       },
+      // Klassen des Stils wie gewünscht setzen → true, wenn etwas nicht mehr stimmte
+      fix() {
+        let moved = false;
+        const want = (node, c, on) => node.classList.contains(c) !== on && ((moved = true), node.classList.toggle(c, on));
+        want(box, "is-playful", true);
+        want(im, "is-plyr", true);
+        want(box, "is-lv-subtle", level === "subtle");
+        want(box, "is-lv-wild", level === "wild");
+        return moved;
+      },
       undo() {
         inner.remove();
         box.classList.remove("e2e-clipon");
@@ -5157,13 +5239,21 @@ async function playfulClip() {
             const n = await setup(list, level);
             // (je Song jede zweite Zeile; der gemeldete Fall ganz)
             for (let i = 0; i < n; i += name === "clip" || name === "rows" ? 1 : 2) {
-              const rect = await T.js(`document.documentElement.classList.remove("e2e-clipfull"); window.__e2eClip.show(${i})`);
+              // (beide Bilder im selben Zustand: das Theme setzt die Klassen des Stils an der Textfläche selbst wieder,
+              // wenn es neu plant – z. B. kommt die Handschrift später. Hat es zwischen den Bildern umgeschaltet, das
+              // Paar noch einmal; früher maß der Fall dann eine Zeile gegen eine anders gesetzte und meldete Beschnitt)
+              let rect, a, b;
+              for (let k = 0; k < 3; k++) {
+                rect = await T.js(`document.documentElement.classList.remove("e2e-clipfull"); window.__e2eClip.fix(); window.__e2eClip.show(${i})`);
+                if (!(rect.width > 4 && rect.height > 4)) break;
+                await frame();
+                a = await T.wc.capturePage(rect);
+                await T.js(`document.documentElement.classList.add("e2e-clipfull"); 1`);
+                await frame();
+                b = await T.wc.capturePage(rect);
+                if (!(await T.js(`window.__e2eClip.fix()`))) break;
+              }
               if (!(rect.width > 4 && rect.height > 4)) continue;
-              await frame();
-              const a = await T.wc.capturePage(rect);
-              await T.js(`document.documentElement.classList.add("e2e-clipfull"); 1`);
-              await frame();
-              const b = await T.wc.capturePage(rect);
               const A = lit(a), B = lit(b);
               checked++;
               if (B.n < 20) continue;
@@ -5180,10 +5270,10 @@ async function playfulClip() {
               // (2 px Spielraum: Füllung und schlichte Farbe glätten die Kanten verschieden – an Bildpaaren nachgesehen)
               const bad = Object.entries(edge).filter(([, v]) => v > 2).map(([k, v]) => k + " " + v + " px");
               if (gone > 2) bad.push(gone + " Spalten mit fehlender Tinte");
-              const shot = SHOTS && (w === 1600 || bad.length) && level === "playful" && (bad.length || (name === "clip" && i < 2));
+              const shot = SHOTS && (bad.length || (w === 1600 && level === "playful" && name === "clip" && i < 2));
               if (shot) {
-                fs.writeFileSync(path.join(SHOTS, `clip-${m}-${name}-${i}-voll.png`), b.toPNG());
-                fs.writeFileSync(path.join(SHOTS, `clip-${m}-${name}-${i}-gemalt.png`), a.toPNG());
+                fs.writeFileSync(path.join(SHOTS, `clip-${w}-${m}-${level}-${name}-${i}-voll.png`), b.toPNG());
+                fs.writeFileSync(path.join(SHOTS, `clip-${w}-${m}-${level}-${name}-${i}-gemalt.png`), a.toPNG());
                 shots += 2;
               }
               if (!bad.length) continue;
@@ -5648,6 +5738,8 @@ app.whenReady().then(async () => {
   // großes Bild laden und in die Party-Ansicht gehen – beim Start und vor dem zweiten Versuch eines Falls, der nur auf
   // einer frischen Seite wiederholbar ist (FRESH_RETRY)
   const openParty = async () => {
+    // (nach einem Absturz startet loadURL einen neuen Renderer)
+    T.gone = "";
     await T.win.loadURL(base + "__theme");
     // statt fester Pausen: Theme geladen (Tastenkürzel greifen), Ebene offen, Party-Ansicht aktiv
     await until(() => T.js(`document.readyState === "complete" && typeof __sp === "object" && !!document.body`), 6000, "Theme geladen");
@@ -5663,6 +5755,17 @@ app.whenReady().then(async () => {
 
   const report = [];
   let list = CASES.filter(([n]) => !ONLY.length || ONLY.includes(n));
+  // E2E_PART=1…5: nur ein Teil der Fälle – CI lässt die Teile nebeneinander laufen (alle zusammen brauchten auf GitHub
+  // weit über die 40 Minuten eines Jobs; gemessen hier: Teil 1 ~18 min, 2 ~14, 3 ~6, 4 ~9, 5 ~7, auf GitHub gut das
+  // Anderthalbfache). 1: die Spiele (mit Warteraum), 2: Songwechsel bis Party-Lautstärke (mit „playful“), 3: Platz,
+  // Tinte, Handschrift und Automatik, 4: Reihen und Beschnitt im Bild, 5: ganze Wörter
+  const PART = Number(process.env.E2E_PART) || 0;
+  if (PART) {
+    const at = (n) => CASES.findIndex(([c]) => c === n), cuts = [0, at("shift-cover"), at("playful-room"), at("playful-rows"), at("lyric-words"), CASES.length];
+    list = list.filter(([n]) => at(n) >= cuts[PART - 1] && at(n) < cuts[PART]);
+    // (die Handys verbindet wie im ganzen Lauf zuerst das erste Spiel)
+    if (PART > 1 && list.length) list = [CASES[0], ...list];
+  }
   // Handys verbinden sich im ersten Spiel mit Warteraum
   const NO_LOBBY = new Set(["sing", "alarm", "wheel", "dwheel", "pause-screen", "mute-button", "key-badge", "guest-profile", "late-join", "host", "quiz-level", "quiz-source", "result-card", "reactions", "dj-talk"]);
   if (ONLY.length && list.every(([n]) => NO_LOBBY.has(n))) list = [CASES[0], ...list];
@@ -5676,7 +5779,11 @@ app.whenReady().then(async () => {
   const attempt = async (name, run, tag) => {
     let t;
     try {
-      await Promise.race([run(), new Promise((_, no) => (t = setTimeout(() => no(new Error(`${name}: Fall hängt (über ${Math.round((CASE_LIMIT * SLOW) / 60e3)} min)`)), CASE_LIMIT * SLOW)))]).finally(() => clearTimeout(t));
+      await Promise.race([
+        run(),
+        new Promise((_, no) => (t = setTimeout(() => no(new Error(`${name}: Fall hängt (über ${Math.round((CASE_LIMIT * SLOW) / 60e3)} min)`)), CASE_LIMIT * SLOW))),
+        new Promise((_, no) => (T.onGone = (why) => no(new Error(`${name}: Renderer des großen Bilds abgestürzt (${why})`)))),
+      ]).finally(() => (clearTimeout(t), (T.onGone = null)));
       const k = name in ICON ? name : "Fall";
       await afterGame(k);
       return "";
@@ -5721,12 +5828,17 @@ app.whenReady().then(async () => {
       console.log(`  ${name}: erster Versuch fehlgeschlagen, zweiter Versuch …\n    ${first.split("\n")[0]}`);
       // Fälle, die einmal pro Seite etwas laden (playful: Schriften), nur auf frisch geladenem großen Bild wiederholen;
       // die Handys verbinden sich dann im nächsten Spiel mit Warteraum neu
-      if (FRESH_RETRY.has(name)) {
+      if (FRESH_RETRY.has(name) || T.gone) {
         await openParty().catch((e) => console.log("    neu laden: " + e.message));
         hash = "";
       }
       error = await attempt(name, run, "-try2");
       if (!error) flaky.push(name);
+    }
+    // abgestürzt (auch im zweiten Versuch): der nächste Fall beginnt auf einer frisch geladenen Seite
+    if (T.gone) {
+      await openParty().catch((e) => console.log("    neu laden: " + e.message));
+      hash = "";
     }
     const ms = Date.now() - t0;
     report.push({ game: name, ok: !error, ms, error, flaky: !!first && !error, first: first || undefined });
