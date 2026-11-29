@@ -1326,6 +1326,10 @@ export function* planSteps(lines, wordLists, d, o = {}) {
         if (hold[k].held && hd >= 200) {
           wc.push("is-p-held");
           wv["--hd"] = hd + "ms";
+          // Dehnung nur so weit, wie rechts Platz ist: bis zum nächsten Wort bleiben gut 0,3 em (Rand + Leerzeichen),
+          // das Wort ist etwa 0,55 em je Zeichen breit; am Zeilenende darf es etwas weiter (Reserve der Spalte)
+          const hx = r2(1 + Math.min(0.13, (k < n - 1 ? 0.15 : 0.9) / Math.max(1, len)));
+          if (hx < 1.13) wv["--phx"] = String(hx);
           // lang gehalten (ab 1,4 s): nach dem Dehnen schwingt das Wort wie ein Vibrato nach, statt nur gedehnt zu stehen
           if (hd >= VIB_MIN && level !== "subtle") wv["--phn"] = "m-p-vib";
         }

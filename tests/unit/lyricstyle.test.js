@@ -457,7 +457,8 @@ assert.equal(cueOf("insult"), "", "derbe Wörter haben keine eigene Bewegung");
   for (const r of media[0].kids) {
     assert.ok(/html:not\(\.mirage-calm, \.mirage-noflash/.test(r.sel), "ohne Ruhig/Keine-Blitze-Schutz: " + r.sel);
     // aktive Zeile, oder .is-pout: die Zeile direkt vor ihr (setzt immersive.js beim Zeilenwechsel)
-    assert.ok(/\.is-active|\.is-past\.is-pout/.test(r.sel), "Bewegung außerhalb der aktiven Zeile: " + r.sel);
+    // (.is-sung setzt immersive.js nur in der aktiven und der vorbereiteten Zeile)
+    assert.ok(/\.is-active|\.is-past\.is-pout|\.m-w\.is-sung/.test(r.sel), "Bewegung außerhalb der aktiven Zeile: " + r.sel);
     // kein :has() im Bewegungs-Block: es ließ bei jedem Einsatz und Zeilenwechsel Nachbarn neu prüfen (Party-Messung)
     assert.ok(!r.sel.includes(":has("), ":has() im Bewegungs-Block: " + r.sel);
     for (const [prop, val] of decls(r.body)) {
@@ -482,7 +483,21 @@ assert.equal(cueOf("insult"), "", "derbe Wörter haben keine eigene Bewegung");
     assert.ok(effects.has(fx), "Wortbild ohne CSS: " + fx);
   }
   // Auftritte laufen über die eine Überblendung mit --pl (Vorlauf = Landedauer), Akzente beginnen mit --pl Verzögerung
-  assert.ok(/transition:\s*translate calc\(var\(--pl, 160ms\) - var\(--ld, 0ms\)\)/.test(block), "Auftritt nicht über --pl");
+  // [1.35] der Auftritt ist die Animation m-p-in ab dem Einsatz (Dauer --pl, Buchstaben gestaffelt um --ld) …
+  assert.ok(/--pin: m-p-in var\(--pl, 160ms\) var\(--pez, ease-out\) backwards;/.test(block), "Auftritt nicht über --pl");
+  assert.ok(/animation: m-p-in calc\(var\(--pl, 160ms\) - var\(--ld, 0ms\)\) var\(--pez, ease-out\) var\(--ld, 0ms\) backwards;/.test(block), "Buchstaben landen nicht mit dem Wort");
+  assert.ok(names.has("m-p-in"), "m-p-in fehlt");
+  // … und wer wartet (noch nicht gesungen), steht an seinem Platz: der Wartezustand setzt nur die Deckkraft – nie
+  // Versatz, Drehung, Größe oder Verzerrung (wartende Wörter lagen sonst aufeinander und in der Nachbar-Reihe)
+  {
+    const waiting = media[0].kids.filter((r) => r.sel.includes(":not(.is-sung)"));
+    assert.ok(waiting.length >= 1, "Regel für den Wartezustand fehlt");
+    for (const r of waiting) for (const [prop] of decls(r.body)) assert.equal(prop, "opacity", `Wartezustand setzt „${prop}“: ${r.sel}`);
+    // nirgends im Stil hängt eine Lage an „noch nicht gesungen“ oder an der vorbereiteten Zeile allein
+    for (const r of [...top, ...media[0].kids].filter((x) => !x.sel.startsWith("@") && /:not\(\.is-sung\)|\.is-pnext:not\(\.is-active\)/.test(x.sel))) {
+      for (const [prop] of decls(r.body)) assert.ok(!["translate", "rotate", "scale", "transform"].includes(prop), `Lage im Wartezustand: ${r.sel}`);
+    }
+  }
   assert.ok(/--pe: var\(--pac, none\) var\(--pad, 400ms\) ease-out var\(--pl, 0ms\) var\(--pai, 1\);/.test(block), "Akzent beginnt nicht auf dem Einsatz");
   // jede Bewegung, auf die die Daten zeigen, gibt es als @keyframes
   for (const a of Object.keys(ACCENTS)) assert.ok(names.has("m-a-" + a), "Akzent ohne Keyframes: " + a);
@@ -1509,7 +1524,8 @@ assert.equal(cueOf("insult"), "", "derbe Wörter haben keine eigene Bewegung");
   assert.ok(/rotate: calc\(var\(--pxd, 1\) \* var\(--pxa, 1\.5deg\)\)/.test(css), "Abgang kippt mit festem Winkel");
   assert.ok(/text-wrap: balance/.test(rule(P + " .m-im-line")), "umbrochene Zeilen nicht ausgeglichen");
   // Zeilenhöhe: keine Regel des Stils drückt sie unter die des normalen Liedtexts (1,2); hohe Schriften bekommen mehr
-  assert.ok(/font: 800 clamp\(24px, 3vw, 48px\)\/1\.2 var\(--m-font\)/.test(css), "Zeilenhöhe des normalen Liedtexts");
+  // (1,24 seit 1.35: bei 1,2 blieb zwischen Unterlänge und Umlaut der nächsten Reihe unter 1 px – e2e „playful-rows“)
+  assert.ok(/font: 800 clamp\(24px, 3vw, 48px\)\/1\.24 var\(--m-font\)/.test(css), "Zeilenhöhe des normalen Liedtexts");
   const a = css.indexOf("/* === i-playful === */"), b = css.indexOf("/* === end i-playful === */");
   for (const m of css.slice(a, b).matchAll(/line-height: ([\d.]+)/g)) assert.ok(Number(m[1]) >= 1.06, "Zeilenhöhe im verspielten Stil zu eng: " + m[1]);
   console.log(`  Überdeckung: ${adl} Hintergrund-Zeilen, ${inner} Klammern, ${tilts} schräge Zeilen, ${exits} Abgänge schwenken höchstens 0,22 em`);

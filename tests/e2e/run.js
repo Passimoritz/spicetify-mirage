@@ -128,7 +128,23 @@ class Win {
   // was disposed“), schlägt der Aufruf nach 20 s × SLOW fehl, statt den ganzen Lauf bis zum Gesamt-Zeitlimit zu blockieren
   js(code) {
     let t;
-    const limit = new Promise((_, no) => (t = setTimeout(() => no(new Error(`${this.name}: Seite antwortet nicht (Skript-Aufruf nach ${Math.round(20 * SLOW)} s abgebrochen)`)), 20000 * SLOW)));
+    const limit = new Promise((_, no) => (t = setTimeout(async () => {
+      // hängt die Seite, einmal anhalten und den laufenden JS-Stapel ausgeben: so zeigt der Lauf, wo sie festsitzt
+      if (!this.__dumped) {
+        this.__dumped = true;
+        try {
+          const d = this.wc.debugger;
+          if (!d.isAttached()) d.attach("1.3");
+          const got = new Promise((ok) => d.on("message", (_e, m, p) => m === "Debugger.paused" && ok(p)));
+          await d.sendCommand("Debugger.enable");
+          await d.sendCommand("Debugger.pause");
+          const p = await Promise.race([got, new Promise((r) => setTimeout(() => r(null), 5000))]);
+          console.log("HANGDUMP", p ? p.callFrames.map((f) => f.functionName + " @" + f.location.lineNumber + ":" + f.location.columnNumber).join(" < ") : "kein Halt");
+          await d.sendCommand("Debugger.resume").catch(() => {});
+        } catch (e) { console.log("HANGDUMP Fehler", e.message); }
+      }
+      no(new Error(`${this.name}: Seite antwortet nicht (Skript-Aufruf nach ${Math.round(20 * SLOW)} s abgebrochen)`));
+    }, 20000 * SLOW)));
     return Promise.race([this.wc.executeJavaScript(code), limit]).finally(() => clearTimeout(t));
   }
   // Echter Klick: das Element muss an dieser Stelle wirklich oben liegen. Wie ein Mensch wartet der Klick, bis das
@@ -3126,6 +3142,8 @@ async function playfulLyrics() {
       ["jiggly", "gypsy", "quay", "glyphs"],
       ["Fly", "away", "now"],
       ["We", "set", "the", "night", "on", "fire"],
+      // [1.35] bricht in Party in zwei, drei Reihen um; jedes dritte Wort groß gesetzt (is-e2e-loud)
+      "Hold me close before the night is gone again".split(" "),
     ];
     const FONTS = ["", "shout", "serif", "mono", "wide", "marker", "round"];
     const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
@@ -3133,7 +3151,8 @@ async function playfulLyrics() {
     // st: zusätzliche Variablen der Zeile (Satz der Handschrift, lyrichand.js)
     const lineHtml = (t, k, extra, st) => {
       const R = DECK.RECIPES[t];
-      let texts = R.L ? TEXTS[4] : t === "key" ? TEXTS[2] : extra ? TEXTS[5] : TEXTS[k % 4];
+      const loud = /is-e2e-loud/.test(extra || "");
+      let texts = loud ? TEXTS[6] : R.L ? TEXTS[4] : t === "key" ? TEXTS[2] : extra ? TEXTS[5] : TEXTS[k % 4];
       const lead = DECK.leadOf(t), n = texts.length, keyAt = t === "key" ? 2 : -1;
       const ws = texts.map((tx, i) => {
         const cls = ["m-w"], v = { "--pl": lead + "ms" };
@@ -3141,6 +3160,7 @@ async function playfulLyrics() {
         const acc = i === keyAt && R.acc === "pop" ? "" : R.acc;
         if (acc) (v["--pac"] = "m-a-" + acc), (v["--pad"] = DECK.ACCENTS[acc] + "ms");
         if (i === keyAt) cls.push("is-p-key"), (v["--pk"] = "2.4"), (v["--pkn"] = String(tx.length));
+        if (loud && i % 3 === 1) cls.push("is-p-loud"), (v["--pz"] = "1.3");
         if (i === n - 1 && !R.L) cls.push("is-p-cue", ["is-c-float", "is-c-fall", "is-c-spin", "is-c-shake"][k % 4]);
         let inner = esc(tx);
         if (R.L) {
@@ -3176,6 +3196,8 @@ async function playfulLyrics() {
           ["slam", 9, "is-p-chorus is-p-hd-metal is-p-hw is-p-htr is-p-up", "--phw:900;--pht:0.035em;--prz:0.92"], ["stamp", 10, "is-p-chorus is-p-hd-rock is-p-hsl is-f-shout", "--phs:italic"],
           ["hop", 11, "is-p-chorus is-p-hd-anthem is-f-round is-p-last", "--prz:1.07"], ["glow", 12, "is-p-chorus is-p-hd-ballad is-f-serif", "--prz:1.06"],
           ["zoom", 13, "is-p-chorus is-p-hd-grid is-f-wide is-p-up", "--prz:0.92"], ["drop", 14, "is-p-verse is-p-hd-metal is-p-hw is-p-htr", "--phw:900;--pht:0.035em"],
+          // [1.35] mehrere Reihen mit groß gesetzten Wörtern: passen aktiv ganz in den deckenden Bereich (--pfit)
+          ["rise", 15, "is-p-chorus is-e2e-loud"], ["stamp", 16, "is-p-verse is-e2e-loud is-f-shout is-p-hsl", "--phs:italic"], ["glow", 17, "is-p-chorus is-e2e-loud is-f-serif is-p-last", "--prz:1.06"],
         ]);
         for (const [t, k, extra, st] of SPECS) {
           const spec = lineHtml(t, k, extra, st);
@@ -3260,7 +3282,9 @@ async function playfulLyrics() {
           const op = (e) => { let o = 1; for (let x = e; x && x !== ln.parentElement; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return o; };
           const hit = (a, b) => { const x = Math.min(a.right, b.right) - Math.max(a.left, b.left), y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return x > 3 && y > 3 ? x * y : 0; };
           // Glyphen-Fläche: ohne Karaoke-Polster (0,1 em oben, 0,26 em unten) und ohne den leeren Raum über den Versalien
-          const box = (w) => { const q = w.getBoundingClientRect(), f = parseFloat(getComputedStyle(w).fontSize) || 16; return { left: q.left, right: q.right, top: q.top + 0.3 * f, bottom: q.bottom - 0.28 * f }; };
+          // ([1.35] ohne das Polster der Malfläche links und rechts – es wird fürs Layout von negativen Rändern aufgehoben
+          // und gehört nicht zur Glyphen-Fläche; in der Lage skaliert, darum anteilig an der gemessenen Breite)
+          const box = (w) => { const q = w.getBoundingClientRect(), cs = getComputedStyle(w), f = parseFloat(cs.fontSize) || 16, k = q.width / (w.offsetWidth || q.width || 1); return { left: q.left + (parseFloat(cs.paddingLeft) || 0) * k, right: q.right - (parseFloat(cs.paddingRight) || 0) * k, top: q.top + 0.3 * f, bottom: q.bottom - 0.28 * f }; };
           const step = () => {
             const now = performance.now() - t0;
             ws.forEach((w, k) => { if (now >= k * 110 && !sungAt.has(w)) { w.classList.add("is-sung"); sungAt.set(w, now); } });
@@ -3388,6 +3412,8 @@ async function playfulLyrics() {
   }
 }
 CASES.push(["playful", playfulLyrics]);
+
+
 
 /* ---- 1.27 polish: Ansichten hämmern, Ebene hämmern, Kopfzeile in kleinen Fenstern */
 async function imPolish() {
@@ -4598,6 +4624,11 @@ async function playfulHand() {
     box.append(inner);
     const mid = els[Math.max(at, 0)];
     if (at >= 0) mid.querySelectorAll(".m-w").forEach((w) => (w.classList.add("is-sung"), w.style.setProperty("--p", 1)));
+    // wie immersive.js fitLine: passt die Zeile aktiv nicht in den deckenden Bereich, steht sie kleiner (--pfit)
+    if (at >= 0) {
+      const band = box.clientHeight * 0.62, hh = mid.offsetHeight * (im.dataset.mode === "party" ? 1.12 : 1.05);
+      if (band > 40 && hh > band) mid.style.setProperty("--pfit", Math.max(0.5, band / hh).toFixed(3));
+    }
     inner.style.transform = "translateY(" + Math.round(box.clientHeight * 0.5 - mid.offsetTop - mid.offsetHeight / 2) + "px)";
     window.__e2eHand = { undo() {
       inner.remove();
@@ -4652,15 +4683,17 @@ async function playfulHand() {
             const picks = [["chorus", c0 + 1], ["verse", song.kinds.indexOf("verse") + 1], ["first", c0]];
             list.forEach((x, k) => / is-p-up/.test(x.cls) && !picks.some((p) => p[1] === k) && picks.length < 6 && picks.push(["upper" + k, k]));
             for (const [tag, at] of picks) {
+              // (auch ohne Handschrift: keine Zeile ragt in den Ausblend-Rand)
               const over0 = base ? (await show(base, level, at)).over : 0;
               let r = await show(list, level, at);
               // (wechselt im Hintergrund gerade der Song, baut sich die Fläche um: einmal nachmessen)
-              if (r.bad.length || r.over > Math.max(2, over0 + 3)) {
+              if (r.bad.length || r.over > 2) {
                 await wait(400);
                 r = await show(list, level, at);
               }
-              if (r.over > Math.max(2, over0 + 3)) r.bad.push("Ausblend-Rand " + r.over + " px (ohne Handschrift " + over0 + " px)");
-              worst = Math.max(worst, r.over - over0);
+              if (r.over > 2) r.bad.push("Ausblend-Rand " + r.over + " px");
+              if (over0 > 2) r.bad.push("Ausblend-Rand ohne Handschrift " + over0 + " px");
+              worst = Math.max(worst, r.over, over0);
               checked++;
               if (r.bad.length) fails.push(`${w}×${h} ${m} ${hand}/${name} ${level} „${song.lines[at].text}“ (${list[at].t}, ${r.font} ${r.size} px, ${r.rows} Reihen): ${r.bad.slice(0, 2).join("; ")}`);
               if (SHOTS && (tag === "chorus" || tag === "verse") && (level === "playful" || tag === "chorus")) {
@@ -4690,11 +4723,487 @@ async function playfulHand() {
     T.win.setContentSize(1280, 800);
     await wait(300);
   }
-  console.log(`  hand: ${checked} Zeilen (${Object.keys(HAND_SONGS).length - 1} Songs, ${HAND.HAND_NAMES.length} Handschriften × Liedtext/Party × 3 Fenstergrößen), ${fails.length} abgeschnitten, in den Ausblend-Rand höchstens ${worst} px weiter als ohne Handschrift${SHOTS ? ", " + shots + " Bilder" : ""}`);
+  console.log(`  hand: ${checked} Zeilen (${Object.keys(HAND_SONGS).length - 1} Songs, ${HAND.HAND_NAMES.length} Handschriften × Liedtext/Party × 3 Fenstergrößen), ${fails.length} abgeschnitten, in den Ausblend-Rand höchstens ${worst} px (mit und ohne Handschrift)${SHOTS ? ", " + shots + " Bilder" : ""}`);
   if (fails.length) console.log("    " + fails.slice(0, 60).join("\n    "));
   if (process.env.E2E_HAND !== "report") ok(!fails.length, "hand: abgeschnitten:\n    " + fails.slice(0, 12).join("\n    "));
 }
 CASES.push(["playful-hand", playfulHand]);
+
+/* ---- [1.35] Buchstaben, Wörter und Reihen überdecken sich nie – in jeder Phase einer Zeile.
+   Gemeldet (Party, verspielt): eine Zeile in zwei Reihen, das erste Wort gesungen, der Rest wartet – die Buchstaben
+   eines wartenden Worts lagen übereinander, und die zweite Reihe stieß an die Unterlängen der ersten. „playful-ink“
+   vergleicht ruhende Nachbarzeilen; dieser Fall misst je Zeile die Tinte (Glyphen-Fläche nach allen Verschiebungen,
+   Drehungen und Größen) in den Phasen
+     next  vorbereitet (.is-pnext, die Zeile davor ist aktiv)      wait  aktiv, noch kein Wort gesungen
+     one   aktiv, nur das erste Wort gesungen                      half  aktiv, die erste Hälfte gesungen
+     full  aktiv, alle Wörter gesungen (gelandet, gehaltene Töne am Ende ihrer Dehnung)
+   und zählt  a) Buchstaben eines Worts übereinander (mehr als 12 % des schmaleren Buchstabens),
+              b) Wörter derselben Reihe übereinander,   c) Reihen derselben Zeile, die sich berühren (Abstand unter 2 %
+              der Schriftgröße),   d) Tinte der Zeile auf der einer Nachbarzeile.
+   Über fixtures/rows-lines.js (der gemeldete Fall), die Beispiel-Songs und je Handschrift einen Song × Normal/Dezent/
+   Verspielt/Wild × Liedtext/Mix/Party × 820×620, 1600×900, 2560×1400. Unsichtbares (Deckkraft unter 5 %) zählt nicht.
+   Überblendungen sind aus (der Wartezustand steht sofort), Animationen stehen an ihrem Ende.
+   E2E_SHOTS=<Ordner>: Bilder des gemeldeten Falls (rows-…png); E2E_ROWS=report: Funde nur melden;
+   E2E_ROWS_SIZES=1600x900: nur diese Größen */
+async function playfulRows() {
+  const L = require(path.join(ROOT, "tests", "unit", "load.js"));
+  STYLE ||= L.load("lyricstyle.js");
+  const { bgFlags } = L.load("lyricvoices.js"), { LEX, NEG } = L.load("lexicon.js"), SING = L.load("singalong.js"), COLOR = L.load("lyriccolor.js");
+  const { build } = require(path.join(ROOT, "tests", "unit", "fixtures", "playful-songs.js"));
+  const { buildHand } = require(path.join(ROOT, "tests", "unit", "fixtures", "hand-songs.js"));
+  const { inkSong } = require(path.join(ROOT, "tests", "unit", "fixtures", "ink-lines.js"));
+  const { rowsSong } = require(path.join(ROOT, "tests", "unit", "fixtures", "rows-lines.js"));
+  const M = { STYLE, bgFlags, LEX, NEG, SING };
+  const songs = [["rows", rowsSong(), {}], ["ink", inkSong(), {}]];
+  for (const n of ["party", "rap", "ballad", "deutsch", "club"]) songs.push([n, build(n), {}]);
+  for (const n of ["rap2", "ballad2", "rock1", "grid2", "metal1", "sway1", "swing1", "anthem1"]) {
+    const x = buildHand(n);
+    songs.push(["h-" + n, x, { hand: x.hand, d: { beats: x.beats, bars: x.beats.filter((_, k) => k % 4 === 0), segs: [], avg: -10 } }]);
+  }
+  if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  const fontCss = fs.readFileSync(path.join(__dirname, "fonts", "fonts.css"), "utf8").replace(/url\(\/__fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, "fonts", f)).toString("base64")})`);
+  await T.js(`(async () => {
+    const st = document.createElement("style");
+    st.id = "e2e-rows";
+    const A = "#mirage-immersive .m-im-lyrics-inner.e2e-rows", ALL = [A, A + " *", A + " *::before", A + " *::after"];
+    st.textContent = ${JSON.stringify(fontCss)}
+      + ALL.join(",") + "{ transition: none !important }"
+      + ALL.map((x) => x.replace(".e2e-rows", ".e2e-rows:not(.e2e-rows-end)")).join(",") + "{ animation: none !important }"
+      + ALL.map((x) => x.replace(".e2e-rows", ".e2e-rows.e2e-rows-end")).join(",") + "{ animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important }"
+      + "#mirage-immersive .m-im-lyrics.e2e-rowson > .m-im-lyrics-inner:not(.e2e-rows) { display: none }"
+      + ${JSON.stringify(COLOR.colorRule(COLOR.meaningColors([[255, 120, 160], [150, 120, 255], [255, 200, 120]], { hue: 0, sat: 1 }), "#mirage-immersive .m-im-lyrics-inner.e2e-rows"))};
+    document.head.append(st);
+    const want = [["700", "Outfit"], ["700", "Oswald"], ["700", "Fredoka"], ["700", "Playfair Display"], ["italic 700", "Playfair Display"], ["700", "JetBrains Mono"], ["500", "Unbounded"], ["400", "Permanent Marker"]];
+    await Promise.all(want.map(([w, f]) => document.fonts.load(w + ' 40px "' + f + '"', "AaЯ").catch(() => [])));
+    return 1;
+  })()`);
+  // im Bild: alle Zeilen eines Songs in einer eigenen Textfläche, jede Zeile durch ihre Phasen
+  // keep: { at, state } – diese Zeile in dieser Phase stehen lassen (fürs Bild)
+  const measure = (list, level, keep) => T.js(`(async () => {
+    const im = document.getElementById("mirage-immersive"), box = im.querySelector(".m-im-lyrics");
+    window.__e2eRows?.undo();
+    const had = { p: box.classList.contains("is-playful"), q: im.classList.contains("is-plyr"), s: box.classList.contains("is-lv-subtle"), w: box.classList.contains("is-lv-wild") };
+    const level = ${JSON.stringify(level)}, playful = level !== "normal", KEEP = ${JSON.stringify(keep || null)};
+    box.classList.toggle("is-playful", playful);
+    im.classList.toggle("is-plyr", playful);
+    box.classList.toggle("is-lv-subtle", level === "subtle");
+    box.classList.toggle("is-lv-wild", level === "wild");
+    box.classList.add("e2e-rowson");
+    const inner = document.createElement("div");
+    inner.className = "m-im-lyrics-inner e2e-rows";
+    const LIST = ${JSON.stringify(list)};
+    const els = LIST.map((s) => {
+      const d = document.createElement("div");
+      d.className = s.cls;
+      d.dir = "auto";
+      d.style.cssText = s.style;
+      d.innerHTML = s.html;
+      inner.append(d);
+      return d;
+    });
+    box.append(inner);
+    const undo = () => {
+      inner.remove();
+      box.classList.remove("e2e-rowson");
+      box.classList.toggle("is-playful", had.p);
+      im.classList.toggle("is-plyr", had.q);
+      box.classList.toggle("is-lv-subtle", had.s);
+      box.classList.toggle("is-lv-wild", had.w);
+      delete window.__e2eRows;
+    };
+    window.__e2eRows = { undo };
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const cx = document.createElement("canvas").getContext("2d");
+    const opOf = (e, stop) => { let o = 1; for (let x = e; x && x !== stop; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return o; };
+    // Tinte eines Textstücks: Fläche nach allen Verschiebungen (Range), oben und unten auf die gezeichneten Glyphen gekürzt
+    const inkOf = (node, out) => {
+      const pe = node.parentElement, cs = getComputedStyle(pe), fs = parseFloat(cs.fontSize) || 16;
+      cx.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+      const tx = cs.textTransform === "uppercase" ? node.data.trim().toUpperCase() : node.data.trim();
+      const m = cx.measureText(tx), full = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+      const r = document.createRange();
+      r.selectNodeContents(node);
+      for (const q of r.getClientRects()) {
+        if (q.width < 0.5) continue;
+        const k = full > 0 ? q.height / full : 1;
+        out.push({ l: q.left, r: q.right, t: q.top + Math.max(0, m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) * k, b: q.bottom - Math.max(0, m.fontBoundingBoxDescent - m.actualBoundingBoxDescent) * k, fs, tx });
+      }
+    };
+    // Wörter einer Zeile: { el, row, ink: [Flächen], letters: [Flächen je Buchstabe] | null, op, tx }
+    // (Reihe aus dem Satz ohne Verschiebungen: ein Wort, das links vom vorigen beginnt, steht in einer neuen Reihe)
+    const layout = (ln) => {
+      const ws = [...ln.querySelectorAll(".m-w")];
+      let row = 0, prevL = -1e9, prevSub = null;
+      return ws.map((el) => {
+        const sub = el.closest(".m-im-bgl");
+        const L0 = el.offsetLeft + (sub && sub !== el.offsetParent ? 0 : 0);
+        if (sub !== prevSub || L0 < prevL - 1) row++;
+        prevL = L0;
+        prevSub = sub;
+        return { el, row };
+      });
+    };
+    const read = (ln, W) => {
+      for (const w of W) {
+        w.op = opOf(w.el, ln);
+        w.ink = [];
+        w.letters = null;
+        const chs = w.el.querySelectorAll(".m-ch");
+        if (chs.length) {
+          w.letters = [];
+          for (const c of chs) {
+            const a = [];
+            if (c.firstChild?.nodeType === 3 && c.firstChild.data.trim()) inkOf(c.firstChild, a);
+            if (a[0]) (a[0].op = w.op * Number(getComputedStyle(c).opacity)), w.letters.push(a[0]), w.ink.push(a[0]);
+          }
+        } else {
+          const tw = document.createTreeWalker(w.el, NodeFilter.SHOW_TEXT);
+          for (let n; (n = tw.nextNode()); ) if (n.data.trim()) inkOf(n, w.ink);
+        }
+        w.tx = w.el.textContent.slice(0, 14);
+      }
+    };
+    const VIS = 0.05, bad = { letters: new Map(), words: new Map(), rows: new Map(), lines: new Map() };
+    const note = (kind, key, px, what) => { const m = bad[kind], o = m.get(key); if (!o || o.px < px) m.set(key, { px: Math.round(px * 10) / 10, what }); };
+    const check = (i, state, W, near) => {
+      const tag = i + "|" + state, ln = LIST[i], t = (els[i].className.match(/is-t-[a-z]+/) || [""])[0];
+      const where = " – „" + ln.text.slice(0, 44) + "“ " + t + " [" + state + "]";
+      for (const w of W) {
+        // a) Buchstaben eines Worts
+        if (w.letters && w.op >= VIS) {
+          for (let a = 0; a < w.letters.length; a++) for (let b = a + 1; b < w.letters.length; b++) {
+            const x = w.letters[a], y = w.letters[b];
+            if ((x.op ?? 1) < VIS || (y.op ?? 1) < VIS) continue;
+            const ow = Math.min(x.r, y.r) - Math.max(x.l, y.l), oh = Math.min(x.b, y.b) - Math.max(x.t, y.t);
+            const nw = Math.min(x.r - x.l, y.r - y.l), nh = Math.min(x.b - x.t, y.b - y.t);
+            if (ow > 0.12 * nw && ow > 1 && oh > 0.3 * nh) note("letters", tag + "|" + w.tx, ow, "„" + x.tx + "“ auf „" + y.tx + "“ in „" + w.tx + "“" + where);
+          }
+        }
+      }
+      for (let a = 0; a < W.length; a++) for (let b = a + 1; b < W.length; b++) {
+        const A = W[a], B = W[b];
+        if (A.op < VIS || B.op < VIS) continue;
+        for (const x of A.ink) for (const y of B.ink) {
+          const fsz = Math.min(x.fs, y.fs), ow = Math.min(x.r, y.r) - Math.max(x.l, y.l), oh = Math.min(x.b, y.b) - Math.max(x.t, y.t);
+          if (A.row === B.row) {
+            // b) Wörter derselben Reihe
+            if (ow > Math.max(1.5, 0.03 * fsz) && oh > Math.max(1.5, 0.05 * fsz)) note("words", tag + "|" + a + "|" + b, ow, "„" + A.tx + "“ auf „" + B.tx + "“" + where);
+          } else if (Math.abs(A.row - B.row) === 1 && ow > 1) {
+            // c) Reihen derselben Zeile: Abstand zwischen der Tinte oben und unten
+            const up = A.row < B.row ? x : y, dn = A.row < B.row ? y : x, gap = dn.t - up.b;
+            if (gap < Math.max(0.5, 0.02 * fsz)) note("rows", tag + "|" + a + "|" + b, -gap, "„" + (A.row < B.row ? A.tx : B.tx) + "“ über „" + (A.row < B.row ? B.tx : A.tx) + "“ (Abstand " + Math.round(gap * 10) / 10 + " px)" + where);
+          }
+        }
+      }
+      // d) Nachbarzeilen
+      for (const [k, N] of near) for (const A of W) for (const B of N) {
+        if (A.op < VIS || B.op < VIS) continue;
+        for (const x of A.ink) for (const y of B.ink) {
+          const ow = Math.min(x.r, y.r) - Math.max(x.l, y.l), oh = Math.min(x.b, y.b) - Math.max(x.t, y.t);
+          if (ow > 1 && oh > 1) note("lines", tag + "|" + k, oh, "„" + A.tx + "“ auf „" + B.tx + "“ der Zeile „" + LIST[k].text.slice(0, 30) + "“" + where);
+        }
+      }
+    };
+    const LAY = els.map(layout);
+    const setActive = (i) => els.forEach((e, k) => {
+      e.classList.toggle("is-active", k === i);
+      e.classList.toggle("is-past", k < i);
+      e.classList.remove("is-pnext");
+      e.style.setProperty("--d", Math.min(Math.abs(k - Math.max(i, 0)), 6));
+    });
+    const sing = (i, n) => LAY[i]?.forEach((w, k) => w.el.classList.toggle("is-sung", k < n));
+    const STATES = playful ? ["next", "wait", "one", "half", "full"] : ["wait", "full"];
+    let checked = 0;
+    const pose = (i, state) => {
+      const n = LAY[i].length;
+      if (state === "next") {
+        setActive(i - 1);
+        if (i > 0) sing(i - 1, 1e9);
+        els[i].classList.add("is-pnext");
+        sing(i, 0);
+      } else {
+        setActive(i);
+        if (i > 0) sing(i - 1, 0);
+        sing(i, state === "wait" ? 0 : state === "one" ? 1 : state === "half" ? Math.ceil(n / 2) : n);
+      }
+    };
+    for (let i = 0; i < els.length; i++) {
+      if (!LAY[i].length) continue;
+      for (const state of STATES) {
+        if (state === "next" && i === 0) continue;
+        pose(i, state);
+        const end = state === "full" && !!els[i].querySelector(".is-p-held");
+        // gehaltene Töne: am Ende ihrer Dehnung messen (Animationen laufen in 1 ms an ihr Ende)
+        if (end) {
+          inner.classList.add("e2e-rows-end");
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+        }
+        read(els[i], LAY[i]);
+        const near = [i - 1, i + 1].filter((k) => k >= 0 && k < els.length && LAY[k].length).map((k) => (read(els[k], LAY[k]), [k, LAY[k]]));
+        check(i, state, LAY[i], near);
+        checked++;
+        if (end) inner.classList.remove("e2e-rows-end");
+      }
+      sing(i, 0);
+      els[i].classList.remove("is-pnext");
+    }
+    const out = { checked, n: els.length };
+    for (const k of Object.keys(bad)) out[k] = [...bad[k].values()];
+    if (KEEP && LAY[KEEP.at]?.length) {
+      pose(KEEP.at, KEEP.state);
+      LAY[KEEP.at].forEach((w, k) => w.el.style.setProperty("--p", w.el.classList.contains("is-sung") ? 1 : 0));
+      inner.style.transform = "translateY(" + Math.round(box.clientHeight * 0.5 - els[KEEP.at].offsetTop - els[KEEP.at].offsetHeight / 2) + "px)";
+      return out;
+    }
+    undo();
+    return out;
+  })()`);
+  const KINDS = ["letters", "words", "rows", "lines"], NAME = { letters: "Buchstaben", words: "Wörter", rows: "Reihen", lines: "Nachbarzeilen" };
+  const total = { letters: 0, words: 0, rows: 0, lines: 0 }, fails = [], byT = {};
+  let checked = 0;
+  try {
+    for (const [w, h] of (process.env.E2E_ROWS_SIZES || "820x620,1600x900,2560x1400").split(",").map((x) => x.split("x").map(Number))) {
+      T.win.setContentSize(w, h);
+      await wait(500);
+      for (const m of ["lyrics", "mix", "party"]) {
+        await toMode(m);
+        await wait(300);
+        const sum = { letters: 0, words: 0, rows: 0, lines: 0 };
+        for (const level of ["normal", "subtle", "playful", "wild"]) {
+          for (const [name, song, extra] of songs) {
+            // (Handschrift-Songs nur verspielt; der gemeldete Fall mit drei Saaten)
+            if (extra.hand && level === "normal") continue;
+            for (const seed of name === "rows" && level !== "normal" ? ["a", "b", "c"] : ["a"]) {
+              const list = lineSpecs(M, song, level === "normal" ? "playful" : level, name + seed, extra);
+              const r = await measure(list, level);
+              checked += r.checked;
+              for (const k of KINDS) {
+                sum[k] += r[k].length;
+                total[k] += r[k].length;
+                for (const b of r[k]) {
+                  fails.push(`${w}×${h} ${m} ${level}/${name}${seed} ${NAME[k]}: ${b.px} px ${b.what}`);
+                  const t = (b.what.match(/ (is-t-[a-z]+) \[/) || [, "–"])[1] + " " + (b.what.match(/\[(\w+)\]$/) || [, ""])[1];
+                  byT[k + " " + t] = (byT[k + " " + t] || 0) + 1;
+                }
+              }
+            }
+          }
+        }
+        console.log(`  reihen ${w}×${h} ${m}: Buchstaben ${sum.letters}, Wörter ${sum.words}, Reihen ${sum.rows}, Nachbarzeilen ${sum.lines}`);
+        // Bilder des gemeldeten Falls: Party (und Liedtext) bei 1600×900, verspielt, das erste Wort gesungen
+        if (SHOTS && w === 1600 && m !== "mix") {
+          const song = songs[0][1], at = song.lines.findIndex((l) => l.text.startsWith("Waiting in rows"));
+          for (const seed of ["a", "b", "c"]) for (const state of ["one", "wait"]) {
+            await measure(lineSpecs(M, song, "playful", "rows" + seed, {}), "playful", { at, state });
+            await wait(120);
+            await T.shot(path.join(SHOTS, `rows-${m}-${seed}-${state}.png`));
+          }
+          await T.js(`window.__e2eRows?.undo(); 1`);
+        }
+      }
+    }
+  } finally {
+    await T.js(`window.__e2eRows?.undo(); document.getElementById("e2e-rows")?.remove(); 1`).catch(() => {});
+    T.win.setContentSize(1280, 800);
+    await wait(300);
+  }
+  const all = KINDS.reduce((n, k) => n + total[k], 0);
+  console.log(`  reihen: ${checked} Zeilen-Phasen (${songs.length} Songs × Normal/Dezent/Verspielt/Wild × Liedtext/Mix/Party × Fenstergrößen) – Buchstaben ${total.letters}, Wörter ${total.words}, Reihen ${total.rows}, Nachbarzeilen ${total.lines}`);
+  if (all) {
+    console.log("    nach Inszenierung und Phase: " + Object.entries(byT).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, n]) => k + " ×" + n).join(" · "));
+    console.log("    " + fails.slice(0, process.env.E2E_ROWS === "report" ? 80 : 40).join("\n    "));
+  }
+  if (process.env.E2E_ROWS !== "report") ok(!all, `reihen: ${all} Überdeckungen (Buchstaben ${total.letters}, Wörter ${total.words}, Reihen ${total.rows}, Nachbarzeilen ${total.lines}):\n    ` + fails.slice(0, 12).join("\n    "));
+}
+CASES.push(["playful-rows", playfulRows]);
+
+/* ---- [1.35] Nichts wird abgeschnitten: die GEMALTE Tinte einer Zeile gegen ihre volle Tinte.
+   Gemeldet (Party, schräge Handschrift): das Ende des letzten, groß gesetzten Worts war mit gerader Kante abgeschnitten.
+   Die Karaoke-Füllung und die Farbverläufe malen den Text über den Hintergrund des Worts (background-clip: text) –
+   gemalt wird nur innerhalb der Fläche des Worts; was darüber hinausragt (kursive Spitzen, Pinselschrift, f/j/y),
+   bleibt leer. Rechnen lässt sich das nicht: darum zwei Bilder derselben aktiven Zeile auf schwarzem Grund –
+   einmal wie sie ist, einmal mit schlichter Schriftfarbe ohne Füllung, ohne Maske und ohne Beschnitt der Textfläche –
+   und der Vergleich der hellen Pixel: Ränder (links, oben, rechts, unten) höchstens 2 px auseinander, und nirgends
+   fehlt in sechs Spalten nebeneinander mehr als die Hälfte der Pixel. Schein (text-shadow) ist dabei aus. Über fixtures/rows-lines.js (clipSong: der gemeldete Fall,
+   rowsSong) und je Handschrift einen Song × Liedtext/Mix/Party × drei Fenstergrößen, Stufe Verspielt (der gemeldete
+   Fall auch Dezent und Wild). E2E_SHOTS=<Ordner>: Bildpaare des gemeldeten Falls; E2E_CLIP2=report: nur melden */
+async function playfulClip() {
+  const L = require(path.join(ROOT, "tests", "unit", "load.js"));
+  STYLE ||= L.load("lyricstyle.js");
+  const { bgFlags } = L.load("lyricvoices.js"), { LEX, NEG } = L.load("lexicon.js"), SING = L.load("singalong.js"), COLOR = L.load("lyriccolor.js"), HAND = L.load("lyrichand.js");
+  const { buildHand } = require(path.join(ROOT, "tests", "unit", "fixtures", "hand-songs.js"));
+  const { rowsSong, clipSong } = require(path.join(ROOT, "tests", "unit", "fixtures", "rows-lines.js"));
+  const M = { STYLE, bgFlags, LEX, NEG, SING };
+  const cs = clipSong();
+  const songs = [["clip", cs, { hand: HAND.handFor(cs.info) }], ["rows", rowsSong(), {}]];
+  for (const n of ["rap2", "ballad2", "rock2", "grid2", "metal1", "sway1", "swing1", "anthem1"]) {
+    const x = buildHand(n);
+    songs.push(["h-" + n, x, { hand: x.hand, d: { beats: x.beats, bars: x.beats.filter((_, k) => k % 4 === 0), segs: [], avg: -10 } }]);
+  }
+  if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  const fontCss = fs.readFileSync(path.join(__dirname, "fonts", "fonts.css"), "utf8").replace(/url\(\/__fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, "fonts", f)).toString("base64")})`);
+  await T.js(`(async () => {
+    const st = document.createElement("style");
+    st.id = "e2e-clip";
+    const A = "#mirage-immersive .m-im-lyrics-inner.e2e-clip", ALL = [A, A + " *", A + " *::before", A + " *::after"];
+    st.textContent = ${JSON.stringify(fontCss)}
+      + ALL.join(",") + "{ transition: none !important; animation: none !important; text-shadow: none !important; text-decoration: none !important }"
+      + A + " .m-im-line:not(.is-active) { visibility: hidden !important }"
+      + A + " .m-im-line.is-active { opacity: 1 !important }"
+      // (Teilchen, Schein-Kopien und Schreibmarke gehören nicht zur Tinte des Texts)
+      + A + " .m-w::before, " + A + " .m-w::after { display: none !important }"
+      // schwarzer Grund: alles außer der Textfläche (und ihren Vorfahren) unsichtbar
+      + "html.e2e-clipflat body *:not(:has(.e2e-clip)):not(.e2e-clip):not(.e2e-clip *) { visibility: hidden !important }"
+      + "html.e2e-clipflat, html.e2e-clipflat body, html.e2e-clipflat #mirage-immersive, html.e2e-clipflat #mirage-immersive *:has(.e2e-clip) { background: #000 !important; background-image: none !important; backdrop-filter: none !important; filter: none !important }"
+      + "html.e2e-clipflat #mirage-immersive *:has(.e2e-clip)::before, html.e2e-clipflat #mirage-immersive *:has(.e2e-clip)::after { display: none !important }"
+      + "#mirage-immersive .m-im-lyrics.e2e-clipon > .m-im-lyrics-inner:not(.e2e-clip) { display: none }"
+      // Vergleichsbild: schlichte Schriftfarbe, keine Maske, kein Beschnitt
+      + "html.e2e-clipfull #mirage-immersive *:has(.e2e-clip) { overflow: visible !important; -webkit-mask-image: none !important; mask-image: none !important; contain: none !important; clip-path: none !important }"
+      + "html.e2e-clipfull " + A + " .m-w, html.e2e-clipfull " + A + " .m-ch { background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: #fff !important; -webkit-text-fill-color: #fff !important }"
+      + "html:not(.e2e-clipfull) " + A + " .m-w, html:not(.e2e-clipfull) " + A + " .m-ch { --pkc: 255 255 255 !important; --pkc2: 255 255 255 !important }"
+      + ${JSON.stringify(COLOR.colorRule(COLOR.meaningColors([[255, 255, 255], [255, 255, 255], [255, 255, 255]], { hue: 0, sat: 0 }), "#mirage-immersive .m-im-lyrics-inner.e2e-clip"))};
+    document.head.append(st);
+    const want = [["700", "Outfit"], ["700", "Oswald"], ["700", "Fredoka"], ["700", "Playfair Display"], ["italic 700", "Playfair Display"], ["700", "JetBrains Mono"], ["500", "Unbounded"], ["400", "Permanent Marker"]];
+    await Promise.all(want.map(([w, f]) => document.fonts.load(w + ' 40px "' + f + '"', "AaЯ").catch(() => [])));
+    return 1;
+  })()`);
+  const setup = (list, level) => T.js(`(async () => {
+    const im = document.getElementById("mirage-immersive"), box = im.querySelector(".m-im-lyrics");
+    window.__e2eClip?.undo();
+    const had = { p: box.classList.contains("is-playful"), q: im.classList.contains("is-plyr"), s: box.classList.contains("is-lv-subtle"), w: box.classList.contains("is-lv-wild") };
+    const level = ${JSON.stringify(level)};
+    box.classList.add("is-playful", "e2e-clipon");
+    im.classList.add("is-plyr");
+    box.classList.toggle("is-lv-subtle", level === "subtle");
+    box.classList.toggle("is-lv-wild", level === "wild");
+    document.documentElement.classList.add("e2e-clipflat");
+    const inner = document.createElement("div");
+    inner.className = "m-im-lyrics-inner e2e-clip";
+    const els = ${JSON.stringify(list)}.map((s) => {
+      const d = document.createElement("div");
+      d.className = s.cls;
+      d.dir = "auto";
+      d.style.cssText = s.style;
+      d.innerHTML = s.html;
+      d.querySelectorAll(".m-w").forEach((w) => (w.classList.add("is-sung"), w.style.setProperty("--p", 1)));
+      inner.append(d);
+      return d;
+    });
+    box.append(inner);
+    window.__e2eClip = {
+      els, box, inner,
+      // Zeile i aktiv in die Mitte der Fläche; → Ausschnitt fürs Bild (Zeile + 0,6 em Rand, im Fenster)
+      show(i) {
+        els.forEach((e, k) => {
+          e.classList.toggle("is-active", k === i);
+          e.classList.toggle("is-past", k < i);
+          e.style.setProperty("--d", Math.min(Math.abs(k - i), 6));
+        });
+        // wie immersive.js fitLine
+        const band = box.clientHeight * 0.62, hh = els[i].offsetHeight * (im.dataset.mode === "party" ? 1.12 : 1.05);
+        if (!els[i].style.getPropertyValue("--pfit") && band > 40 && hh > band) els[i].style.setProperty("--pfit", Math.max(0.5, band / hh).toFixed(3));
+        inner.style.transform = "translateY(" + Math.round(box.clientHeight * 0.5 - els[i].offsetTop - els[i].offsetHeight / 2) + "px)";
+        const r = els[i].getBoundingClientRect(), b = box.getBoundingClientRect(), m = Math.ceil(parseFloat(getComputedStyle(els[i]).fontSize) * 0.6);
+        const x = Math.max(0, Math.floor(r.left - m)), y = Math.max(0, Math.floor(r.top - m));
+        return { x, y, width: Math.min(innerWidth, Math.ceil(r.right + m)) - x, height: Math.min(innerHeight, Math.ceil(r.bottom + m)) - y, t: (els[i].className.match(/is-t-[a-z]+/) || [""])[0], f: (els[i].className.match(/is-f-[a-z]+/) || [""])[0], band: [Math.round(b.top + b.height * 0.18), Math.round(b.top + b.height * 0.8)], top: Math.round(r.top), bottom: Math.round(r.bottom) };
+      },
+      undo() {
+        inner.remove();
+        box.classList.remove("e2e-clipon");
+        document.documentElement.classList.remove("e2e-clipflat", "e2e-clipfull");
+        box.classList.toggle("is-playful", had.p);
+        im.classList.toggle("is-plyr", had.q);
+        box.classList.toggle("is-lv-subtle", had.s);
+        box.classList.toggle("is-lv-wild", had.w);
+        delete window.__e2eClip;
+      },
+    };
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return els.length;
+  })()`);
+  const frame = () => T.js(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))`);
+  // helle Pixel eines Bilds: Ränder und Zahl je Spalte
+  const lit = (img) => {
+    const { width: w, height: h } = img.getSize(), px = img.toBitmap(), cols = new Uint16Array(w);
+    let l = w, r = -1, t = h, b = -1, n = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      if (px[o] + px[o + 1] + px[o + 2] < 180) continue;
+      cols[x]++;
+      n++;
+      if (x < l) l = x;
+      if (x > r) r = x;
+      if (y < t) t = y;
+      if (y > b) b = y;
+    }
+    return { l, r, t, b, n, cols, w, h };
+  };
+  const fails = [], byWhat = {};
+  let checked = 0, shots = 0;
+  try {
+    for (const [w, h] of (process.env.E2E_CLIP2_SIZES || "820x620,1600x900,2560x1400").split(",").map((x) => x.split("x").map(Number))) {
+      T.win.setContentSize(w, h);
+      await wait(500);
+      for (const m of ["lyrics", "mix", "party"]) {
+        await toMode(m);
+        await wait(300);
+        let found = 0;
+        for (const [name, song, extra] of songs) {
+          for (const level of name === "clip" ? ["playful", "subtle", "wild"] : ["playful"]) {
+            const list = lineSpecs(M, song, level, name, extra);
+            const n = await setup(list, level);
+            // (je Song jede zweite Zeile; der gemeldete Fall ganz)
+            for (let i = 0; i < n; i += name === "clip" || name === "rows" ? 1 : 2) {
+              const rect = await T.js(`document.documentElement.classList.remove("e2e-clipfull"); window.__e2eClip.show(${i})`);
+              if (!(rect.width > 4 && rect.height > 4)) continue;
+              await frame();
+              const a = await T.wc.capturePage(rect);
+              await T.js(`document.documentElement.classList.add("e2e-clipfull"); 1`);
+              await frame();
+              const b = await T.wc.capturePage(rect);
+              const A = lit(a), B = lit(b);
+              checked++;
+              if (B.n < 20) continue;
+              // Ränder der Tinte und fehlende Pixel je Spalte (mehr als 3 und mehr als ein Viertel der Spalte)
+              const edge = { links: A.l - B.l, oben: A.t - B.t, rechts: B.r - A.r, unten: B.b - A.b };
+              // (mindestens sechs Spalten nebeneinander, in denen mehr als die Hälfte fehlt – einzelne Randspalten weichen
+              // schon durch die andere Kantenglättung der Füllung ab)
+              let gone = 0, run = 0;
+              for (let x = 0; x < B.w; x++) {
+                run = B.cols[x] - A.cols[x] > Math.max(4, 0.5 * B.cols[x]) ? run + 1 : 0;
+                if (run === 6) gone += 6;
+                else if (run > 6) gone++;
+              }
+              // (2 px Spielraum: Füllung und schlichte Farbe glätten die Kanten verschieden – an Bildpaaren nachgesehen)
+              const bad = Object.entries(edge).filter(([, v]) => v > 2).map(([k, v]) => k + " " + v + " px");
+              if (gone > 2) bad.push(gone + " Spalten mit fehlender Tinte");
+              const shot = SHOTS && (w === 1600 || bad.length) && level === "playful" && (bad.length || (name === "clip" && i < 2));
+              if (shot) {
+                fs.writeFileSync(path.join(SHOTS, `clip-${m}-${name}-${i}-voll.png`), b.toPNG());
+                fs.writeFileSync(path.join(SHOTS, `clip-${m}-${name}-${i}-gemalt.png`), a.toPNG());
+                shots += 2;
+              }
+              if (!bad.length) continue;
+              found++;
+              fails.push(`${w}×${h} ${m} ${level}/${name} „${song.lines[i].text.slice(0, 40)}“ ${rect.t} ${rect.f}: ${bad.join(", ")}`);
+              for (const x of bad) byWhat[x.replace(/[\d.]+ /, "")] = (byWhat[x.replace(/[\d.]+ /, "")] || 0) + 1;
+            }
+          }
+        }
+        await T.js(`window.__e2eClip?.undo(); 1`);
+        console.log(`  beschnitt-bild ${w}×${h} ${m}: ${found} Funde`);
+      }
+    }
+  } finally {
+    await T.js(`window.__e2eClip?.undo(); document.getElementById("e2e-clip")?.remove(); document.documentElement.classList.remove("e2e-clipflat", "e2e-clipfull"); 1`).catch(() => {});
+    T.win.setContentSize(1280, 800);
+    await wait(300);
+  }
+  console.log(`  beschnitt-bild: ${checked} Zeilen als Bildpaar (${songs.length} Songs × Liedtext/Mix/Party × Fenstergrößen), ${fails.length} mit abgeschnittener Tinte ${JSON.stringify(byWhat)}${SHOTS ? ", " + shots + " Bilder" : ""}`);
+  if (fails.length) console.log("    " + fails.slice(0, process.env.E2E_CLIP2 === "report" ? 60 : 30).join("\n    "));
+  if (process.env.E2E_CLIP2 !== "report") ok(!fails.length, `beschnitt-bild: ${fails.length} Zeilen mit abgeschnittener Tinte:\n    ` + fails.slice(0, 12).join("\n    "));
+}
+CASES.push(["playful-clip", playfulClip]);
 
 // Selbsttest des zweiten Versuchs: E2E_SELFTEST=1 E2E_ONLY=selftest-flaky,selftest-fail npm run test:games
 // (erwartet: selftest-flaky „[flaky: passed on retry]“, selftest-fail FEHLER, Ende mit Code 1)

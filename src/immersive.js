@@ -1894,7 +1894,11 @@ Probe-FX: ${pfx}`;
     const pad = leadPad(hzNow);
     let ch = false;
     for (const w of ws || []) {
-      const on = sungAt(w, pos, pad);
+      // [1.35] einmal eingesetzt, bleibt das Wort gesungen, auch wenn die Songuhr ein Stück zurückspringt (Nachjustieren,
+      // Abgleich): der Auftritt ist seit 1.35 eine Animation ab .is-sung – ein kurzes Aus und wieder An spielte ihn ein
+      // zweites Mal von vorn (das Wort stand auf dem Einsatz wieder in seiner Auftritts-Lage). Erst 250 ms davor gilt es
+      // wieder als wartend (Zurückspulen)
+      const on = sungAt(w, w.on ? pos + 250 : pos, pad);
       if (on !== !!w.on) w.el.classList.toggle("is-sung", (w.on = on)), (ch = true);
     }
     // Schreibmarke hinter dem zuletzt gesungenen Wort (.is-pcar statt :has() im Stylesheet)
@@ -2365,6 +2369,28 @@ Probe-FX: ${pfx}`;
     return c - lyrGeo.mid[i];
   }
 
+  // [1.35] Ganze Reihen: eine Zeile, die aktiv (vergrößert) höher wäre als der deckende Bereich der Maske (Party und
+  // verspielter Stil: lange Zeilen in zwei, drei Reihen mit groß gesetzten Wörtern), ragte mit einem Teil ihrer Reihen
+  // in den Ausblend-Rand. Sie wird einmal je Fenstergröße und Ansicht gemessen und so viel kleiner gesetzt (--pfit,
+  // nie unter die Hälfte), dass sie ganz hineinpasst. Gemessen wird im Bild nach dem Zeilenwechsel (Layout ist frisch).
+  // → true, wenn sich die Größe geändert hat
+  function fitLine(ln) {
+    if (!ln || !q.lyrics) return false;
+    const party = el.dataset.mode === "party";
+    const key = innerWidth + "x" + innerHeight + el.dataset.mode + (q.lyrics.classList.contains("is-playful") ? "p" : "") + cfg.lyrSize;
+    if (ln.__fit === key) return false;
+    // (andere Fenstergröße oder Ansicht: die alte Verkleinerung gilt nicht mehr – beim nächsten Mal frisch messen)
+    if (ln.__fit) {
+      ln.__fit = "";
+      ln.style.removeProperty("--pfit");
+      return true;
+    }
+    ln.__fit = key;
+    const band = q.lyrics.clientHeight * 0.62, h = ln.offsetHeight * (party ? 1.12 : 1.05);
+    if (!(band > 40) || h <= band) return false;
+    ln.style.setProperty("--pfit", Math.max(0.5, band / h).toFixed(3));
+    return true;
+  }
   // Liedtext im nächsten Bild ausrichten – wer zuerst zeichnet (frame oder dieser Rückruf), richtet aus.
   // how = "snap": sofort an die Stelle · "glide": von der jetzigen Stelle weitergleiten · after: danach ausführen
   let lyrSnap = null;
@@ -2411,10 +2437,11 @@ Probe-FX: ${pfx}`;
       activeEl = lines[i] || null;
       playOn = !!activeEl && playWanted() && q.lyrics.classList.contains("is-playful");
       // [playful] die vorbereitete Zeile ist jetzt die aktive (ihre schon gesungenen Wörter bleiben gelandet)
-      if (playPre === i) {
-        activeEl?.classList.remove("is-pnext");
-        playPre = -1;
-      }
+      // ([1.35] .is-pnext fällt erst, wenn .is-active sitzt – unten, nach dem Umstellen der Zeilen: dazwischen wird das
+      // Layout gelesen, und eine Zeile, die in dem Moment weder vorbereitet noch aktiv ist, verlöre die laufenden
+      // Auftritte ihrer schon gesungenen Wörter – sie begännen mit .is-active von vorn)
+      const wasPre = playPre === i ? activeEl : null;
+      if (wasPre) playPre = -1;
       // [playful] Abgang: die eben gesungene Zeile (direkt vor der neuen) – Klasse statt :has(+ .is-active)
       playOut?.classList.remove("is-pout");
       playOut = playOn && i > 0 && was === i - 1 ? lines[was] : null;
@@ -2450,6 +2477,7 @@ Probe-FX: ${pfx}`;
         ln.classList.toggle("is-past", k < i);
         ln.style.setProperty("--d", Math.min(Math.abs(k - Math.max(i, 0)), 6));
       }
+      wasPre?.classList.remove("is-pnext");
       if (cur) q.inner.style.transform = `translateY(${y}px)`;
       // 1.33: die Lage oben kommt aus der Höhe der Zeile, BEVOR sie aktiv wurde. In der Party (und im verspielten Stil)
       // ist die aktive Zeile größer gesetzt und bricht oft in eine Reihe mehr um – dann ragte sie in den Ausblendrand
@@ -2459,6 +2487,15 @@ Probe-FX: ${pfx}`;
         const want = i;
         requestAnimationFrame(() => {
           if (active !== want || !cur.isConnected) return;
+          // [1.35] passt die Zeile (und die nächste, solange sie noch wartet) aktiv ganz in den deckenden Bereich? Sonst
+          // kleiner setzen (--pfit) und im nächsten Bild mit der neuen Höhe ausrichten
+          const shrunk = fitLine(cur);
+          fitLine(lines[want + 1]);
+          if (shrunk) {
+            return void requestAnimationFrame(() => {
+              if (active === want && cur.isConnected) q.inner.style.transform = `translateY(${lyrScrollY(lines, want, true)}px)`;
+            });
+          }
           // wuchs die Zeile, hat der ResizeObserver den Merkzettel schon verworfen: frisch messen (Layout ist sauber)
           const y2 = lyrScrollY(lines, want, !lyrGeo || Math.abs(cur.offsetHeight - (lyrGeo.hh[want] || 0)) > 1);
           if (Math.abs(y2 - y) > 1) q.inner.style.transform = `translateY(${y2}px)`;
