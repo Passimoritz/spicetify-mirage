@@ -3266,7 +3266,9 @@ async function playfulLyrics() {
           const op = (e) => { let o = 1; for (let x = e; x && x !== ln.parentElement; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return o; };
           const hit = (a, b) => { const x = Math.min(a.right, b.right) - Math.max(a.left, b.left), y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return x > 3 && y > 3 ? x * y : 0; };
           // Glyphen-Fläche: ohne Karaoke-Polster (0,1 em oben, 0,26 em unten) und ohne den leeren Raum über den Versalien
-          const box = (w) => { const q = w.getBoundingClientRect(), f = parseFloat(getComputedStyle(w).fontSize) || 16; return { left: q.left, right: q.right, top: q.top + 0.3 * f, bottom: q.bottom - 0.28 * f }; };
+          // ([1.35] ohne das Polster der Malfläche links und rechts – es wird fürs Layout von negativen Rändern aufgehoben
+          // und gehört nicht zur Glyphen-Fläche; in der Lage skaliert, darum anteilig an der gemessenen Breite)
+          const box = (w) => { const q = w.getBoundingClientRect(), cs = getComputedStyle(w), f = parseFloat(cs.fontSize) || 16, k = q.width / (w.offsetWidth || q.width || 1); return { left: q.left + (parseFloat(cs.paddingLeft) || 0) * k, right: q.right - (parseFloat(cs.paddingRight) || 0) * k, top: q.top + 0.3 * f, bottom: q.bottom - 0.28 * f }; };
           const step = () => {
             const now = performance.now() - t0;
             ws.forEach((w, k) => { if (now >= k * 110 && !sungAt.has(w)) { w.classList.add("is-sung"); sungAt.set(w, now); } });

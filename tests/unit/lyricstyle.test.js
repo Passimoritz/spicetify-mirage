@@ -457,7 +457,8 @@ assert.equal(cueOf("insult"), "", "derbe Wörter haben keine eigene Bewegung");
   for (const r of media[0].kids) {
     assert.ok(/html:not\(\.mirage-calm, \.mirage-noflash/.test(r.sel), "ohne Ruhig/Keine-Blitze-Schutz: " + r.sel);
     // aktive Zeile, oder .is-pout: die Zeile direkt vor ihr (setzt immersive.js beim Zeilenwechsel)
-    assert.ok(/\.is-active|\.is-past\.is-pout/.test(r.sel), "Bewegung außerhalb der aktiven Zeile: " + r.sel);
+    // (.is-sung setzt immersive.js nur in der aktiven und der vorbereiteten Zeile)
+    assert.ok(/\.is-active|\.is-past\.is-pout|\.m-w\.is-sung/.test(r.sel), "Bewegung außerhalb der aktiven Zeile: " + r.sel);
     // kein :has() im Bewegungs-Block: es ließ bei jedem Einsatz und Zeilenwechsel Nachbarn neu prüfen (Party-Messung)
     assert.ok(!r.sel.includes(":has("), ":has() im Bewegungs-Block: " + r.sel);
     for (const [prop, val] of decls(r.body)) {

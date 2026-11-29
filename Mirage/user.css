@@ -9349,16 +9349,19 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
     opacity: calc(max(var(--wo, 1), 0.4) * var(--psop, 1));
   }
   /* nach dem Einsatz: Auftritt (endet auf dem Einsatz), Akzent (ab dem Einsatz), gehaltener Ton, Wortbild (nach der Landung) */
-  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line:is(.is-active, .is-pnext) .m-w {
+  /* (Auftritt und Animations-Liste hängen nur an .is-sung – das setzt immersive.js allein in der aktiven und der
+     vorbereiteten Zeile –, nicht am Zustand der Zeile: beim Wechsel vorbereitet → aktiv passte die Zeile sonst einen
+     Moment auf keine der beiden Regeln, und der Auftritt der schon gesungenen Wörter begann von vorn) */
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-w.is-sung {
+    --pin: m-p-in var(--pl, 160ms) var(--pez, ease-out) backwards;
     animation: var(--pin, none), var(--pe, none), var(--ph, none), var(--pq, none);
   }
   html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line:is(.is-active, .is-pnext) .m-w.is-sung {
-    --pin: m-p-in var(--pl, 160ms) var(--pez, ease-out) backwards;
     --pe: var(--pac, none) var(--pad, 400ms) ease-out var(--pl, 0ms) var(--pai, 1);
   }
   /* Buchstaben gestaffelt (--ld): jeder beginnt später und landet mit dem Wort (bis dahin hält er, fast durchsichtig,
      seine Auftritts-Lage – höchstens die halbe Landedauer) */
-  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line:is(.is-active, .is-pnext) .m-w.is-sung .m-ch {
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-w.is-sung .m-ch {
     animation: m-p-in calc(var(--pl, 160ms) - var(--ld, 0ms)) var(--pez, ease-out) var(--ld, 0ms) backwards;
   }
   /* [1.35] gehaltener Ton: dehnt sich vom linken Rand aus nach rechts (die Regel oben setzte den Drehpunkt aller Wörter der
@@ -10697,6 +10700,10 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
 #mirage-immersive .m-im-lyrics.is-playful .m-im-words .m-w .m-ch {
   padding-inline: 0.22em 0.36em;
   margin-inline: -0.22em -0.36em;
+}
+/* (gehaltener Ton: seine 0,12 em Luft nach rechts bleiben – der negative Rand oben hob sie sonst auf) */
+#mirage-immersive .m-im-lyrics.is-playful .m-im-words .m-w.is-p-held {
+  margin-inline-end: -0.24em;
 }
 
 /* Mitsing-Hilfe (singalong.js). Die nächste Zeile hellt früher auf – nur Farbe und Deckkraft, kein Maß ändert sich */

@@ -1894,7 +1894,11 @@ Probe-FX: ${pfx}`;
     const pad = leadPad(hzNow);
     let ch = false;
     for (const w of ws || []) {
-      const on = sungAt(w, pos, pad);
+      // [1.35] einmal eingesetzt, bleibt das Wort gesungen, auch wenn die Songuhr ein Stück zurückspringt (Nachjustieren,
+      // Abgleich): der Auftritt ist seit 1.35 eine Animation ab .is-sung – ein kurzes Aus und wieder An spielte ihn ein
+      // zweites Mal von vorn (das Wort stand auf dem Einsatz wieder in seiner Auftritts-Lage). Erst 250 ms davor gilt es
+      // wieder als wartend (Zurückspulen)
+      const on = sungAt(w, w.on ? pos + 250 : pos, pad);
       if (on !== !!w.on) w.el.classList.toggle("is-sung", (w.on = on)), (ch = true);
     }
     // Schreibmarke hinter dem zuletzt gesungenen Wort (.is-pcar statt :has() im Stylesheet)
@@ -2433,10 +2437,11 @@ Probe-FX: ${pfx}`;
       activeEl = lines[i] || null;
       playOn = !!activeEl && playWanted() && q.lyrics.classList.contains("is-playful");
       // [playful] die vorbereitete Zeile ist jetzt die aktive (ihre schon gesungenen Wörter bleiben gelandet)
-      if (playPre === i) {
-        activeEl?.classList.remove("is-pnext");
-        playPre = -1;
-      }
+      // ([1.35] .is-pnext fällt erst, wenn .is-active sitzt – unten, nach dem Umstellen der Zeilen: dazwischen wird das
+      // Layout gelesen, und eine Zeile, die in dem Moment weder vorbereitet noch aktiv ist, verlöre die laufenden
+      // Auftritte ihrer schon gesungenen Wörter – sie begännen mit .is-active von vorn)
+      const wasPre = playPre === i ? activeEl : null;
+      if (wasPre) playPre = -1;
       // [playful] Abgang: die eben gesungene Zeile (direkt vor der neuen) – Klasse statt :has(+ .is-active)
       playOut?.classList.remove("is-pout");
       playOut = playOn && i > 0 && was === i - 1 ? lines[was] : null;
@@ -2472,6 +2477,7 @@ Probe-FX: ${pfx}`;
         ln.classList.toggle("is-past", k < i);
         ln.style.setProperty("--d", Math.min(Math.abs(k - Math.max(i, 0)), 6));
       }
+      wasPre?.classList.remove("is-pnext");
       if (cur) q.inner.style.transform = `translateY(${y}px)`;
       // 1.33: die Lage oben kommt aus der Höhe der Zeile, BEVOR sie aktiv wurde. In der Party (und im verspielten Stil)
       // ist die aktive Zeile größer gesetzt und bricht oft in eine Reihe mehr um – dann ragte sie in den Ausblendrand
