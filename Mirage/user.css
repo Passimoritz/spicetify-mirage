@@ -4019,7 +4019,7 @@ html.mirage-calm .Root *::after {
   border-radius: 12px;
   color: var(--spice-text);
   font: 500 13px / 1.45 var(--m-font);
-  background: color-mix(in srgb, rgb(var(--m-a-rgb)) 11%, transparent);
+  background: rgba(var(--m-a-rgb), 0.11);
 }
 .mirage-settings .m-autoline-ic {
   display: inline-flex;
