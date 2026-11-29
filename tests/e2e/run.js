@@ -128,7 +128,23 @@ class Win {
   // was disposed“), schlägt der Aufruf nach 20 s × SLOW fehl, statt den ganzen Lauf bis zum Gesamt-Zeitlimit zu blockieren
   js(code) {
     let t;
-    const limit = new Promise((_, no) => (t = setTimeout(() => no(new Error(`${this.name}: Seite antwortet nicht (Skript-Aufruf nach ${Math.round(20 * SLOW)} s abgebrochen)`)), 20000 * SLOW)));
+    const limit = new Promise((_, no) => (t = setTimeout(async () => {
+      // hängt die Seite, einmal anhalten und den laufenden JS-Stapel ausgeben: so zeigt der Lauf, wo sie festsitzt
+      if (!this.__dumped) {
+        this.__dumped = true;
+        try {
+          const d = this.wc.debugger;
+          if (!d.isAttached()) d.attach("1.3");
+          const got = new Promise((ok) => d.on("message", (_e, m, p) => m === "Debugger.paused" && ok(p)));
+          await d.sendCommand("Debugger.enable");
+          await d.sendCommand("Debugger.pause");
+          const p = await Promise.race([got, new Promise((r) => setTimeout(() => r(null), 5000))]);
+          console.log("HANGDUMP", p ? p.callFrames.map((f) => f.functionName + " @" + f.location.lineNumber + ":" + f.location.columnNumber).join(" < ") : "kein Halt");
+          await d.sendCommand("Debugger.resume").catch(() => {});
+        } catch (e) { console.log("HANGDUMP Fehler", e.message); }
+      }
+      no(new Error(`${this.name}: Seite antwortet nicht (Skript-Aufruf nach ${Math.round(20 * SLOW)} s abgebrochen)`));
+    }, 20000 * SLOW)));
     return Promise.race([this.wc.executeJavaScript(code), limit]).finally(() => clearTimeout(t));
   }
   // Echter Klick: das Element muss an dieser Stelle wirklich oben liegen. Wie ein Mensch wartet der Klick, bis das
@@ -3396,6 +3412,8 @@ async function playfulLyrics() {
   }
 }
 CASES.push(["playful", playfulLyrics]);
+
+
 
 /* ---- 1.27 polish: Ansichten hämmern, Ebene hämmern, Kopfzeile in kleinen Fenstern */
 async function imPolish() {
