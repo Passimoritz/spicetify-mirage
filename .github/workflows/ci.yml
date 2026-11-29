@@ -84,9 +84,15 @@ jobs:
           if (failed) process.exit(1);
           JS
 
+  # in fünf Teilen nebeneinander (run.js E2E_PART): alle Fälle zusammen brauchten weit über die 40 Minuten eines Jobs
   games:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    name: games (${{ matrix.part }}/5)
     steps:
       - uses: actions/checkout@v7
 
@@ -106,6 +112,7 @@ jobs:
         run: xvfb-run -a npm run test:games
         env:
           ELECTRON_DISABLE_SANDBOX: "1"
+          E2E_PART: ${{ matrix.part }}
 
       # Fälle, die erst im zweiten Versuch bestanden (run.js wiederholt jeden Fehlschlag einmal), sichtbar machen
       - name: Flaky cases in the summary
@@ -116,7 +123,7 @@ jobs:
             if (!fs.existsSync(f)) process.exit(0);
             const r = JSON.parse(fs.readFileSync(f, "utf8"));
             const flaky = r.report.filter((x) => x.flaky), bad = r.report.filter((x) => !x.ok);
-            const out = ["## Games", "", `${r.report.length - bad.length} of ${r.report.length} passed, time limits × ${r.slow}`, ""];
+            const out = ["## Games (part ${{ matrix.part }}/5)", "", `${r.report.length - bad.length} of ${r.report.length} passed, time limits × ${r.slow}`, ""];
             for (const x of flaky) out.push(`- flaky: passed on retry – **${x.game}**: ${String(x.first).split("\n")[0]}`);
             for (const x of bad) out.push(`- failed twice – **${x.game}**: ${String(x.error).split("\n")[0]}`);
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
@@ -126,7 +133,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: game-test-output
+          name: game-test-output-${{ matrix.part }}
           path: tests/e2e/out/
 
   # Overlay-App wirklich starten (aus dem Quelltext, overlay/test/smoke.js): Theme-Verbindung, Songansage im
