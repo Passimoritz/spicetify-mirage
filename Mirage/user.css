@@ -1644,6 +1644,31 @@ textarea::selection,
     opacity 0.7s var(--m-ease),
     transform 0.7s var(--m-spring);
 }
+/* === 1.35 ganze Wörter === */
+/* Ein Wort bricht nie mitten im Wort um (gemeldet: „(Iridescent)“ groß im Bogen als „(Iridescen“ / „t)“). Der
+   Not-Umbruch der Zeile (overflow-wrap: anywhere, oben) bleibt für Übersetzung, Lautschrift, CJK und Text ohne
+   einzelne Wörter – IN einem Wort (.m-w; .m-wl = langes Wort einer Zeile ohne Wörter) gilt er nicht, und auch nicht
+   zwischen seinen Buchstaben (.m-ch, inline-blocks). Ein Wort, das breiter ist als seine Zeile, setzt wordfit.js
+   gerade so viel kleiner, dass es passt (--pwfit, nie unter 0,45). Reicht das nicht, rücken seine Buchstaben enger
+   (is-wsq); erst danach ragt es sichtbar über den Rand der Zeile (nichts schneidet es ab, nichts zerteilt es).
+   Schriften ohne Leerzeichen zwischen den Wörtern (CJK, Thai: is-wb) brechen weiter zwischen den Zeichen um. */
+#mirage-immersive .m-im-line .m-w,
+#mirage-immersive .m-im-line .m-wl {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: calc(1em * var(--pwfit, 1));
+}
+#mirage-immersive .m-im-line .m-w.is-wb {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+/* (:not(#m-none) hebt nur das Gewicht über die Laufweiten des verspielten Stils, Hook-Wort und Anzeige-Schriften) */
+#mirage-immersive .m-im-line .m-w.is-wsq:not(#m-none),
+#mirage-immersive .m-im-line .m-wl.is-wsq:not(#m-none) {
+  letter-spacing: -0.07em;
+}
+/* === end ganze Wörter === */
 #mirage-immersive .m-im-line:hover {
   color: rgba(255, 255, 255, 0.65);
   filter: none;
@@ -7889,7 +7914,7 @@ html.mirage-calm #mirage-immersive .m-ck-glow {
    die Deckkraft nicht unlesbar macht). Am Zeilenende rückt er als eigene kleine Zeile leicht eingerückt darunter. */
 #mirage-immersive .m-im-line .is-bg,
 #mirage-immersive .m-im-line .m-im-bgl {
-  font-size: 0.72em;
+  font-size: calc(0.72em * var(--pwfit, 1));
   font-weight: 700;
   opacity: 0.7;
 }
@@ -7901,7 +7926,7 @@ html.mirage-calm #mirage-immersive .m-ck-glow {
 }
 /* Karaoke: die Wörter im .m-im-bgl sind selbst .is-bg – dort keine zweite Verkleinerung */
 #mirage-immersive .m-im-line .m-im-bgl .is-bg {
-  font-size: 1em;
+  font-size: calc(1em * var(--pwfit, 1));
   opacity: 1;
 }
 /* ganze Zeile Hintergrundgesang: kleiner, leiser und dicht unter die Zeile davor gerückt */
@@ -8752,8 +8777,9 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
    Höhe der Zeilen – der Merkzettel der Lagen musste dann jedes Mal neu gemessen werden: Party-Messung 24 ms je Wechsel) */
 #mirage-immersive .m-im-lyrics.is-playful .m-w {
   display: inline-block;
-  max-width: 100%;
-  font-size: calc(1em * var(--pz, 1) * var(--pfw, 1));
+  /* (1.35: ohne max-width: 100 % – ein zu breites Wort wurde auf die Zeile gekappt und brach in sich um; es wird jetzt
+     über --pwfit kleiner gesetzt, Block „1.35 ganze Wörter“) */
+  font-size: calc(1em * var(--pz, 1) * var(--pfw, 1) * var(--pwfit, 1));
   transform-origin: center 70%;
 }
 /* gehaltener Ton dehnt sich nach rechts – in die Lücke zum nächsten Wort bzw. ans Zeilenende, nicht ins Wort davor */
@@ -8792,10 +8818,10 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
 /* Schlüsselwort riesig, der Rest klein (nie unter 72 % der Zeilengröße). Obergrenze aus der Spaltenbreite
    (Container-Einheiten der Textfläche, --pkn = Zeichen): ein langes Schlüsselwort ragt nie aus der Textfläche */
 #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-t-key .m-w {
-  font-size: max(0.72em, calc(0.8em * var(--pz, 1)));
+  font-size: calc(max(0.72em, calc(0.8em * var(--pz, 1))) * var(--pwfit, 1));
 }
 #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-t-key .m-w.is-p-key {
-  font-size: calc(min(calc(1em * var(--pk, 2)), calc(80cqi / (var(--pkn, 6) * 0.64))) * var(--pfw, 1));
+  font-size: calc(min(calc(1em * var(--pk, 2)), calc(80cqi / (var(--pkn, 6) * 0.64))) * var(--pfw, 1) * var(--pwfit, 1));
   font-weight: 900;
   /* (1,14 statt 1: Unterlängen und Umlaute des riesigen Worts blieben sonst nicht in seiner Reihe) */
   line-height: 1.14;
@@ -8805,7 +8831,7 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
 #mirage-immersive[data-mode="party"] .m-im-lyrics.is-playful .m-im-line.is-t-key .m-w.is-p-key {
   /* (28 statt 34 cqh: mit den höheren Reihen – Zeilenhöhe 1,2, Schlüsselwort 1,14 – bleibt die Zeile so hoch wie vorher
      und damit im deckenden Bereich der Maske) */
-  font-size: calc(min(calc(1em * var(--pk, 2)), calc(80cqi / (var(--pkn, 6) * 0.64)), 28cqh) * var(--pfw, 1));
+  font-size: calc(min(calc(1em * var(--pk, 2)), calc(80cqi / (var(--pkn, 6) * 0.64)), 28cqh) * var(--pfw, 1) * var(--pwfit, 1));
   line-height: 1.06;
 }
 /* Party: die Zeile mit dem riesigen Wort etwas dichter gesetzt – sie ist die höchste und muss in die Textfläche passen */
@@ -8813,7 +8839,7 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
   line-height: 1.14;
 }
 #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-t-wave .m-w.is-p-key {
-  font-size: calc(min(calc(1.3em * var(--pz, 1)), calc(80cqi / (var(--pkn, 6) * 0.64))) * var(--pfw, 1));
+  font-size: calc(min(calc(1.3em * var(--pz, 1)), calc(80cqi / (var(--pkn, 6) * 0.64))) * var(--pfw, 1) * var(--pwfit, 1));
   font-weight: 900;
 }
 /* Ruf: enge Großbuchstaben */

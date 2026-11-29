@@ -57,6 +57,8 @@ import { createClockView } from "./clockview.js";
 import { planSteps, paintSteps, beatPhase, sungAt, leadPad, PRE_MS, notePose, noteColor } from "./lyricstyle.js";
 import { handFor, applyFrom } from "./lyrichand.js";
 import { createSing, planSing, heldAt } from "./singalong.js";
+// 1.35 ganze Wörter: kein Umbruch mitten im Wort, zu breite Wörter werden kleiner gesetzt
+import { createWordFit, wordClass, joinAfter, atomize } from "./wordfit.js";
 import { meaningColors, colorRule, noteRing } from "./lyriccolor.js";
 import { loadPlayfulFonts } from "./fonts.js";
 import { lowpass, lowpassHue, fpsDivisor, refreshFrom } from "./fxenv.js";
@@ -1693,12 +1695,17 @@ Probe-FX: ${pfx}`;
         if (under) under.className = "m-im-bgl";
         wt.forEach((w, k) => {
           const s = document.createElement("span");
-          s.className = bgs[k] ? "m-w is-bg" : "m-w";
+          // [1.35] CJK/Thai (is-wb) dürfen in sich umbrechen, alle anderen Wörter nie (wordfit.js)
+          const wb = wordClass(w.text);
+          s.className = (bgs[k] ? "m-w is-bg" : "m-w") + (wb ? " " + wb : "");
           s.textContent = w.text;
           s.style.setProperty("--wi", list.length);
           const into = under && k >= tail ? under : box;
           into.append(s);
-          if (w.sp !== false && k < wt.length - 1 && !(under && k === tail - 1)) into.append(" ");
+          const gap = k < wt.length - 1 && !(under && k === tail - 1);
+          if (w.sp !== false && gap) into.append(" ");
+          // [1.35] Silben eines Worts: ein Wort-Verbinder hält sie in einer Reihe
+          else if (gap && joinAfter(w.text, wt[k + 1].text)) into.append(joinAfter(w.text, wt[k + 1].text));
           list.push({ el: s, a: w.a, b: w.b, p: -1, text: w.text, sy: w.sy || null, est: !!w.est, bg: !!bgs[k] });
           if (w.est) list.est = true;
         });
@@ -1707,8 +1714,12 @@ Probe-FX: ${pfx}`;
         words[i] = list;
         // [1.35] Mitsing-Hilfe: lang gehaltene Wörter (nur mit echten Wortzeiten) bekommen im normalen Stil ihren Strich
         for (const k of heldAt(list)) list[k].el.classList.add("is-sa-held");
-      } else if (l.bg) d.textContent = l.text;
-      else bgSplit(d, l.text, l.who === "all");
+      } else {
+        if (l.bg) d.textContent = l.text;
+        else bgSplit(d, l.text, l.who === "all");
+        // [1.35] ohne einzelne Wörter: lange Wörter einfassen, damit sie eingepasst werden können (wordfit.js)
+        atomize(d);
+      }
       return d;
     };
     // Zeilen in Häppchen: sofort nur bis ein Stück hinter die aktuelle Zeile (das Sichtbare), der Rest folgt in
@@ -1722,6 +1733,7 @@ Probe-FX: ${pfx}`;
     const glide = from && from !== "none";
     if (glide) snapLyrics(() => (q.inner.style.transform = from));
     q.inner.append(frag);
+    wfit.soon();
     // gleich an die richtige Stelle, mit der aktuellen Zeile schon hervorgehoben: der Text gleitet nicht erst
     // von oben herein, und die Zeile „ploppt“ nicht im nächsten Bild noch einmal auf
     // Erst im nächsten Bild (vor dessen Layout): so wird nur EINMAL gelayoutet statt sofort und nach den
@@ -1746,6 +1758,7 @@ Probe-FX: ${pfx}`;
         const part = document.createDocumentFragment(), to = Math.min(got.lines.length, from + stepN);
         for (let i = from; i < to; i++) part.append(mkLine(got.lines[i], i));
         box.append(part);
+        wfit.soon();
         more(to);
       }, 200);
     };
@@ -1995,7 +2008,7 @@ Probe-FX: ${pfx}`;
         // (späte Handschrift: die Farbstimmung wechselt mit der nächsten Zeile – playColors läuft bei jedem Zeilenwechsel)
         if (!late) playColors();
         const from = late ? applyFrom(active, Math.max(pre0, playPre), plan.sets) : 0;
-        playSlices(paintSteps(box.children, plan, words, active >= 0 ? active : lineAt(lyr.lines, songPos(performance.now()), -2), from), ok, () => whenIdle(() => ok() && placeSoon("glide"), 300), true);
+        playSlices(paintSteps(box.children, plan, words, active >= 0 ? active : lineAt(lyr.lines, songPos(performance.now()), -2), from), ok, () => whenIdle(() => ok() && (wfit.bump(), placeSoon("glide")), 300), true);
       });
     };
     if (!playWanted()) return run();
@@ -2391,6 +2404,19 @@ Probe-FX: ${pfx}`;
     ln.style.setProperty("--pfit", Math.max(0.5, band / h).toFixed(3));
     return true;
   }
+  // [1.35] Ganze Wörter (wordfit.js): ein Wort, das breiter ist als der Platz seiner Zeile, steht so viel kleiner, dass
+  // es hineinpasst – statt mitten im Wort umzubrechen. Gemessen werden nur die Zeilen um die aktuelle (alle bei nicht
+  // zeitgenauem Text) und nur, wenn sich Fenstergröße, Ansicht, Stil, Schriften oder die Wörter geändert haben.
+  const wfit = createWordFit(
+    () => {
+      const ls = q.inner?.children;
+      if (!ls?.length) return [];
+      const c = lyr?.synced ? Math.max(active, 0) : 0;
+      return Array.prototype.slice.call(ls, Math.max(0, c - 10), lyr?.synced ? c + 15 : 400);
+    },
+    () => innerWidth + "x" + innerHeight + (el?.dataset.mode || "") + (q.lyrics?.className || "") + cfg.lyrSize,
+    () => [q.lyrics, q.inner],
+  );
   // Liedtext im nächsten Bild ausrichten – wer zuerst zeichnet (frame oder dieser Rückruf), richtet aus.
   // how = "snap": sofort an die Stelle · "glide": von der jetzigen Stelle weitergleiten · after: danach ausführen
   let lyrSnap = null;
@@ -2483,15 +2509,25 @@ Probe-FX: ${pfx}`;
       // ist die aktive Zeile größer gesetzt und bricht oft in eine Reihe mehr um – dann ragte sie in den Ausblendrand
       // (oben/unten „verschwommen“). Im nächsten Bild – das Layout ist dann frisch, Lesen kostet nichts – mit der echten
       // Höhe nachmessen und, falls nötig, nachrücken (gleitet mit). Einmal je Zeilenwechsel.
-      if (cur && i >= 0 && (el.dataset.mode === "party" || q.lyrics.classList.contains("is-playful"))) {
+      const tall = el.dataset.mode === "party" || q.lyrics.classList.contains("is-playful");
+      if (cur && i >= 0) {
         const want = i;
         requestAnimationFrame(() => {
           if (active !== want || !cur.isConnected) return;
+          // [1.35] zu breite Wörter kleiner setzen (wordfit.js; meist schon eingepasst: nur ein Vergleich je Zeile).
+          // Im normalen Stil danach nur, falls nötig, mit der neuen Höhe ausrichten
+          const fitted = wfit.now();
+          if (!tall) {
+            if (fitted) requestAnimationFrame(() => active === want && cur.isConnected && (q.inner.style.transform = `translateY(${lyrScrollY(lines, want, true)}px)`));
+            return;
+          }
           // [1.35] passt die Zeile (und die nächste, solange sie noch wartet) aktiv ganz in den deckenden Bereich? Sonst
           // kleiner setzen (--pfit) und im nächsten Bild mit der neuen Höhe ausrichten
           const shrunk = fitLine(cur);
           fitLine(lines[want + 1]);
-          if (shrunk) {
+          // (kleinere Zeile: ihre Wörter brauchen weniger Verkleinerung – neu einpassen)
+          if (shrunk) ((cur.__wfk = ""), lines[want + 1] && (lines[want + 1].__wfk = ""), wfit.now());
+          if (shrunk || fitted) {
             return void requestAnimationFrame(() => {
               if (active === want && cur.isConnected) q.inner.style.transform = `translateY(${lyrScrollY(lines, want, true)}px)`;
             });

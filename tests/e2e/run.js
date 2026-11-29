@@ -4031,10 +4031,13 @@ function lineSpecs(M, song, level, seed, o = {}) {
     const span = (w, k) => {
       const pw = p.words[k] || { cls: [], vars: {} };
       const inner = Array.isArray(pw.chars) ? pw.chars.map((c, ci) => `<span class="m-ch" style="--ci:${ci};${css(c.vars)}">${esc(c.ch)}</span>`).join("") : esc(w.text);
-      return `<span class="${["m-w", w.bg ? "is-bg" : "", held.has(k) ? "is-sa-held" : "", ...pw.cls].filter(Boolean).join(" ")}" style="${css(pw.vars)}"${pw.tx ? ` data-tx="${esc(pw.tx)}"` : ""}>${inner}</span>`;
+      return `<span class="${["m-w", w.bg ? "is-bg" : "", held.has(k) ? "is-sa-held" : "", o.wf ? o.wf.wordClass(w.text) : "", ...pw.cls].filter(Boolean).join(" ")}" style="${css(pw.vars)}"${pw.tx ? ` data-tx="${esc(pw.tx)}"` : ""}>${inner}</span>`;
     };
-    const main = ws.slice(0, under ? tail : ws.length).map(span).join(" ");
-    const sub = under ? `<span class="m-im-bgl">${ws.slice(tail).map((w, k) => span(w, tail + k)).join(" ")}</span>` : "";
+    // wie immersive.js mkLine: Silben ohne Leerzeichen (sp: false) stehen ohne Lücke – [1.35] mit Wort-Verbinder
+    // (wordfit.js joinAfter), sonst ein Leerzeichen
+    const run = (list, off) => list.map((w, k) => span(w, off + k) + (k === list.length - 1 ? "" : w.sp === false ? (o.wf ? o.wf.joinAfter(w.text, list[k + 1].text) : "") : " ")).join("");
+    const main = run(ws.slice(0, under ? tail : ws.length), 0);
+    const sub = under ? `<span class="m-im-bgl">${run(ws.slice(tail), tail)}</span>` : "";
     const n = cin.get(i) || 0, on = typeof o.sing === "number" ? o.sing : n;
     const marks = n ? `<span class="m-im-cin is-in" aria-hidden="true">${Array.from({ length: n }, (_, k) => (k < on ? '<i class="is-on"></i>' : "<i></i>")).join("")}</span>` : "";
     return { cls: ["m-im-line", l.bg ? "is-bgline" : "", n ? "is-sa-next is-sa-long" : "", ...p.cls].filter(Boolean).join(" "), style: css(p.vars), html: `<span class="m-im-words">${main}${sub}</span>${marks}`, text: l.text, t: p.t, set: plan.sets[i], cin: n };
@@ -5205,6 +5208,357 @@ async function playfulClip() {
 }
 CASES.push(["playful-clip", playfulClip]);
 
+/* ---- [1.35] Ein Wort bricht nie mitten im Wort um. Gemeldet (Party, verspielt, Akustik): „(Iridescent)“ stand groß
+   und im Bogen, breiter als die Zeile, und brach als „(Iridescen“ / „t)“ um.
+   Je Wort (.m-w; in Zeilen ohne Wörter jedes Wort ab wordfit.ATOM_MIN Zeichen) zwei Messungen, Bewegungen und
+   Verschiebungen dabei aus (sie ändern kein Layout):
+     a) alle Buchstaben in EINER Reihe (Flächen der .m-ch bzw. des Texts; Silben eines Worts ohne Leerzeichen gelten
+        als ein Wort),   b) das Wort steht waagrecht in der Inhaltsfläche seiner Zeile (ohne die Reserve rechts, die
+        die aktive Zeile zum Wachsen braucht).
+   Umbrechbare Schriften (CJK, Thai) dürfen umbrechen, müssen aber in der Zeile bleiben. Über fixtures/word-lines.js
+   (der gemeldete Fall, ein Kompositum, Silben, eine japanische Zeile), die Beispiel-Songs und je Handschrift einen Song ×
+   Ohne Karaoke/Normal/Dezent/Verspielt/Wild × Liedtext/Mix/Party × 820×620, 1600×900, 2560×1400, dazu 640×560.
+   Jede Zeile einmal ruhend und einmal aktiv. Eingepasst wird mit src/wordfit.js wie in immersive.js.
+   E2E_WORDS=report: nur melden · E2E_WORDS_NOFIT=1: ohne Einpassen (der alte Stand) · E2E_SHOTS=<Ordner>: Bilder
+   des gemeldeten Falls (words-…png) */
+async function lyricWords() {
+  const L = require(path.join(ROOT, "tests", "unit", "load.js"));
+  STYLE ||= L.load("lyricstyle.js");
+  const { bgFlags } = L.load("lyricvoices.js"), { LEX, NEG } = L.load("lexicon.js"), SING = L.load("singalong.js"), HAND = L.load("lyrichand.js");
+  const { build } = require(path.join(ROOT, "tests", "unit", "fixtures", "playful-songs.js"));
+  const { buildHand } = require(path.join(ROOT, "tests", "unit", "fixtures", "hand-songs.js"));
+  const { inkSong } = require(path.join(ROOT, "tests", "unit", "fixtures", "ink-lines.js"));
+  const { rowsSong } = require(path.join(ROOT, "tests", "unit", "fixtures", "rows-lines.js"));
+  const { wordSong, acousticInfo } = require(path.join(ROOT, "tests", "unit", "fixtures", "word-lines.js"));
+  const WFP = path.join(ROOT, "src", "wordfit.js"), FIT = !process.env.E2E_WORDS_NOFIT && fs.existsSync(WFP);
+  const WF = FIT ? L.load("wordfit.js") : null, ATOM = WF ? WF.ATOM_MIN : 7;
+  const M = { STYLE, bgFlags, LEX, NEG, SING };
+  const songs = [["words", wordSong(), { hand: HAND.handFor(acousticInfo) }], ["words0", wordSong(), {}], ["rows", rowsSong(), {}], ["ink", inkSong(), {}]];
+  for (const n of ["party", "rap", "ballad", "deutsch", "club"]) songs.push([n, build(n), {}]);
+  for (const n of ["rap2", "ballad2", "rock1", "grid2", "metal1", "sway1", "swing1", "anthem1"]) {
+    const x = buildHand(n);
+    songs.push(["h-" + n, x, { hand: x.hand, d: { beats: x.beats, bars: x.beats.filter((_, k) => k % 4 === 0), segs: [], avg: -10 } }]);
+  }
+  if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  const fontCss = fs.readFileSync(path.join(__dirname, "fonts", "fonts.css"), "utf8").replace(/url\(\/__fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, "fonts", f)).toString("base64")})`);
+  // wordfit.js als Skript in der Seite (ohne export – die Datei hat keine Abhängigkeiten)
+  const wfSrc = FIT ? fs.readFileSync(WFP, "utf8").replace(/^export /gm, "") : "";
+  await T.js(`(async () => {
+    window.__e2eWF = ${FIT ? `(() => { ${wfSrc}\n return { fitWords, atomize }; })()` : "null"};
+    const st = document.createElement("style");
+    st.id = "e2e-words";
+    const A = "#mirage-immersive .m-im-lyrics-inner.e2e-words", ALL = [A, A + " *", A + " *::before", A + " *::after"];
+    st.textContent = ${JSON.stringify(fontCss)}
+      + ALL.join(",") + "{ transition: none !important }"
+      + ALL.map((x) => x.replace(".e2e-words", ".e2e-words.e2e-wfreeze")).join(",") + "{ animation: none !important; transform: none !important; rotate: none !important; translate: none !important; scale: none !important }"
+      // (echte Zeilen: die Textfläche selbst bleibt verschoben, nur Zeilen und Wörter stehen still)
+      + ["#mirage-immersive .m-im-lyrics.e2e-wfreeze .m-im-line", "#mirage-immersive .m-im-lyrics.e2e-wfreeze .m-im-line *"].join(",") + "{ transition: none !important; animation: none !important; transform: none !important; rotate: none !important; translate: none !important; scale: none !important }"
+      + "#mirage-immersive .m-im-lyrics.e2e-wordson > .m-im-lyrics-inner:not(.e2e-words) { display: none }";
+    document.head.append(st);
+    const want = [["700", "Outfit"], ["700", "Oswald"], ["700", "Fredoka"], ["700", "Playfair Display"], ["italic 700", "Playfair Display"], ["700", "JetBrains Mono"], ["500", "Unbounded"], ["400", "Permanent Marker"]];
+    await Promise.all(want.map(([w, f]) => document.fonts.load(w + ' 40px "' + f + '"', "AaЯ").catch(() => [])));
+    // Prüfung einer Zeile → { words, fitted, squeezed, split: [], out: [], cjk: [] }. Zeile mit Wörtern (.m-w): je Wort
+    // (Silben ohne Leerzeichen dazwischen zusammen); ohne: jedes Wort des Texts ab ATOM Zeichen
+    const CJK = /[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}\\p{Script=Thai}]/u, ATOM = ${ATOM};
+    const rowsOf = (rs) => {
+      let n = 0, prev = null;
+      for (const r of [...rs].sort((a, b) => a.top - b.top)) {
+        if (!prev || r.top > prev.top + 0.5 * Math.min(r.height, prev.height)) n++;
+        prev = r;
+      }
+      return n;
+    };
+    const textRects = (node, a, b) => {
+      const r = document.createRange();
+      if (a == null) r.selectNodeContents(node);
+      else (r.setStart(node, a), r.setEnd(node, b));
+      return [...r.getClientRects()].filter((q) => q.width > 0.5 && q.height > 0.5);
+    };
+    window.__e2eWordCheck = (ln, where) => {
+      const res = { words: 0, fitted: 0, squeezed: 0, split: [], out: [], cjk: [], floor: [] };
+      const cs = getComputedStyle(ln);
+      let lr = ln.getBoundingClientRect();
+      // Zeile so breit wie ihr Inhalt (fit-content: Hintergrundgesang, ♪) und schmaler als die Spalte: ihr Kasten IST
+      // das Wort, es hat Platz bis an den Rand der Spalte – dagegen messen
+      const col = ln.parentElement, pr = col.getBoundingClientRect(), ps = getComputedStyle(col);
+      if (lr.width < pr.width - (parseFloat(ps.paddingLeft) || 0) - (parseFloat(ps.paddingRight) || 0) - 4) lr = { left: pr.left + (parseFloat(ps.paddingLeft) || 0), right: pr.right - (parseFloat(ps.paddingRight) || 0) };
+      const L0 = lr.left + (parseFloat(cs.paddingLeft) || 0) - 1.5, R0 = lr.right - (parseFloat(cs.paddingRight) || 0) + 1.5;
+      const inside = (rs) => rs.every((q) => q.left >= L0 && q.right <= R0);
+      const off = (rs) => { const l = Math.max(0, ...rs.map((q) => L0 - q.left)), r = Math.max(0, ...rs.map((q) => q.right - R0)); return (l > r ? "links " + l.toFixed(1) : "rechts " + r.toFixed(1)); };
+      const units = [];
+      const ws = [...ln.querySelectorAll(".m-w")];
+      if (!ws.length) {
+        // jedes lange Wort des Texts (vor dem Einpassen ohne eigenes Element); Übersetzung und Lautschrift zählen nicht
+        const tw = document.createTreeWalker(ln, NodeFilter.SHOW_TEXT);
+        for (let n; (n = tw.nextNode()); ) {
+          if (n.parentElement.closest(".m-im-tr, .m-im-rom, .m-im-cin")) continue;
+          for (const m of n.data.matchAll(/\\S+/gu)) if ([...m[0]].length >= ATOM) units.push({ tx: m[0], rects: textRects(n, m.index, m.index + m[0].length), cjk: CJK.test(m[0]) });
+        }
+      }
+      let grp = null;
+      for (const w of ws) {
+        if (w.classList.contains("is-wsq")) res.squeezed++;
+        if (w.style.getPropertyValue("--pwfit")) res.fitted++;
+        const chs = w.querySelectorAll(".m-ch");
+        // (Flächen des Texts, nicht der Elemente: Wörter und Buchstaben des verspielten Stils haben links und rechts
+        // Polster als Malfläche, das ein negativer Rand fürs Layout aufhebt)
+        const rects = chs.length ? [...chs].flatMap((c) => textRects(c)) : textRects(w);
+        grp ||= { tx: "", rects: [], cjk: false, sq: false };
+        grp.tx += w.textContent;
+        grp.rects.push(...rects);
+        grp.cjk ||= w.classList.contains("is-wb") || CJK.test(w.textContent);
+        grp.sq ||= w.classList.contains("is-wsq");
+        grp.f ||= w.style.getPropertyValue("--pwfit");
+        // Silben ohne Leerzeichen dazwischen: zusammen ein Wort
+        const nx = w.nextSibling, joined = nx?.nodeType === 3 ? nx.data === "\\u2060" && nx.nextSibling?.classList?.contains("m-w") : nx?.classList?.contains("m-w");
+        if (!joined) (units.push(grp), (grp = null));
+      }
+      if (grp) units.push(grp);
+      for (const u of units) {
+        if (!u.rects.length) continue;
+        res.words++;
+        if (u.cjk) {
+          if (!inside(u.rects)) res.cjk.push("„" + u.tx.slice(0, 16) + "“ ragt " + off(u.rects) + " px aus der Zeile" + where);
+          continue;
+        }
+        const rows = rowsOf(u.rects);
+        if (rows > 1) res.split.push("„" + u.tx + "“ in " + rows + " Reihen" + where);
+        // (schon auf der kleinsten Größe und enger gesetzt: darf als Letztes sichtbar überstehen – gezählt, kein Fehler)
+        if (!inside(u.rects)) res[u.sq ? "floor" : "out"].push("„" + u.tx + "“ ragt " + off(u.rects) + " px aus der Zeile" + (u.f ? " (Faktor " + u.f + ")" : "") + where);
+      }
+      return res;
+    };
+    return 1;
+  })()`);
+  // keep: diese Zeile aktiv in die Mitte stellen und stehen lassen (fürs Bild, mit Bewegung)
+  const measure = (list, level, keep, lsz = 1) => T.js(`(async () => {
+    const im = document.getElementById("mirage-immersive"), box = im.querySelector(".m-im-lyrics");
+    window.__e2eWords?.undo();
+    const had = { p: box.classList.contains("is-playful"), q: im.classList.contains("is-plyr"), s: box.classList.contains("is-lv-subtle"), w: box.classList.contains("is-lv-wild"), z: im.style.getPropertyValue("--m-lyr-size") };
+    // Textgröße der Einstellung (70 … 150 %)
+    im.style.setProperty("--m-lyr-size", String(${lsz}));
+    const level = ${JSON.stringify(level)}, playful = !["plain", "normal"].includes(level), KEEP = ${JSON.stringify(keep ?? null)}, WF = window.__e2eWF, ATOM = ${ATOM};
+    box.classList.toggle("is-playful", playful);
+    im.classList.toggle("is-plyr", playful);
+    box.classList.toggle("is-lv-subtle", level === "subtle");
+    box.classList.toggle("is-lv-wild", level === "wild");
+    box.classList.add("e2e-wordson");
+    const inner = document.createElement("div");
+    inner.className = "m-im-lyrics-inner e2e-words e2e-wfreeze";
+    const LIST = ${JSON.stringify(list)};
+    const els = LIST.map((s) => {
+      const d = document.createElement("div");
+      d.dir = "auto";
+      if (level === "plain") {
+        // normaler Stil ohne Karaoke: die Zeile als Text (wie immersive.js, ohne einzelne Wörter)
+        d.className = "m-im-line";
+        d.textContent = s.text;
+        WF?.atomize(d);
+      } else {
+        d.className = playful ? s.cls : s.cls.split(" ").filter((c) => !/^is-(t|p|f|k|l)-/.test(c) && c !== "is-pk").join(" ");
+        d.style.cssText = playful ? s.style : "";
+        d.innerHTML = s.html;
+        // normaler Stil (Karaoke): Wörter ohne die Zerlegung des verspielten Stils
+        if (!playful) d.querySelectorAll(".m-w").forEach((w) => (w.querySelector(".m-ch") && (w.textContent = w.textContent), (w.className = w.className.split(" ").filter((c) => !/^is-(t|p|f|k|l|c)-/.test(c) && !["is-split", "is-cg", "is-pt", "is-echo", "is-caret"].includes(c)).join(" ")), w.removeAttribute("style")));
+      }
+      inner.append(d);
+      return d;
+    });
+    box.append(inner);
+    const undo = () => {
+      inner.remove();
+      box.classList.remove("e2e-wordson");
+      box.classList.toggle("is-playful", had.p);
+      im.classList.toggle("is-plyr", had.q);
+      box.classList.toggle("is-lv-subtle", had.s);
+      box.classList.toggle("is-lv-wild", had.w);
+      im.style.setProperty("--m-lyr-size", had.z);
+      delete window.__e2eWords;
+    };
+    window.__e2eWords = { undo };
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await frame();
+    // einpassen wie immersive.js (nach dem Aufbau, im frischen Layout)
+    WF?.fitWords(els, "e2e");
+    await frame();
+    const setActive = (i) => els.forEach((e, k) => {
+      e.classList.toggle("is-active", k === i);
+      e.classList.toggle("is-past", k < i);
+      e.style.setProperty("--d", Math.min(Math.abs(k - Math.max(i, 0)), 6));
+    });
+    const bad = { split: [], out: [], cjk: [], floor: [] };
+    let words = 0, squeezed = 0, fitted = 0;
+    const where = (i, state) => " – „" + LIST[i].text.slice(0, 40) + "“ " + ((els[i].className.match(/is-t-[a-z]+/) || [""])[0]) + " [" + state + "]";
+    const check = (i, state) => {
+      const r = window.__e2eWordCheck(els[i], where(i, state));
+      words += r.words;
+      if (state === "ruhend") (fitted += r.fitted), (squeezed += r.squeezed);
+      for (const k of Object.keys(bad)) bad[k].push(...r[k]);
+    };
+    setActive(-1);
+    await frame();
+    for (let i = 0; i < els.length; i++) check(i, "ruhend");
+    for (let i = 0; i < els.length; i++) {
+      setActive(i);
+      check(i, "aktiv");
+    }
+    const out = { words, squeezed, fitted, n: els.length, split: bad.split, out: bad.out, cjk: bad.cjk, floor: bad.floor };
+    if (KEEP != null) {
+      setActive(KEEP);
+      els[KEEP].querySelectorAll(".m-w").forEach((w) => (w.classList.add("is-sung"), w.style.setProperty("--p", 1)));
+      inner.classList.remove("e2e-wfreeze");
+      inner.style.transform = "translateY(" + Math.round(box.clientHeight * 0.45 - els[KEEP].offsetTop - els[KEEP].offsetHeight / 2) + "px)";
+      return out;
+    }
+    undo();
+    return out;
+  })()`);
+  const total = { split: 0, out: 0, cjk: 0 }, fails = [], byLevel = {}, floor = [];
+  let words = 0, squeezed = 0, fitted = 0;
+  try {
+    for (const [w, h] of (process.env.E2E_WORDS_SIZES || "820x620,1600x900,2560x1400,640x560").split(",").map((x) => x.split("x").map(Number))) {
+      T.win.setContentSize(w, h);
+      await wait(500);
+      for (const m of ["lyrics", "mix", "party"]) {
+        await toMode(m);
+        await wait(300);
+        const sum = { split: 0, out: 0, cjk: 0 };
+        for (const level of ["plain", "normal", "subtle", "playful", "wild"]) {
+          for (const [name, song, extra] of songs) {
+            // (Handschrift-Songs nur im verspielten Stil; der kleinste Fenster nur mit dem gemeldeten Fall)
+            if (extra.hand && !["subtle", "playful", "wild"].includes(level) && name !== "words") continue;
+            if (w < 800 && !name.startsWith("words")) continue;
+            // (E2E_WORDS_SONGS=words,rows: nur diese Songs)
+            if (process.env.E2E_WORDS_SONGS && !process.env.E2E_WORDS_SONGS.split(",").includes(name)) continue;
+            // (der gemeldete Fall in acht Saaten: andere Inszenierungen, Bögen und Fächer aus Buchstaben)
+            // (und mit der größten Textgröße der Einstellung, 150 %)
+            for (const [seed, lsz] of (name.startsWith("words") && !["plain", "normal"].includes(level) ? [..."abcdefgh"] : ["a"]).flatMap((x) => (name.startsWith("words") ? [[x, 1], [x, 1.5]] : [[x, 1]]))) {
+              const list = lineSpecs(M, song, ["plain", "normal"].includes(level) ? "playful" : level, name + seed, { ...extra, wf: WF });
+              const r = await measure(list, level, null, lsz);
+              words += r.words;
+              squeezed += r.squeezed;
+              floor.push(...r.floor.map((b) => `${w}×${h} ${m} ${level}/${name}${seed}${lsz !== 1 ? "@" + lsz * 100 + "%" : ""}: ${b}`));
+              fitted += r.fitted;
+              for (const k of Object.keys(total)) {
+                sum[k] += r[k].length;
+                total[k] += r[k].length;
+                byLevel[k + " " + level] = (byLevel[k + " " + level] || 0) + r[k].length;
+                for (const b of r[k]) fails.push(`${w}×${h} ${m} ${level}/${name}${seed}${lsz !== 1 ? "@" + lsz * 100 + "%" : ""} ${k}: ${b}`);
+              }
+            }
+          }
+        }
+        console.log(`  wörter ${w}×${h} ${m}: zerteilt ${sum.split}, über den Rand ${sum.out}, CJK über den Rand ${sum.cjk}`);
+        // Bilder des gemeldeten Falls: Party (und Liedtext), verspielt, Akustik – die Zeile mit „(Iridescent)“
+        if (SHOTS && (w === 1600 || w === 820) && m !== "mix") {
+          const song = songs[0][1];
+          // (E2E_WORDS_SHOT=<Saat>:<Zeile>,… wählt die Bilder; sonst Saat a, Zeilen 0, 1 und 5)
+          for (const [seed, at] of (process.env.E2E_WORDS_SHOT || "a:0,a:1,a:5").split(",").map((x) => x.split(":")).map(([a, b]) => [a, Number(b)])) {
+            await measure(lineSpecs(M, song, "playful", "words" + seed, { ...songs[0][2], wf: WF }), "playful", at);
+            await wait(1600);
+            await T.shot(path.join(SHOTS, `words-${FIT ? "fit" : "old"}-${w}-${m}-${seed}${at}.png`));
+          }
+          await T.js(`window.__e2eWords?.undo(); 1`);
+        }
+      }
+    }
+  } finally {
+    await T.js(`window.__e2eWords?.undo(); document.getElementById("e2e-words")?.remove(); delete window.__e2eWF; 1`).catch(() => {});
+    T.win.setContentSize(1280, 800);
+    await wait(300);
+  }
+  // ---- echte Zeilen: derselbe Text als Song im echten Theme – immersive.js baut die Zeilen, passt nach dem Aufbau, dem
+  // Zeilenwechsel, einer neuen Fenstergröße, Ansicht oder einem Stilwechsel ein. Normaler Stil (Karaoke) und verspielt
+  // (Taste V), je drei aktive Stellen; gemessen werden die Zeilen, die in der Textfläche stehen
+  const real = { split: 0, out: 0, cjk: 0 }, realFails = [];
+  let realWords = 0, realFitted = 0, realChecks = 0;
+  // (auch ohne Einpassen: mit E2E_THEME/E2E_CSS = theme.js und user.css des alten Stands misst das den alten Stand)
+  {
+    const song = wordSong();
+    const lineSel = `${IM} .m-im-lyrics > .m-im-lyrics-inner:not(.m-im-lyrics-ghost) > .m-im-line`;
+    const playfulNow = () => T.js(`!!document.querySelector("${IM} .m-im-lyrics")?.classList.contains("is-playful")`);
+    const setPlayful = async (on) => {
+      if ((await playfulNow()) !== on) {
+        await T.js(`__sp.press("KeyV"); 1`);
+        await until(async () => (await playfulNow()) === on, 3000, "wörter: Taste V schaltet den Stil");
+      }
+      if (on) await until(() => T.js(`document.querySelectorAll("${lineSel}[class*='is-t-']").length > 0`), 6000 * SLOW, "wörter: verspielter Stil gemalt");
+      await wait(600);
+    };
+    try {
+      await T.js(`window.__e2eLyrics = ${JSON.stringify(song.lines.map((l) => ({ startTimeMs: String(l.t), words: l.text })))}; __sp.playSpecial("words"); 1`);
+      await until(() => T.js(`document.querySelectorAll("${lineSel}").length === ${song.lines.length} && !!document.querySelector("${lineSel} .m-w")`), 10000 * SLOW, "wörter: Liedtext des Test-Songs (mit Karaoke-Wörtern)");
+      for (const [w, h] of (process.env.E2E_WORDS_SIZES || "820x620,1600x900,2560x1400,640x560").split(",").map((x) => x.split("x").map(Number))) {
+        T.win.setContentSize(w, h);
+        await wait(600);
+        for (const m of ["lyrics", "mix", "party"]) {
+          await toMode(m);
+          for (const style of ["normal", "playful"]) {
+            await setPlayful(style === "playful");
+            for (const at of [0, 4, 9]) {
+              await T.js(`Spicetify.Player.seek(${song.lines[at].t + 300}); 1`);
+              await wait(1300);
+              const r = await T.js(`(() => {
+                const box = document.querySelector("${IM} .m-im-lyrics"), br = box.getBoundingClientRect();
+                const out = { words: 0, fitted: 0, split: [], out: [], cjk: [], floor: [] };
+                box.classList.add("e2e-wfreeze");
+                for (const ln of document.querySelectorAll(${JSON.stringify(lineSel)})) {
+                  const r = ln.getBoundingClientRect();
+                  if (r.bottom < br.top || r.top > br.bottom || !r.height) continue;
+                  const x = window.__e2eWordCheck(ln, " – „" + ln.textContent.slice(0, 40) + "“ [echt ${style}, aktiv ${at}]");
+                  out.words += x.words;
+                  out.fitted += x.fitted;
+                  for (const k of ["split", "out", "cjk", "floor"]) out[k].push(...x[k]);
+                }
+                box.classList.remove("e2e-wfreeze");
+                return out;
+              })()`);
+              realChecks++;
+              realWords += r.words;
+              realFitted += r.fitted;
+              floor.push(...r.floor.map((b) => `${w}×${h} ${m} echt: ${b}`));
+              for (const k of Object.keys(real)) {
+                real[k] += r[k].length;
+                for (const b of r[k]) realFails.push(`${w}×${h} ${m} echt ${k}: ${b}`);
+              }
+              // Bild des gemeldeten Falls im echten Theme: Party, verspielt, „(Iridescent)“ unter der aktiven Zeile
+              if (SHOTS && at === 0 && (w === 1600 || w === 820) && m !== "mix") (await wait(900), await T.shot(path.join(SHOTS, `words-real-${w}-${m}-${style}.png`)));
+            }
+          }
+          console.log(`  wörter echt ${w}×${h} ${m}: zerteilt ${real.split}, über den Rand ${real.out}, CJK ${real.cjk} (bisher)`);
+        }
+      }
+    } finally {
+      await T.js(`delete window.__e2eLyrics; 1`).catch(() => {});
+      T.win.setContentSize(1280, 800);
+      await wait(300);
+    }
+    console.log(`  wörter echt: ${realChecks} Stellen, ${realWords} Wörter in der Textfläche, eingepasst ${realFitted} – zerteilt ${real.split}, über den Rand ${real.out}, CJK über den Rand ${real.cjk}`);
+    if (realFails.length) console.log("    " + realFails.slice(0, 30).join("\n    "));
+    for (const k of Object.keys(total)) total[k] += real[k];
+    fails.push(...realFails);
+  }
+  const all = total.split + total.out + total.cjk;
+  console.log(`  wörter: ${words} Wörter gemessen (${songs.length} Songs × 5 Stile × 3 Ansichten × 4 Fenstergrößen, ruhend und aktiv; Einpassen ${FIT ? "an" : "AUS"}) – zerteilt ${total.split}, über den Rand ${total.out}, CJK über den Rand ${total.cjk}; eingepasst ${fitted}, davon enger gesetzt ${squeezed}; auf der kleinsten Größe und enger gesetzt noch überstehend (erlaubt, sichtbar statt abgeschnitten): ${floor.length}`);
+  if (floor.length) console.log("    " + floor.slice(0, 12).join("\n    "));
+  if (all) {
+    console.log("    nach Stil: " + Object.entries(byLevel).filter(([, n]) => n).map(([k, n]) => k + " ×" + n).join(" · "));
+    const byWord = {};
+    for (const f of fails) {
+      const x = /(split|out|cjk): „([^“]*)“/.exec(f);
+      if (x) byWord[x[1] + " " + x[2]] = (byWord[x[1] + " " + x[2]] || 0) + 1;
+    }
+    console.log("    nach Wort: " + Object.entries(byWord).sort((a, b) => b[1] - a[1]).map(([k, n]) => k + " ×" + n).join(" · "));
+    for (const x of ["(Iridescent)", "Iridescent"]) {
+      const one = fails.filter((f) => f.includes("„" + x + "“ in"));
+      if (one.length) console.log(`    ${x}: ` + one.slice(0, 12).join("\n      "));
+    }
+    console.log("    " + fails.slice(0, process.env.E2E_WORDS === "report" ? 600 : 40).join("\n    "));
+  }
+  if (process.env.E2E_WORDS !== "report") ok(!all, `wörter: ${all} Funde (zerteilt ${total.split}, über den Rand ${total.out}, CJK ${total.cjk}):\n    ` + fails.slice(0, 12).join("\n    "));
+}
+CASES.push(["lyric-words", lyricWords]);
+
 // Selbsttest des zweiten Versuchs: E2E_SELFTEST=1 E2E_ONLY=selftest-flaky,selftest-fail npm run test:games
 // (erwartet: selftest-flaky „[flaky: passed on retry]“, selftest-fail FEHLER, Ende mit Code 1)
 if (process.env.E2E_SELFTEST) {
@@ -5226,7 +5580,7 @@ app.whenReady().then(async () => {
     map["broker.hivemq.com"] = brokers[0].port;
     map["broker.emqx.io"] = brokers[1].port;
   }
-  const theme = fs.readFileSync(process.env.E2E_THEME || path.join(ROOT, "Mirage", "theme.js"), "utf8"), css = fs.readFileSync(path.join(ROOT, "Mirage", "user.css"), "utf8");
+  const theme = fs.readFileSync(process.env.E2E_THEME || path.join(ROOT, "Mirage", "theme.js"), "utf8"), css = fs.readFileSync(process.env.E2E_CSS || path.join(ROOT, "Mirage", "user.css"), "utf8");
   const fake = fs.readFileSync(path.join(__dirname, "fake-spotify.js"), "utf8");
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>
 <div class="Root__main-view" id="main-view" style="position:fixed;inset:0 0 90px 280px;overflow:auto"><div style="height:260px"></div><div role="grid"></div></div>
