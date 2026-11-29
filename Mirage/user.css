@@ -1625,9 +1625,10 @@ textarea::selection,
 }
 #mirage-immersive .m-im-line {
   margin: 0 0 0.5em;
-  /* Zeilenhöhe 1,2: bei 1,16 berührte eine Unterlänge („g“, „y“) den Umlaut der Reihe darunter („Ü“) – gemessen
-     1–2 px Überdeckung in umbrochenen Zeilen (e2e „playful-ink“) */
-  font: 800 clamp(24px, 3vw, 48px)/1.2 var(--m-font);
+  /* Zeilenhöhe 1,24: bei 1,16 berührte eine Unterlänge („g“, „y“) den Umlaut der Reihe darunter („Ü“) – gemessen
+     1–2 px Überdeckung in umbrochenen Zeilen (e2e „playful-ink“); bei 1,2 blieb dazwischen unter 1 px Luft, die Reihen
+     wirkten zusammengestoßen (e2e „playful-rows“ verlangt mindestens 2 % der Schriftgröße) */
+  font: 800 clamp(24px, 3vw, 48px)/1.24 var(--m-font);
   letter-spacing: -0.03em;
   color: rgba(255, 255, 255, 0.3);
   cursor: pointer;
@@ -1823,7 +1824,9 @@ textarea::selection,
   /* wächst von der Mitte aus: je Seite die Hälfte der Vergrößerung (mit Nachfedern) */
   padding: 0 calc((var(--m-act) - 1) * 70%);
   transform-origin: center;
-  font-size: calc(clamp(28px, 3.4vw, 58px) * var(--m-lyr-size, 1) * var(--m-uk, 1));
+  /* --pfit (immersive.js, fitLine): eine Zeile, die aktiv höher wäre als der deckende Bereich der Maske, steht kleiner –
+     nie ragt ein Teil einer Reihe in den Ausblend-Rand */
+  font-size: calc(clamp(28px, 3.4vw, 58px) * var(--m-lyr-size, 1) * var(--m-uk, 1) * var(--pfit, 1));
   opacity: calc(0.55 - var(--d, 0) * 0.2);
 }
 #mirage-immersive[data-mode="party"] .m-im-line.is-active {
@@ -6490,10 +6493,8 @@ html:not(.mirage-playing) #mirage-immersive .m-jam-p {
   padding-block: 0.1em 0.26em;
   margin-block: -0.1em -0.26em;
 }
-/* kursiv gesetzte Zeilen: die Spitze des letzten Buchstabens ragt über das Wort hinaus – etwas echter Platz rechts */
-#mirage-immersive.is-karaoke .m-im-lyrics.is-playful .m-im-line:is(.is-p-bridge, .is-t-tilt) .m-w {
-  padding-inline-end: 0.12em;
-}
+/* (kursiv gesetzte Zeilen: das Polster für überstehende Spitzen hat seit 1.35 jedes Wort des verspielten Stils –
+   Block „1.35 Liedtext“, Malfläche der Wörter) */
 
 /* ==========================================================================
    BIBLIOTHEK: Tempo/Tonart-Pille und Dubletten-Fenster (library.js)
@@ -8602,7 +8603,7 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
    Deckkraft und Größe gleiten weiter – sie erbt niemand. (Einzeln gesetzt statt „transition“: Überblendungen stehen
    sonst nur im Bewegungs-Block.) */
 #mirage-immersive .m-im-lyrics.is-playful .m-im-line {
-  font-size: calc(clamp(24px, 3vw, 48px) * var(--m-lyr-size, 1) * var(--m-uk, 1) * var(--m-ps, 1) * var(--pfs, 1) * var(--prz, 1));
+  font-size: calc(clamp(24px, 3vw, 48px) * var(--m-lyr-size, 1) * var(--m-uk, 1) * var(--m-ps, 1) * var(--pfs, 1) * var(--prz, 1) * var(--pfit, 1));
   font-weight: 700;
   /* umbrochene Zeilen gleichmäßig verteilen: kein einzelnes (womöglich riesiges) Wort allein auf der letzten Reihe */
   text-wrap: balance;
@@ -8614,7 +8615,7 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
    wird höchstens so groß, dass sie (zwei Reihen, aktiv vergrößert, mit Reserve fürs Kippen) im deckenden Bereich
    der Maske Platz hat – Container-Einheiten der Höhe (cqh) statt Abschneiden */
 #mirage-immersive[data-mode="party"] .m-im-lyrics.is-playful .m-im-line {
-  font-size: min(calc(clamp(28px, 3.4vw, 58px) * var(--m-lyr-size, 1) * var(--m-uk, 1) * max(1, var(--m-ps, 1)) * var(--pfs, 1) * var(--prz, 1)), calc(var(--pcap, 17cqh) * var(--pfs, 1)));
+  font-size: calc(min(calc(clamp(28px, 3.4vw, 58px) * var(--m-lyr-size, 1) * var(--m-uk, 1) * max(1, var(--m-ps, 1)) * var(--pfs, 1) * var(--prz, 1)), calc(var(--pcap, 17cqh) * var(--pfs, 1))) * var(--pfit, 1));
 }
 /* … und so groß wie im normalen Stil, wo die Zeile kurz genug ist: die Obergrenze aus der Höhe richtet sich nach der
    Länge (is-p-len1: eine Reihe, is-p-len2: höchstens zwei – lyricstyle.js schätzt sie aus den Zeichen). Lange Zeilen
@@ -9331,37 +9332,43 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
    mit dem Wort. Die Deckkraft ist schon nach drei Vierteln voll (lesbar vor dem Einsatz). Danach (ab dem Einsatz) nur noch Akzente und Wortbilder, die im Ruhezustand beginnen.
    Animiert werden nur transform/translate/scale/rotate und opacity. */
 @media (prefers-reduced-motion: no-preference) {
+  /* [1.35] Wer wartet, steht schon an seinem Platz: der Wartezustand ist der Ruhezustand, nur blasser (nie unter 40 %:
+     man liest voraus). Kein wartendes Wort und kein wartender Buchstabe ist verschoben, gedreht oder verzerrt – so liegt
+     nichts auf seinem Nachbarn oder in der Reihe darüber/darunter, solange es stehen bleibt (vorher standen wartende
+     Wörter sekundenlang in ihrer Auftritts-Lage: übereinander, gespiegelt, in der Nachbar-Reihe; e2e „playful-rows“).
+     Der Auftritt selbst ist eine Animation (m-p-in) ab .is-sung: von der Auftritts-Lage (--wx … --wt, --wo) in den
+     Ruhezustand, Dauer --pl – genau auf dem Einsatz gelandet. Nur die Deckkraft gleitet zwischen Warten und Ruhe. */
   html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line:is(.is-active, .is-pnext) .m-w,
   html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line:is(.is-active, .is-pnext) .m-ch {
     transform-origin: var(--wog, center 70%);
-    transition:
-      translate calc(var(--pl, 160ms) - var(--ld, 0ms)) var(--pez, ease-out) var(--ld, 0ms),
-      rotate calc(var(--pl, 160ms) - var(--ld, 0ms)) var(--pez, ease-out) var(--ld, 0ms),
-      scale calc(var(--pl, 160ms) - var(--ld, 0ms)) var(--pez, ease-out) var(--ld, 0ms),
-      transform calc(var(--pl, 160ms) - var(--ld, 0ms)) var(--pez, ease-out) var(--ld, 0ms),
-      opacity calc((var(--pl, 160ms) - var(--ld, 0ms)) * 0.75) ease-out var(--ld, 0ms);
+    transition: opacity 0.2s ease-out;
   }
-  /* Wartezustand */
+  /* Wartezustand: nur die Deckkraft */
   html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line:is(.is-active, .is-pnext) .m-w:not(.is-sung),
   html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line:is(.is-active, .is-pnext) .m-w:not(.is-sung) .m-ch {
-    /* senkrecht begrenzt: ein wartendes Wort ragt nie in die Zeile darüber (die abgehende bzw. die aktive) */
-    translate: var(--wx, 0em) clamp(-0.2em, var(--wy, 0em), 0.2em);
-    rotate: var(--wr, 0deg);
-    scale: var(--ws, 1);
-    opacity: calc(var(--wo, 1) * var(--psop, 1));
-    transform: var(--wt, none);
+    opacity: calc(max(var(--wo, 1), 0.4) * var(--psop, 1));
   }
-  /* die nächste Zeile wartet nur nach unten versetzt (nie über die aktive geschoben) */
-  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-pnext:not(.is-active) .m-w:not(.is-sung),
-  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-pnext:not(.is-active) .m-w:not(.is-sung) .m-ch {
-    translate: var(--wx, 0em) clamp(0em, var(--wy, 0em), 0.2em);
-  }
-  /* nach dem Einsatz: Akzent (ab dem Einsatz), gehaltener Ton, Wortbild (nach der Landung) */
+  /* nach dem Einsatz: Auftritt (endet auf dem Einsatz), Akzent (ab dem Einsatz), gehaltener Ton, Wortbild (nach der Landung) */
   html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line:is(.is-active, .is-pnext) .m-w {
-    animation: var(--pe, none), var(--ph, none), var(--pq, none);
+    animation: var(--pin, none), var(--pe, none), var(--ph, none), var(--pq, none);
   }
   html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line:is(.is-active, .is-pnext) .m-w.is-sung {
+    --pin: m-p-in var(--pl, 160ms) var(--pez, ease-out) backwards;
     --pe: var(--pac, none) var(--pad, 400ms) ease-out var(--pl, 0ms) var(--pai, 1);
+  }
+  /* Buchstaben gestaffelt (--ld): jeder beginnt später und landet mit dem Wort (bis dahin hält er, fast durchsichtig,
+     seine Auftritts-Lage – höchstens die halbe Landedauer) */
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line:is(.is-active, .is-pnext) .m-w.is-sung .m-ch {
+    animation: m-p-in calc(var(--pl, 160ms) - var(--ld, 0ms)) var(--pez, ease-out) var(--ld, 0ms) backwards;
+  }
+  /* [1.35] gehaltener Ton: dehnt sich vom linken Rand aus nach rechts (die Regel oben setzte den Drehpunkt aller Wörter der
+     aktiven Zeile in die Mitte – das gedehnte Wort schob sich so auch nach links auf seinen Vorgänger) und nur so weit,
+     wie die Lücke zum nächsten Wort reicht (--phx aus lyricstyle.js) */
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-active .m-w.is-p-held {
+    transform-origin: left 70%;
+  }
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-active:dir(rtl) .m-w.is-p-held {
+    transform-origin: right 70%;
   }
   html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-active .m-w.is-p-held.is-sung {
     /* (--phn: lang gehaltene Töne schwingen nach dem Dehnen wie ein Vibrato nach – m-p-vib, lyricstyle.js) */
@@ -9578,12 +9585,26 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
   --pli: 8;
   --pna: 1.25;
 }
+/* Auftritt eines Worts oder Buchstabens: aus seiner Auftritts-Lage (lyricdeck.js) in den Ruhezustand. Senkrecht
+   begrenzt: es ragt auch unterwegs nie weit in die Reihe darüber oder darunter. Deckkraft nach drei Vierteln voll. */
+@keyframes m-p-in {
+  from {
+    translate: var(--wx, 0em) clamp(-0.2em, var(--wy, 0em), 0.2em);
+    rotate: var(--wr, 0deg);
+    scale: var(--ws, 1);
+    transform: var(--wt, none);
+    opacity: calc(var(--wo, 1) * var(--psop, 1));
+  }
+  75% {
+    opacity: var(--psop, 1);
+  }
+}
 @keyframes m-p-hold {
   from {
     scale: 1;
   }
   to {
-    scale: 1.13 1;
+    scale: var(--phx, 1.13) 1;
   }
 }
 /* lang gehaltener Ton: dehnt sich wie m-p-hold und schwingt dann sanft nach (Höhe ±4 %) – endet gedehnt und ruhig */
@@ -9592,22 +9613,22 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
     scale: 1;
   }
   30% {
-    scale: 1.13 1;
+    scale: var(--phx, 1.13) 1;
   }
   44% {
-    scale: 1.13 1.04;
+    scale: var(--phx, 1.13) 1.04;
   }
   58% {
-    scale: 1.13 0.97;
+    scale: var(--phx, 1.13) 0.97;
   }
   72% {
-    scale: 1.13 1.035;
+    scale: var(--phx, 1.13) 1.035;
   }
   86% {
-    scale: 1.13 0.98;
+    scale: var(--phx, 1.13) 0.98;
   }
   100% {
-    scale: 1.13 1;
+    scale: var(--phx, 1.13) 1;
   }
 }
 @keyframes m-p-bounce {
@@ -10662,6 +10683,20 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
 /* gehaltenes Wort in der Serifenschrift der Handschrift: kursiv (Ballade, Soul) */
 #mirage-immersive .m-im-lyrics.is-playful .m-w.is-p-ital {
   font-style: italic;
+}
+
+/* Malfläche der Wörter: Karaoke-Füllung und Farbverläufe malen den Text über den Hintergrund des Worts
+   (background-clip: text) – gemalt wird nur innerhalb seiner Fläche. Was darüber hinausragt (kursive Spitzen der
+   schrägen Handschriften und der Bridge, Pinselschrift, f/j/y), blieb leer: das Wortende sah gerade abgeschnitten aus.
+   Darum hat jedes Wort (und jeder Buchstabe eines zerlegten Worts) links und rechts Polster, das ein gleich großer
+   negativer Rand fürs Layout wieder aufhebt – wie oben und unten schon. Maß: kursives f/y am Wortende ragt bis 0,3 em nach rechts,
+   kursives j am Wortanfang bis 0,2 em nach links (je in der Größe des Worts). Gemessen im e2e-Fall „playful-clip“ (Bildvergleich).
+   (Polster und Rand heben sich auf: auch der Kasten der kleinen Zeile in Klammern, der sich nach seinem Inhalt
+   richtet, bleibt so breit wie zuvor.) */
+#mirage-immersive .m-im-lyrics.is-playful .m-im-words .m-w,
+#mirage-immersive .m-im-lyrics.is-playful .m-im-words .m-w .m-ch {
+  padding-inline: 0.22em 0.36em;
+  margin-inline: -0.22em -0.36em;
 }
 
 /* Mitsing-Hilfe (singalong.js). Die nächste Zeile hellt früher auf – nur Farbe und Deckkraft, kein Maß ändert sich */

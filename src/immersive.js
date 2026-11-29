@@ -2365,6 +2365,28 @@ Probe-FX: ${pfx}`;
     return c - lyrGeo.mid[i];
   }
 
+  // [1.35] Ganze Reihen: eine Zeile, die aktiv (vergrößert) höher wäre als der deckende Bereich der Maske (Party und
+  // verspielter Stil: lange Zeilen in zwei, drei Reihen mit groß gesetzten Wörtern), ragte mit einem Teil ihrer Reihen
+  // in den Ausblend-Rand. Sie wird einmal je Fenstergröße und Ansicht gemessen und so viel kleiner gesetzt (--pfit,
+  // nie unter die Hälfte), dass sie ganz hineinpasst. Gemessen wird im Bild nach dem Zeilenwechsel (Layout ist frisch).
+  // → true, wenn sich die Größe geändert hat
+  function fitLine(ln) {
+    if (!ln || !q.lyrics) return false;
+    const party = el.dataset.mode === "party";
+    const key = innerWidth + "x" + innerHeight + el.dataset.mode + (q.lyrics.classList.contains("is-playful") ? "p" : "") + cfg.lyrSize;
+    if (ln.__fit === key) return false;
+    // (andere Fenstergröße oder Ansicht: die alte Verkleinerung gilt nicht mehr – beim nächsten Mal frisch messen)
+    if (ln.__fit) {
+      ln.__fit = "";
+      ln.style.removeProperty("--pfit");
+      return true;
+    }
+    ln.__fit = key;
+    const band = q.lyrics.clientHeight * 0.62, h = ln.offsetHeight * (party ? 1.12 : 1.05);
+    if (!(band > 40) || h <= band) return false;
+    ln.style.setProperty("--pfit", Math.max(0.5, band / h).toFixed(3));
+    return true;
+  }
   // Liedtext im nächsten Bild ausrichten – wer zuerst zeichnet (frame oder dieser Rückruf), richtet aus.
   // how = "snap": sofort an die Stelle · "glide": von der jetzigen Stelle weitergleiten · after: danach ausführen
   let lyrSnap = null;
@@ -2459,6 +2481,15 @@ Probe-FX: ${pfx}`;
         const want = i;
         requestAnimationFrame(() => {
           if (active !== want || !cur.isConnected) return;
+          // [1.35] passt die Zeile (und die nächste, solange sie noch wartet) aktiv ganz in den deckenden Bereich? Sonst
+          // kleiner setzen (--pfit) und im nächsten Bild mit der neuen Höhe ausrichten
+          const shrunk = fitLine(cur);
+          fitLine(lines[want + 1]);
+          if (shrunk) {
+            return void requestAnimationFrame(() => {
+              if (active === want && cur.isConnected) q.inner.style.transform = `translateY(${lyrScrollY(lines, want, true)}px)`;
+            });
+          }
           // wuchs die Zeile, hat der ResizeObserver den Merkzettel schon verworfen: frisch messen (Layout ist sauber)
           const y2 = lyrScrollY(lines, want, !lyrGeo || Math.abs(cur.offsetHeight - (lyrGeo.hh[want] || 0)) > 1);
           if (Math.abs(y2 - y) > 1) q.inner.style.transform = `translateY(${y2}px)`;
