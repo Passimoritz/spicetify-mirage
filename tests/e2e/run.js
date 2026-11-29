@@ -2572,6 +2572,9 @@ const vizPrint = () => T.js(`(() => {
   return h + ":" + lit;
 })()`);
 async function vizStyles() {
+  // nicht darauf bauen, dass ein Fall davor die Ebene offen gelassen hat (in CI laufen die Fälle in Teilen)
+  if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  await until(() => T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`), 4000, "viz: Ebene offen");
   await toMode("viz");
   for (const [key, label] of [["wavefield", "Wellenfeld"], ["coverdust", "Cover-Partikel"]]) {
     await pickViz(label);
