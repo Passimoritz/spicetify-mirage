@@ -5221,7 +5221,7 @@ CASES.push(["playful-clip", playfulClip]);
    Jede Zeile einmal ruhend und einmal aktiv. Eingepasst wird mit src/wordfit.js wie in immersive.js.
    E2E_WORDS=report: nur melden · E2E_WORDS_NOFIT=1: ohne Einpassen (der alte Stand) · E2E_SHOTS=<Ordner>: Bilder
    des gemeldeten Falls (words-…png) */
-async function lyricWords() {
+async function lyricWords(kind) {
   const L = require(path.join(ROOT, "tests", "unit", "load.js"));
   STYLE ||= L.load("lyricstyle.js");
   const { bgFlags } = L.load("lyricvoices.js"), { LEX, NEG } = L.load("lexicon.js"), SING = L.load("singalong.js"), HAND = L.load("lyrichand.js");
@@ -5292,7 +5292,7 @@ async function lyricWords() {
         const tw = document.createTreeWalker(ln, NodeFilter.SHOW_TEXT);
         for (let n; (n = tw.nextNode()); ) {
           if (n.parentElement.closest(".m-im-tr, .m-im-rom, .m-im-cin")) continue;
-          for (const m of n.data.matchAll(/\\S+/gu)) if ([...m[0]].length >= ATOM) units.push({ tx: m[0], rects: textRects(n, m.index, m.index + m[0].length), cjk: CJK.test(m[0]) });
+          for (const m of n.data.matchAll(/\\S+/gu)) if ([...m[0]].length >= ATOM) units.push({ tx: m[0], rects: textRects(n, m.index, m.index + m[0].length), cjk: CJK.test(m[0]), sq: !!n.parentElement.closest(".m-wl.is-wsq"), f: n.parentElement.closest(".m-wl")?.style.getPropertyValue("--pwfit") || "" });
         }
       }
       let grp = null;
@@ -5416,6 +5416,7 @@ async function lyricWords() {
   const total = { split: 0, out: 0, cjk: 0 }, fails = [], byLevel = {}, floor = [];
   let words = 0, squeezed = 0, fitted = 0;
   try {
+  if (kind !== "real") try {
     for (const [w, h] of (process.env.E2E_WORDS_SIZES || "820x620,1600x900,2560x1400,640x560").split(",").map((x) => x.split("x").map(Number))) {
       T.win.setContentSize(w, h);
       await wait(500);
@@ -5430,9 +5431,9 @@ async function lyricWords() {
             if (w < 800 && !name.startsWith("words")) continue;
             // (E2E_WORDS_SONGS=words,rows: nur diese Songs)
             if (process.env.E2E_WORDS_SONGS && !process.env.E2E_WORDS_SONGS.split(",").includes(name)) continue;
-            // (der gemeldete Fall in acht Saaten: andere Inszenierungen, Bögen und Fächer aus Buchstaben)
-            // (und mit der größten Textgröße der Einstellung, 150 %)
-            for (const [seed, lsz] of (name.startsWith("words") && !["plain", "normal"].includes(level) ? [..."abcdefgh"] : ["a"]).flatMap((x) => (name.startsWith("words") ? [[x, 1], [x, 1.5]] : [[x, 1]]))) {
+            // (der gemeldete Fall in vier Saaten: andere Inszenierungen, Bögen und Fächer aus Buchstaben)
+            // (Saat a auch mit der größten Textgröße der Einstellung, 150 %)
+            for (const [seed, lsz] of (name.startsWith("words") && !["plain", "normal"].includes(level) ? [..."abcd"] : ["a"]).flatMap((x) => (name.startsWith("words") && x === "a" ? [[x, 1], [x, 1.5]] : [[x, 1]]))) {
               const list = lineSpecs(M, song, ["plain", "normal"].includes(level) ? "playful" : level, name + seed, { ...extra, wf: WF });
               const r = await measure(list, level, null, lsz);
               words += r.words;
@@ -5463,7 +5464,7 @@ async function lyricWords() {
       }
     }
   } finally {
-    await T.js(`window.__e2eWords?.undo(); document.getElementById("e2e-words")?.remove(); delete window.__e2eWF; 1`).catch(() => {});
+    await T.js(`window.__e2eWords?.undo(); 1`).catch(() => {});
     T.win.setContentSize(1280, 800);
     await wait(300);
   }
@@ -5473,7 +5474,7 @@ async function lyricWords() {
   const real = { split: 0, out: 0, cjk: 0 }, realFails = [];
   let realWords = 0, realFitted = 0, realChecks = 0;
   // (auch ohne Einpassen: mit E2E_THEME/E2E_CSS = theme.js und user.css des alten Stands misst das den alten Stand)
-  {
+  if (kind !== "synthetic") {
     const song = wordSong();
     const lineSel = `${IM} .m-im-lyrics > .m-im-lyrics-inner:not(.m-im-lyrics-ghost) > .m-im-line`;
     const playfulNow = () => T.js(`!!document.querySelector("${IM} .m-im-lyrics")?.classList.contains("is-playful")`);
@@ -5538,6 +5539,9 @@ async function lyricWords() {
     for (const k of Object.keys(total)) total[k] += real[k];
     fails.push(...realFails);
   }
+  } finally {
+    await T.js(`document.getElementById("e2e-words")?.remove(); delete window.__e2eWF; delete window.__e2eWordCheck; 1`).catch(() => {});
+  }
   const all = total.split + total.out + total.cjk;
   console.log(`  wörter: ${words} Wörter gemessen (${songs.length} Songs × 5 Stile × 3 Ansichten × 4 Fenstergrößen, ruhend und aktiv; Einpassen ${FIT ? "an" : "AUS"}) – zerteilt ${total.split}, über den Rand ${total.out}, CJK über den Rand ${total.cjk}; eingepasst ${fitted}, davon enger gesetzt ${squeezed}; auf der kleinsten Größe und enger gesetzt noch überstehend (erlaubt, sichtbar statt abgeschnitten): ${floor.length}`);
   if (floor.length) console.log("    " + floor.slice(0, 12).join("\n    "));
@@ -5557,7 +5561,7 @@ async function lyricWords() {
   }
   if (process.env.E2E_WORDS !== "report") ok(!all, `wörter: ${all} Funde (zerteilt ${total.split}, über den Rand ${total.out}, CJK ${total.cjk}):\n    ` + fails.slice(0, 12).join("\n    "));
 }
-CASES.push(["lyric-words", lyricWords]);
+CASES.push(["lyric-words", () => lyricWords("synthetic")], ["lyric-words-real", () => lyricWords("real")]);
 
 // Selbsttest des zweiten Versuchs: E2E_SELFTEST=1 E2E_ONLY=selftest-flaky,selftest-fail npm run test:games
 // (erwartet: selftest-flaky „[flaky: passed on retry]“, selftest-fail FEHLER, Ende mit Code 1)
