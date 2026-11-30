@@ -1033,18 +1033,80 @@ function createVenue(mkCanvas) {
   const fx = { jets: [], flames: [], rockets: [], sparks: [], confetti: [], streamers: [], strobe: 0, beat: -1, bar: 0, barId: -1, confAt: -99 };
   const GOLD = [255, 214, 120], WHITE = [255, 255, 255];
   // Konfetti-Kanonen: zwei Fontänen von den Bühnenecken, die Schnipsel taumeln langsam herab; dazu Luftschlangen von oben
-  function confetti(pal, big, few) {
+  function confetti(pal, big, few, deep) {
     // Songfarben kräftig gesättigt und aufgehellt, dazu Gold und Weiß – sonst verschwimmen sie mit dem Licht
     const pop = (c) => { const m = Math.max(...c, 1); return c.map((v) => Math.round(clamp(((v - m * 0.45) / (m * 0.55)) * 255, 0, 255))); };
-    const n = Math.round((big ? 220 : 140) * (few ? 0.5 : 1)), cols = [pop(pal[0]), pop(pal[1]), pop(pal[2]), GOLD, WHITE];
+    const n = Math.round((big ? 220 : 140) * (few ? 0.5 : 1) * (deep ? 0.55 : 1)), cols = [pop(pal[0]), pop(pal[1]), pop(pal[2]), GOLD, WHITE];
     for (let k = 0; k < n && fx.confetti.length < 420; k++) {
       const side = k % 2 ? 1 : -1;
+      if (deep) {
+        // 3D: aus mehreren Kanonen über die ganze Breite, jedes Stück in seiner Tiefe (z: 0 fern … 1 ganz nah)
+        const z = Math.random() ** 1.6;
+        fx.confetti.push({
+          x: vw * (0.06 + 0.88 * Math.random()), y: vh * (0.9 + Math.random() * 0.15), vx: (Math.random() - 0.5) * vh * 0.5, vy: -vh * (1.05 + Math.random() * 0.75),
+          r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 10, w: (9 + Math.random() * 6) * (vh / 720), h: (5 + Math.random() * 3) * (vh / 720), ph: Math.random() * 6.3, c: cols[k % cols.length], a: 1, z,
+        });
+        continue;
+      }
       fx.confetti.push({
         x: vw * (side < 0 ? 0.12 : 0.88), y: vh * 0.98, vx: -side * vh * (0.12 + Math.random() * 0.45), vy: -vh * (1.25 + Math.random() * 0.6),
         r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 14, w: (9 + Math.random() * 8) * (vh / 720), h: (5 + Math.random() * 4) * (vh / 720), ph: Math.random() * 6.3, c: cols[k % cols.length], a: 1,
       });
     }
     for (let k = 0; k < (few ? 6 : 12); k++) fx.streamers.push({ x: Math.random() * vw, y: -vh * Math.random() * 0.4, vy: vh * (0.12 + Math.random() * 0.08), len: vh * (0.16 + Math.random() * 0.14), ph: Math.random() * 6.3, c: cols[k % cols.length], a: 1 });
+  }
+  // Konfetti der 3D-Tiefe: nah groß und weich (vorgezeichnet unscharf), fern klein und scharf; zieht mit der Kamera
+  // je nach Tiefe; Folie blitzt kurz auf, wenn ein Stück sich ins Licht dreht; schnelle Stücke ziehen einen Schweif
+  const confSoft = new Map(), NOVIEW = { x: 0, y: 0, z: 0 };
+  function confSprite(c, lv) {
+    const key = c.join(",") + ":" + lv;
+    let cv = confSoft.get(key);
+    if (cv) return cv;
+    if (confSoft.size > 48) confSoft.clear();
+    const W = 64, H = 44, b = lv > 1 ? 5 : 2.2;
+    cv = makeCanvas(W, H);
+    [cv.width, cv.height] = [W, H];
+    const x = cv.getContext("2d");
+    x.filter = `blur(${b}px)`;
+    x.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+    x.fillRect(W / 2 - 16, H / 2 - 9, 32, 18);
+    x.filter = "none";
+    confSoft.set(key, cv);
+    return cv;
+  }
+  function deepPiece(ctx, st, c, flip, w, h) {
+    const v = st.view || NOVIEW, z = c.z, d = 0.4 + z * 1.5;
+    // Lage im Bild: wie eine Ebene der Tiefe d (Versatz und Heranfahren um die Mitte am unteren Rand)
+    const S = 1 + Math.max(-0.4, v.z || 0) * TZ * d, ox = -(v.x || 0) * vw * TX * (d - FOCUS), oy = -(v.y || 0) * vh * TY * (1 - d);
+    const sc = (0.5 + z * z * 2.6) * S, px = vw / 2 + (c.x - vw / 2) * S + ox, py = vh + (c.y - vh) * S + oy;
+    const A = clamp(c.a, 0, 1), co = Math.cos(c.r), si = Math.sin(c.r), W = w * sc, H = h * sc;
+    const lv = z > 0.8 ? 2 : z > 0.55 ? 1 : 0;
+    // Schweif: schnelle Stücke (im Aufstieg) mit zwei blassen Kopien entlang der Bahn
+    const sp = Math.hypot(c.vx, c.vy);
+    const draw = (x, y, a) => {
+      ctx.globalAlpha = a;
+      ctx.setTransform(co, si, -si, co, x, y);
+      if (lv) ctx.drawImage(confSprite(c.c, lv), -W, -H, W * 2, H * 2);
+      else ctx.fillRect(-W / 2, -H / 2, W, H);
+    };
+    ctx.fillStyle = `rgb(${c.c[0]},${c.c[1]},${c.c[2]})`;
+    // dreht es sich von der Kante weg, wird es heller; nah (unscharf) etwas durchscheinend
+    const base = A * (0.45 + 0.55 * flip) * (lv === 2 ? 0.7 : 1);
+    if (sp > vh * 0.35) {
+      const k = sc * S * 0.014;
+      draw(px - c.vx * k, py - c.vy * k, base * 0.3);
+      draw(px - c.vx * k * 0.5, py - c.vy * k * 0.5, base * 0.45);
+    }
+    draw(px, py, base);
+    // Folie im Licht: kurzer Glanz, wenn die Fläche zur Bühne zeigt
+    if (flip > 0.9) {
+      const q = ((flip - 0.9) / 0.1) ** 2, r = Math.max(W, H) * 1.3;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = clamp(A * q * (0.55 + (st.px?.accent || 0) * 0.45) * (st.noFlash ? 0.4 : 1), 0, 1);
+      ctx.drawImage(glowSprite(WHITE), px - r, py - r, r * 2, r * 2);
+      ctx.globalCompositeOperation = "source-over";
+    }
   }
   function drawFx(ctx, st, v, px, pal, dpr) {
     const dt = st.dt, key = px.key;
@@ -1059,13 +1121,13 @@ function createVenue(mkCanvas) {
     // Konfetti im letzten Refrain: auf dem ersten Taktanfang des Finales und auf seinem Drop (höchstens alle 6 s)
     if (st.fx && !px.blackout && !v.calm && px.finale && (px.dropHit || (barStart && fx.confAt < 0)) && st.t - fx.confAt > 6) {
       fx.confAt = st.t;
-      confetti(pal, big, st.quality < 1 || v.decor === "fairy");
+      confetti(pal, big, st.quality < 1 || v.decor === "fairy", !!st.view);
     }
     if (!px.finale && st.t - fx.confAt > 30) fx.confAt = -99;
     // Konfetti-Kanone auf Knopfdruck (Taste C / Knopf oben) – überall außer im Wohnzimmer
     if (st.confetti && st.confetti !== fx.confManual) {
       fx.confManual = st.confetti;
-      if (v.decor !== "fairy") confetti(pal, big, st.quality < 1);
+      if (v.decor !== "fairy") confetti(pal, big, st.quality < 1, !!st.view);
     }
     if (st.fx && !px.blackout && v.decor !== "fairy" && !v.calm) {
       // Drop: immer. Danach und in der Spitze eines Refrains: auf jedem zweiten Taktanfang, nicht jedes Mal
@@ -1153,6 +1215,10 @@ function createVenue(mkCanvas) {
         c.x += (c.vx + Math.sin(c.ph) * vh * 0.05) * dt;
         c.y += c.vy * dt;
         const flip = Math.abs(Math.cos(c.ph * 1.3)), w = c.w * (0.3 + 0.7 * flip), h = c.h;
+        if (c.z !== undefined) {
+          deepPiece(ctx, st, c, flip, w, h);
+          continue;
+        }
         ctx.globalAlpha = clamp(c.a, 0, 1) * (0.55 + 0.45 * flip);
         ctx.fillStyle = `rgb(${c.c[0]},${c.c[1]},${c.c[2]})`;
         const co = Math.cos(c.r), si = Math.sin(c.r);

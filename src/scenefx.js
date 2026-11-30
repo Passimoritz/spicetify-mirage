@@ -523,8 +523,10 @@ function createSceneFx(glowSprite, flashCap) {
     },
     // Eiskristalle wachsen aus den Ecken
     ice(ctx, c, a, age, st, nf) {
+      // Eisblumen aus den Ecken: kein Drahtgitter – jeder Zweig als weicher Schein, darin ein feiner heller Kern
+      // (drei Striche übereinander, außen breit und blass)
       const col = colOf(c, "ice", st.pal), g = smooth(age / 1.5), L0 = vh * 0.3 * g;
-      stroke(ctx, col, a * (nf ? 0.08 : 0.5), 1.6 * S);
+      const trace = () => {
       ctx.beginPath();
       for (let k = 0; k < 4; k++) {
         const ox = k % 2 ? vw : 0, oy = k > 1 ? vh : 0, a0 = Math.atan2(vh / 2 - oy, vw / 2 - ox);
@@ -542,7 +544,13 @@ function createSceneFx(glowSprite, flashCap) {
           }
         }
       }
-      ctx.stroke();
+      };
+      ctx.lineCap = "round";
+      for (const [w, k] of [[9, 0.07], [3.6, 0.16], [1.1, 0.42]]) {
+        stroke(ctx, col, a * k * (nf ? 0.12 : 1), w * S);
+        trace();
+        ctx.stroke();
+      }
       for (let k = 0; k < 4; k++) glow(ctx, col, k % 2 ? vw : 0, k > 1 ? vh : 0, vh * 0.25 * g, a * 0.25);
     },
     // Feuerwand am Boden (low: kleines Lagerfeuer in der Mitte)

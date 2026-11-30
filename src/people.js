@@ -11,16 +11,16 @@
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Maße der Vorlagen (Figur, Arm); Kopfmitte der Figur bei (HX, HY)
-const PW = 384, PH = 512, HX = 192, HY = 170, AW = 110, AH = 400;
+const PW = 384, PH = 512, HX = 192, HY = 170, AW = 160, AH = 400;
 // Figuren: Haar/Kopfbedeckung, Kopfdrehung (−1 … 1, schräg von hinten), Kragen, Schulterbreite, Arm (Art, Seite)
 const FIGS = [
   { hair: "short", turn: 0.45, collar: "hood", build: 1.04, arm: "phone", side: 1 },
   { hair: "long", turn: -0.3, collar: "jacket", build: 0.92, arm: "hand", side: -1 },
-  { hair: "curly", turn: 0.2, collar: "tee", build: 1, arm: "fist", side: 1 },
+  { hair: "curly", turn: 0.2, collar: "tee", build: 1, arm: "horns", side: 1 },
   { hair: "bun", turn: -0.5, collar: "jacket", build: 0.9, arm: "phone", side: -1 },
   { hair: "cap", turn: 0.35, collar: "hood", build: 1.08, arm: "hand", side: 1 },
   { hair: "beanie", turn: -0.1, collar: "tee", build: 1.02, arm: "phone", side: 1 },
-  { hair: "ponytail", turn: 0.55, collar: "tee", build: 0.9, arm: "fist", side: -1 },
+  { hair: "ponytail", turn: 0.55, collar: "tee", build: 0.9, arm: "horns", side: -1 },
   { hair: "hood", turn: -0.2, collar: "none", build: 1.06, arm: "hand", side: 1 },
 ];
 
@@ -222,62 +222,69 @@ function createPeople(makeCanvas, glowSprite) {
       });
     }
   }
-  // Arm (von unten bis zur Hand): Unterarm, Hand und je nach Art Handy, offene Hand oder Faust
+  // Arm (von der Schulter bis zur Hand): Oberarm schräg nach außen bis zum Ellbogen (weiches Gelenk), Unterarm
+  // zurück nach innen bis zum Handgelenk, beide zur Hand hin schmaler; Hand je nach Art mit Handy, offen oder mit
+  // der Rock-Geste (Zeige- und kleiner Finger hoch)
   function paintArm(x, kind) {
     x.fillStyle = x.strokeStyle = "#fff";
     x.lineJoin = x.lineCap = "round";
-    const cx = AW / 2;
-    x.beginPath();
-    // Oberarm (unten, breiter) bis zum Ellbogen, dann der schmalere Unterarm zum Handgelenk
-    x.beginPath();
-    x.moveTo(cx - 10, AH);
-    x.quadraticCurveTo(cx - 30, 330, cx - 22, 272);
-    x.quadraticCurveTo(cx - 16, 210, cx - 13, 150);
-    x.lineTo(cx + 13, 150);
-    x.quadraticCurveTo(cx + 18, 215, cx + 16, 268);
-    x.quadraticCurveTo(cx + 22, 330, cx + 34, AH);
-    x.fill();
-    if (kind === "phone") {
-      // Hand hält das Handy hoch (Rückseite zu uns, das Display zur Bühne – es leuchtet über den Rand)
-      x.save();
-      x.translate(cx + 2, 78);
-      x.rotate(0.08);
+    const cx = AW / 2, S = [cx + 16, AH + 6], E = [cx + 40, 250], Wr = [cx - 2, 142];
+    // ein Glied: Trapez von p (halbe Breite w0) nach q (w1), Gelenke rund
+    const limb = (p, q, w0, w1) => {
+      const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
       x.beginPath();
-      x.roundRect ? x.roundRect(-22, -52, 44, 90, 7) : x.rect(-22, -52, 44, 90);
+      x.moveTo(p[0] + nx * w0, p[1] + ny * w0);
+      x.quadraticCurveTo((p[0] + q[0]) / 2 + nx * (w0 + w1) * 0.58, (p[1] + q[1]) / 2 + ny * (w0 + w1) * 0.58, q[0] + nx * w1, q[1] + ny * w1);
+      x.lineTo(q[0] - nx * w1, q[1] - ny * w1);
+      x.quadraticCurveTo((p[0] + q[0]) / 2 - nx * (w0 + w1) * 0.5, (p[1] + q[1]) / 2 - ny * (w0 + w1) * 0.5, p[0] - nx * w0, p[1] - ny * w0);
+      x.fill();
+      x.beginPath();
+      x.arc(q[0], q[1], w1, 0, Math.PI * 2);
+      x.fill();
+    };
+    limb(S, E, 25, 17);
+    limb(E, Wr, 17, 12.5);
+    const finger = (x0, y0, x1, y1, w) => {
+      x.lineWidth = w;
+      x.beginPath();
+      x.moveTo(x0, y0);
+      x.lineTo(x1, y1);
+      x.stroke();
+    };
+    if (kind === "phone") {
+      // Handy hochkant (Rückseite zu uns, das Display zur Bühne – es leuchtet über den Rand), die Finger um die Kante
+      x.save();
+      x.translate(cx + 1, 74);
+      x.rotate(0.1);
+      x.beginPath();
+      x.roundRect ? x.roundRect(-20, -42, 40, 80, 6) : x.rect(-20, -42, 40, 80);
       x.fill();
       x.restore();
       x.beginPath();
-      x.ellipse(cx, 128, 23, 30, 0, 0, Math.PI * 2);
+      x.ellipse(cx - 2, 122, 18, 23, 0.1, 0, Math.PI * 2);
       x.fill();
-      x.lineWidth = 9;
-      x.beginPath();
-      x.moveTo(cx + 18, 120);
-      x.lineTo(cx + 25, 92);
-      x.stroke();
+      for (const y of [84, 96, 108]) finger(cx - 16, y + 8, cx - 25, y, 8.5);
+      finger(cx + 14, 118, cx + 24, 88, 9);
     } else if (kind === "hand") {
-      // offene Hand: Handfläche und gespreizte Finger
+      // offene Hand (winkt): Handfläche, vier gespreizte Finger, Daumen zur Seite
       x.beginPath();
-      x.ellipse(cx, 120, 25, 30, 0, 0, Math.PI * 2);
+      x.ellipse(cx - 2, 114, 19, 23, 0, 0, Math.PI * 2);
       x.fill();
-      x.lineWidth = 10;
-      for (const [a, l] of [[-0.35, 46], [-0.12, 54], [0.1, 52], [0.32, 44]]) {
-        x.beginPath();
-        x.moveTo(cx + Math.sin(a) * 20, 104);
-        x.lineTo(cx + Math.sin(a) * (20 + l), 104 - Math.cos(a) * l);
-        x.stroke();
+      for (const [dx, a, l, w] of [[-12, -0.3, 38, 8], [-4, -0.1, 46, 8.5], [5, 0.08, 44, 8.5], [13, 0.27, 36, 7.5]]) {
+        finger(cx + dx, 98, cx + dx + Math.sin(a) * l, 98 - Math.cos(a) * l, w);
       }
-      x.beginPath();
-      x.moveTo(cx - 20, 126);
-      x.lineTo(cx - 44, 104);
-      x.stroke();
+      finger(cx - 16, 120, cx - 36, 96, 9);
     } else {
-      // Faust
+      // Rock-Geste: Fingerknöchel, Zeige- und kleiner Finger hoch, Mittel- und Ringfinger eingeklappt, Daumen davor
       x.beginPath();
-      x.ellipse(cx, 118, 27, 32, 0, 0, Math.PI * 2);
+      x.roundRect ? x.roundRect(cx - 22, 92, 42, 44, 13) : x.rect(cx - 22, 92, 42, 44);
       x.fill();
       x.beginPath();
-      x.ellipse(cx + 4, 92, 24, 14, 0.1, 0, Math.PI * 2);
+      x.ellipse(cx - 1, 92, 13, 8, 0, 0, Math.PI * 2);
       x.fill();
+      finger(cx - 15, 96, cx - 21, 46, 9);
+      finger(cx + 14, 98, cx + 22, 58, 8);
+      finger(cx - 17, 112, cx + 3, 104, 9);
     }
   }
   // aus einer Maske (und der Haar-Maske) Körper und Saum in drei Schärfestufen
@@ -295,8 +302,8 @@ function createPeople(makeCanvas, glowSprite) {
     const body = blurred(mask, 0.8), bx = body.getContext("2d");
     bx.globalCompositeOperation = "source-in";
     const g = bx.createLinearGradient(0, H * 0.15, W * 0.3, H);
-    g.addColorStop(0, "rgb(5,4,10)");
-    g.addColorStop(1, "rgb(14,12,22)");
+    g.addColorStop(0, "rgb(2,2,5)");
+    g.addColorStop(1, "rgb(7,6,12)");
     bx.fillStyle = g;
     bx.fillRect(0, 0, W, H);
     bx.globalCompositeOperation = "source-over";
@@ -378,7 +385,8 @@ function createPeople(makeCanvas, glowSprite) {
       const A = arm(F.arm)[p.lv], ka = k * 1.05, top = PH * (0.7 - s.a * 0.74), sx = HX + F.side * 118 * F.build;
       ctx.save();
       ctx.translate(sx * k, top * k + AH * ka);
-      ctx.rotate(F.side * (0.34 - s.a * 0.14));
+      ctx.rotate(F.side * (0.12 - s.a * 0.08));
+      if (F.side < 0) ctx.scale(-1, 1);
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = m;
       ctx.drawImage(A.body, -AW * ka / 2, -AH * ka, AW * ka, AH * ka);
@@ -398,7 +406,7 @@ function createPeople(makeCanvas, glowSprite) {
     ctx.drawImage(L.body, 0, 0, PW * k, PH * k);
     ctx.globalCompositeOperation = "lighter";
     // (unscharf: das Licht verteilt sich, der Saum wird schwächer)
-    ctx.globalAlpha = clamp(I * m * (1 - p.lv * 0.34), 0, 1);
+    ctx.globalAlpha = clamp(I * m * (p.lv ? (p.lv > 1 ? 0.28 : 0.45) : 1), 0, 1);
     ctx.drawImage(tinted(L, c), 0, 0, PW * k, PH * k);
     // Dunst vor den nahen (unscharfen) Figuren: ein zarter Schleier in der Bühnenfarbe
     if (p.lv > 0) {
