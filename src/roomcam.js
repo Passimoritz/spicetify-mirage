@@ -6,25 +6,26 @@
 // im Bild und Nahes zieht vorbei – das liest sich als Raum), y = Höhe (+ oben: man sieht über die Köpfe, hintere
 // Reihen rücken auseinander), z = näher (+) / weiter (−), r = Neigung (rad, höchstens 1,5°). In Ruhe ist alles 0.
 // Die Musik führt wie ein Kameramann: je Abschnitt EINE ruhige Fahrt (Strophe: seitlich, Refrain: Kran oder Bogen,
-// Break: zurück), weich an- und auslaufend, dazwischen steht sie (mit einem Hauch Handkamera). Der Aufbau fährt
+// Break: zurück), weich an- und auslaufend, dazwischen steht sie still. Der Aufbau fährt
 // langsam heran, der Drop schwingt von oben über die Menge nach vorn, das Outro hebt sich wie ein Kran.
 // Wer zieht (Maus, Finger, Stift), fährt selbst: seitlich und in der Höhe, mit Schwung, begrenzt; Rad = näher/weiter;
 // Doppelklick = zurück. Nach 6 s ohne Eingabe übernimmt wieder die Musik. Ruhe/weniger Bewegung: keine Fahrten der
-// Musik, keine Handkamera – nur, was man selbst tut.
+// Musik – nur, was man selbst tut.
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // weich an- und auslaufen (ohne Ruck: erste und zweite Ableitung an den Enden 0)
 const ease = (x) => { const t = clamp(x, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 // Fahrten je Abschnitt: Ziel [x, y, z] und Dauer (s)
+// (deutlich, aber ruhig: eine Fahrt dauert 5–8 s und steht dann bis zum nächsten Abschnitt)
 const MOVES = {
-  verse: [[[-0.75, 0.1, 0.05], 9], [[0.75, 0.1, 0.05], 9], [[0, -0.35, 0.1], 8]],
-  pre: [[[0, 0.15, 0.35], 8]],
-  chorus: [[[0.6, 0.55, 0.15], 7], [[-0.6, 0.55, 0.15], 7], [[0, 0.75, -0.1], 7]],
-  drop: [[[0.5, 0.2, 0.3], 6], [[-0.5, 0.2, 0.3], 6]],
-  break: [[[0, 0.25, -0.35], 9]],
-  bridge: [[[-0.5, -0.25, 0], 9], [[0.5, -0.25, 0], 9]],
-  intro: [[[0, 0.2, -0.2], 10]],
-  outro: [[[0, 0.9, -0.3], 16]],
+  verse: [[[-0.9, 0.1, 0.05], 6], [[0.9, 0.1, 0.05], 6], [[0, -0.45, 0.1], 6]],
+  pre: [[[0, 0.2, 0.45], 6]],
+  chorus: [[[0.7, 0.65, 0.15], 6], [[-0.7, 0.65, 0.15], 6], [[0, 0.85, -0.1], 6]],
+  drop: [[[0.6, 0.2, 0.35], 5], [[-0.6, 0.2, 0.35], 5]],
+  break: [[[0, 0.3, -0.35], 7]],
+  bridge: [[[-0.6, -0.3, 0], 7], [[0.6, -0.3, 0], 7]],
+  intro: [[[0, 0.25, -0.2], 7]],
+  outro: [[[0, 0.95, -0.3], 8]],
 };
 const LIM = { x: 1, yLo: -0.7, yHi: 0.9, zLo: -0.5, zHi: 0.9, back: 6000, roll: (1.5 * Math.PI) / 180 };
 
@@ -67,7 +68,8 @@ function createRoomCam() {
   function update(dt, now, px, still) {
     a.t += dt;
     const kind = px?.kind || "";
-    if (still) {
+    // (a.freeze: Prüfung – die Musik fährt nicht, für Bilder in der Ruhelage)
+    if (still || a.freeze) {
       [a.cx, a.cy, a.cz, a.swoop] = [0, 0, 0, -1];
       a.kind = kind;
     } else {
@@ -91,16 +93,17 @@ function createRoomCam() {
     let x = a.cx, y = a.cy, z = a.cz;
     if (a.swoop >= 0) {
       // Drop: von oben über die Menge nach vorn und hinunter, mit einem Bogen zur Seite (4,5 s)
-      a.swoop += dt / 4.5;
+      a.swoop += dt / 5;
       if (a.swoop >= 1) {
         a.swoop = -1;
         // danach dort bleiben, wo der Schwung endet (die nächste Fahrt beginnt hier)
         [a.fx, a.fy, a.fz, a.tx, a.ty, a.tz, a.t0, a.dur] = [x + 0.35, y - 0.1, z + 0.35, x + 0.35, y - 0.1, z + 0.35, a.t, 1];
       } else {
-        const s = ease(a.swoop), arc = Math.sin(a.swoop * Math.PI);
-        y += (1 - s) * 0.9 * Math.min(1, a.swoop * 6) - 0.1 * s;
-        z += 0.35 * s + 0.2 * arc;
-        x += 0.35 * s + 0.25 * arc;
+        // erst hinauf und etwas zurück (1,2 s), dann in einem Zug über die Köpfe nach vorn und hinunter, mit Bogen
+        const up = ease(a.swoop / 0.24), fly = ease((a.swoop - 0.24) / 0.76), arc = Math.sin(fly * Math.PI);
+        y += 0.95 * up - 1.05 * fly;
+        z += -0.2 * up + 0.55 * fly + 0.2 * arc;
+        x += 0.35 * fly + 0.3 * arc;
       }
     }
     // eigene Fahrt mit Schwung; nach 6 s (oder Doppelklick) zurück
@@ -128,18 +131,14 @@ function createRoomCam() {
     view.x += (x - view.x) * k;
     view.y += (y - view.y) * k;
     view.z += (z - view.z) * k;
-    // Neigung: eine Seitfahrt legt die Kamera ein wenig in die Kurve (höchstens 1,5°); Handkamera: ein Hauch Schweben
-    // in ruhigen Teilen (nicht bei Ruhe/weniger Bewegung, nicht beim Ziehen)
+    // Neigung: eine Seitfahrt legt die Kamera ein wenig in die Kurve (höchstens 1,5°) – sonst steht sie gerade (kein
+    // Wackeln, keine Handkamera)
     const vx = dt > 0 ? (view.x - ox) / dt : 0;
-    let roll = clamp(-vx * 0.06, -LIM.roll, LIM.roll);
-    if (!still && !u.drag) {
-      const calmPart = kind === "verse" || kind === "intro" || kind === "break" || kind === "bridge" || kind === "outro" ? 1 : 0.4;
-      roll += Math.sin(a.t * 0.37) * Math.sin(a.t * 0.23 + 1) * 0.004 * calmPart;
-    }
-    view.r += (clamp(roll, -LIM.roll, LIM.roll) - view.r) * (1 - Math.exp(-dt * 3));
+    const roll = clamp(-vx * 0.06, -LIM.roll, LIM.roll);
+    view.r += (roll - view.r) * (1 - Math.exp(-dt * 3));
+    if (Math.abs(view.r) < 1e-4) view.r = 0;
     // (kleinste Reste auf 0: in Ruhe genau das gewohnte Bild)
     if (Math.abs(view.x) + Math.abs(view.y) + Math.abs(view.z) < 2e-3 && !x && !y && !z) view.x = view.y = view.z = 0;
-    if (still && Math.abs(view.r) < 1e-4) view.r = 0;
     return view;
   }
   return { update, drag, wheel, reset, user: u, auto: a, view, setDrag: (v) => (u.drag = v), userActive };

@@ -2846,6 +2846,50 @@ CASES.push(["im-resize", imResize]);
 // Ziehen auf dem Hintergrund schaut sich um, das Rad fährt heran, Doppelklick zurück; der Play-Knopf bleibt klickbar;
 // Größenwechsel; aus = keine Eingabe mehr. E2E_SHOTS=<Ordner>: sechs Orte in Ruhe, beim Ziehen links/rechts, heran
 // gezoomt und im Schwung des Drops, in 1600 × 900 und 820 × 620, dazu Kachel und Einstellung
+// 3D-Tiefe in Ruhe = flache Bühne: das echte Bühnen-Modul (src/venue.js) zeichnet in einem eigenen Fenster zweimal
+// dasselbe Bild – fester Zufall, stehende Zeit, 60 Bilder Einschwingen – einmal ohne Kamera, einmal mit der Kamera in
+// Ruhelage; die Bilder müssen gleich sein. Gegenprobe: mit gefahrener Kamera sind sie es nicht.
+async function depthRestDiff() {
+  const esbuild = require(path.join(ROOT, "node_modules", "esbuild"));
+  const code = esbuild.buildSync({ stdin: { contents: 'import { createVenue } from "./venue.js"; window.__mkVenue = createVenue;', resolveDir: path.join(ROOT, "src") }, bundle: true, format: "iife", write: false, logLevel: "silent" }).outputFiles[0].text;
+  const W = new BrowserWindow({ show: false, width: 900, height: 600, webPreferences: { offscreen: true, backgroundThrottling: false } });
+  try {
+    await W.loadURL("data:text/html,<body></body>");
+    await W.webContents.executeJavaScript(code + ";1");
+    return await W.webContents.executeJavaScript(`(() => {
+      const out = {};
+      const seed = (n) => () => ((n = (n * 1664525 + 1013904223) >>> 0) / 4294967296);
+      const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+      const pal = [[230, 80, 120], [250, 170, 90], [140, 90, 230]];
+      const run = (venue, view) => {
+        const R = Math.random;
+        Math.random = seed(42);
+        try {
+          const ven = __mkVenue(mk), cv = mk(800, 450), ctx = cv.getContext("2d");
+          for (let i = 0; i < 60; i++) {
+            ven.draw(ctx, { t: 12.5, dt: 1 / 60, vw: 800, vh: 450, dpr: 1, pal, crowdPal: pal, cx: 400, cy: 170, R: 90, venue, view,
+              px: { key: "house", P: { spot: "cross" }, spot2: "cross", sx: 1, rig: "", spread: 1, crowd: 1, accent: 0.5, kickEnv: 0.5, snareEnv: 0.3, hatEnv: 0.3, bass: 0.3, bassPulse: 0,
+                beat: 0.5, hit: false, energy: 0.8, build: 0, low: 0, drop: 0, dropHit: false, I: 0.8, spin: 0, level: 3, scene: 0, inBar: 1, barIdx: 1, phase: 0.3, beatIdx: 5,
+                finale: false, blackout: false, mt: 12.5, mb: 25, kind: "verse", tension: 0, mood: "" },
+              cues: null, fx: true, rig: true, flash: false, inst: null, strobe: false, noFlash: true, flashGo: false, cam: { s: 1, x: 0, y: 0 }, dep: { x: 0, y: 0, on: false },
+              quality: 2, qf: 1, hype: false, bpm: 120, stage: true, crowd: true, paused: false, fog: true, drones: false, song: "s", handsUp: 0, flashStorm: 0, confetti: 0, reacts: null });
+          }
+          return ctx.getImageData(0, 0, 800, 450).data;
+        } finally {
+          Math.random = R;
+        }
+      };
+      const diff = (a, b) => { let n = 0, mx = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > 2) n++; if (d > mx) mx = d; } return [n, mx]; };
+      for (const venue of ["warehouse", "club", "festival", "beach", "jazzbar", "desert", "cellar", "pub", "home", "space"]) {
+        const off = run(venue, null), rest = run(venue, { x: 0, y: 0, z: 0, r: 0 }), moved = run(venue, { x: 0.6, y: 0.3, z: 0.25, r: 0.01 });
+        out[venue] = { rest: diff(off, rest), moved: diff(off, moved) };
+      }
+      return out;
+    })()`);
+  } finally {
+    W.destroy();
+  }
+}
 async function party3d() {
   const cam = () => T.js(`(() => { const d = document.getElementById("mirage-immersive").__depth; return d ? { v: { ...d.view }, u: { x: d.user.x, y: d.user.y, z: d.user.z }, swoop: d.auto.swoop } : null; })()`);
   const shot = async (name, ms = 900) => SHOTS && (fs.mkdirSync(SHOTS, { recursive: true }), await wait(ms), await T.shot(path.join(SHOTS, name + ".png")));
@@ -2867,8 +2911,13 @@ async function party3d() {
     await T.js(`document.querySelector("${IM} .m-im-side-x")?.click(); 1`);
   };
   // freie Fläche (kein Knopf, kein Cover, keine Liedzeile) für die Maus
-  const free = () => T.js(`(() => {
-    for (const [x, y] of [[110, 400], [1170, 400], [150, 300], [1130, 300], [90, 250], [730, 250]]) {
+  // freie Fläche am linken (oder mit right am rechten) Rand: geprüft, dass dort kein Knopf, Cover, Text oder Menü liegt
+  // (sonst würde das Ziehen dort Text markieren wie in jedem Browser)
+  const free = (right) => T.js(`(() => {
+    const W = innerWidth, H = innerHeight, xs = [60, 90, 120, 150, 40], ys = [0.3, 0.4, 0.5, 0.25];
+    const pts = [];
+    for (const y of ys) for (const x of xs) pts.push([${right ? "W - x" : "x"}, Math.round(H * y)]);
+    for (const [x, y] of pts) {
       const t = document.elementFromPoint(x, y);
       if (t && !t.closest("button, a, input, label, [role=slider], [tabindex], .m-im-cover-wrap, .m-im-meta, .m-im-top, .m-im-controls, .m-im-extras, .m-im-line, .m-im-side")) return { x, y };
     }
@@ -2888,6 +2937,13 @@ async function party3d() {
   const wheel = (p, n) => T.js(`(() => { const t = document.elementFromPoint(${p.x}, ${p.y}); for (let i = 0; i < ${n}; i++) t.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true, clientX: ${p.x}, clientY: ${p.y} })); return 1; })()`);
   await toMode("party");
   ok((await storedSettings()).party3d !== true, "3d: ab Werk aus");
+  const rd = await depthRestDiff();
+  console.log("    3d Ruhe gegen flach (Werte > 2 abweichend, größte Abweichung): " + Object.entries(rd).map(([k, r]) => `${k} ${r.rest[0]}/${r.rest[1]} (gefahren ${r.moved[0]})`).join(", "));
+  for (const [k, r] of Object.entries(rd)) {
+    // (praktisch gleich: höchstens ein paar Kantenpixel einer Rundung dürfen um wenige Stufen abweichen)
+    ok(r.rest[0] <= 50 && r.rest[1] <= 8, `3d: ${k} in Ruhe wie die flache Bühne (${r.rest[0]} Werte abweichend, bis ${r.rest[1]})`);
+    ok(r.moved[0] > 2000, `3d: ${k} gefahren sichtbar anders (${r.moved[0]})`);
+  }
   try {
     await tile(!!SHOTS);
     await until(async () => { const c = await cam(); return c && Number.isFinite(c.v.x) && c; }, 5000, "3d: Kamera läuft nach dem Einschalten");
@@ -2943,7 +2999,7 @@ async function party3d() {
     const p0 = await free();
     const hold = async (dx, dy, what) => {
       // (nach links ziehen: rechts anfangen, damit die Maus im Fenster bleibt)
-      const p2 = dx < 0 ? { x: 1170, y: 400 } : p0;
+      const p2 = dx < 0 ? await free(true) : p0;
       T.wc.sendInputEvent({ type: "mouseMove", x: p2.x, y: p2.y });
       T.wc.sendInputEvent({ type: "mouseDown", x: p2.x, y: p2.y, button: "left", clickCount: 1 });
       for (let i = 1; i <= 16; i++) {
@@ -2974,7 +3030,7 @@ async function party3d() {
       const VEN = [["warehouse", "Lagerhalle"], ["club", "Club"], ["festival", "Festival"], ["beach", "Strand"], ["jazzbar", "Jazz-Bar"], ["desert", "Wüste"]];
       const pick = (process.env.E2E_3D || "").split(",").filter(Boolean);
       const pose = async (q0, dx, dy, name) => {
-        const q = dx < 0 ? { x: T.win.getContentSize()[0] - 110, y: q0.y } : q0;
+        const q = dx < 0 ? await free(true) : q0;
         T.wc.sendInputEvent({ type: "mouseMove", x: q.x, y: q.y });
         T.wc.sendInputEvent({ type: "mouseDown", x: q.x, y: q.y, button: "left", clickCount: 1 });
         for (let i = 1; i <= 14; i++) {
@@ -2992,14 +3048,16 @@ async function party3d() {
         const q = await free();
         for (const [k, l] of pick.length ? VEN.filter(([x]) => pick.includes(x)) : VEN) {
           await venue(l);
+          // (Bilder in Ruhe und beim eigenen Fahren: die Musik fährt währenddessen nicht – a.freeze, nur für die Prüfung)
+          await T.js(`document.getElementById("mirage-immersive").__depth.auto.freeze = true; 1`);
           await dbl(q);
-          await shot(`depth-${k}-${w}-rest`, 1600);
+          await shot(`depth-${k}-${w}-rest`, 2600);
           await pose(q, -Math.round(w * 0.45), 0, `depth-${k}-${w}-truckleft`);
           await pose(q, Math.round(w * 0.45), 0, `depth-${k}-${w}-truckright`);
           await pose(q, 0, Math.round(h * 0.35), `depth-${k}-${w}-high`);
           await pose(q, 0, -Math.round(h * 0.3), `depth-${k}-${w}-low`);
-          await T.js(`document.getElementById("mirage-immersive").__depth.auto.swoop = 0; 1`);
-          await shot(`depth-${k}-${w}-drop`, 1300);
+          await T.js(`(() => { const d = document.getElementById("mirage-immersive").__depth; d.auto.freeze = false; d.auto.swoop = 0; return 1; })()`);
+          await shot(`depth-${k}-${w}-drop`, 2600);
           await wait(3800);
         }
       }
