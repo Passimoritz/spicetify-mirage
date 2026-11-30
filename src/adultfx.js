@@ -31,12 +31,26 @@ const hash = (a, b) => {
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
 // Dauer je Art (s nach dem Wort); Blut: kein Bild. Fluchwörter: ein kurzer, heißer Lichtstoß (keine Zensur)
-const DUR = { gun: 1.2, rapid: 1.7, boom: 2.4, knife: 1, fight: 0.9, curse: 0.8, police: 3.4, death: 3, sex: 3.2, kiss: 2.6, smoke: 4.2, drink: 2.4, money: 3.4, devil: 3 };
+// (1.35, zweite Runde) Feuer: warmes Flackern im Dunst, aufsteigende Glut. Auto: zwei Scheinwerfer schwenken durch den
+// Dunst, ein wenig Reifenrauch am unteren Rand. Schmuck („ice“): kalte, gebrochene Glanzpunkte entlang feiner Strahlen.
+// Herz: tiefroter Rand im Herzschlag (ruhig: stehend). Lean: violetter Dunst. Stärke k (adultctx.js, 0–1) macht ein
+// Bild größer bzw. dichter – immer im Blitz-Budget und mit nur einem starken Bild zugleich.
+const DUR = { gun: 1.2, rapid: 1.7, boom: 2.4, knife: 1, fight: 0.9, curse: 0.8, police: 3.4, death: 3, sex: 3.2, kiss: 2.6, smoke: 4.2, drink: 2.4, money: 3.4, devil: 3, fire: 3.4, car: 2.6, ice: 2.8, heart: 3.8, lean: 4.4 };
 // Bewegung des Worts im verspielten Liedtext (user.css: is-adx-<art>)
-const WORD = { gun: "gun", rapid: "rapid", boom: "boom", knife: "slash", fight: "punch", police: "siren", death: "dark", sex: "heat", kiss: "heat", curse: "curse", smoke: "haze", drink: "fizz", money: "gold", devil: "dark" };
+const WORD = { gun: "gun", rapid: "rapid", boom: "boom", knife: "slash", fight: "punch", police: "siren", death: "dark", sex: "heat", kiss: "heat", curse: "curse", smoke: "haze", drink: "fizz", money: "gold", devil: "dark", fire: "ember", car: "drive", ice: "ice", heart: "pulse", lean: "lean" };
 // starke Bilder: nur eins zugleich (ein neues blendet das alte rasch aus)
-const STRONG = new Set(["gun", "rapid", "boom", "police", "death", "devil", "sex", "knife", "fight"]);
+const STRONG = new Set(["gun", "rapid", "boom", "police", "death", "devil", "sex", "knife", "fight", "car"]);
 const RED = [255, 30, 50], BLUE = [40, 90, 255], GOLD = [255, 196, 80], AMBER = [255, 160, 60], MAGENTA = [235, 20, 110], WARM = [255, 214, 160];
+const FLAME = [255, 118, 36], HEAD = [255, 242, 220], ICE = [175, 222, 255], PURPLE = [150, 60, 225], HEART = [175, 8, 34];
+// Herzschlag (72 Schläge je Minute): zwei Schläge kurz nacheinander, dann Ruhe – 0..1
+const beat = (t) => {
+  const ph = t % 0.833;
+  return Math.max(Math.exp(-ph * 16), ph > 0.2 ? 0.7 * Math.exp(-(ph - 0.2) * 16) : 0);
+};
+
+// Spotify kennzeichnet explizite Songs im Wiedergabe-Eintrag: metadata.is_explicit ist ein Text („true“), neuere
+// Fassungen geben isExplicit als Wahrheitswert
+const explicitTrack = (it) => !!it && (it.isExplicit === true || it.is_explicit === true || String(it.metadata?.is_explicit) === "true");
 
 function makeCanvas(w, h) {
   const c = document.createElement("canvas");
@@ -48,7 +62,7 @@ function makeCanvas(w, h) {
 // Ein Effekt im Pool; Felder werden bei jedem Start neu gesetzt (keine neuen Objekte je Bild)
 function blankFx() {
   return {
-    on: false, c: "", t0: 0, hit: 0, end: 0, x: 0, y: 0, tx: 0, side: 1, s: 1, seed: 0, n: 0, W: 0, H: 0,
+    on: false, c: "", t0: 0, hit: 0, end: 0, x: 0, y: 0, tx: 0, side: 1, s: 1, seed: 0, n: 0, W: 0, H: 0, k: 0,
     shots: new Float64Array(12), fired: 0, hard: 0, still: false, lite: false, col: [255, 255, 255],
     w1: null, w2: null, g1: null, g2: null, cone: null, cone2: null,
   };
@@ -119,6 +133,18 @@ function createAdultFx({ host } = {}) {
           x.fillStyle = g;
         }
         x.fillRect(0, 0, 256, 160);
+        break;
+      }
+      case "edgeB": {
+        // Licht vom unteren Rand (Feuerschein), nach oben verlöschend
+        c = makeCanvas(64, 160);
+        x = c.getContext("2d");
+        const g = x.createLinearGradient(0, 160, 0, 0);
+        g.addColorStop(0, "rgba(255,255,255,0.85)");
+        g.addColorStop(0.3, "rgba(255,255,255,0.25)");
+        g.addColorStop(0.65, "rgba(255,255,255,0)");
+        x.fillStyle = g;
+        x.fillRect(0, 0, 64, 160);
         break;
       }
       case "smoke": {
@@ -247,7 +273,7 @@ function createAdultFx({ host } = {}) {
       // n-tes Vorkommen dieses Worts in der Zeile (für die Bewegung des richtigen Wort-Elements)
       let k = 0;
       for (let q = 0; q < j; q++) if (hs[q].raw.toLowerCase() === h.raw.toLowerCase()) k++;
-      queue.push({ at, c: h.c, raw: h.raw, k, lineEl, done: 0 });
+      queue.push({ at, c: h.c, raw: h.raw, k, lineEl, done: 0, int: h.k || 0 });
     }
   }
 
@@ -276,7 +302,8 @@ function createAdultFx({ host } = {}) {
     let k = q.k, hit = null;
     for (const w of ln.querySelectorAll(".m-w")) {
       if (w.closest(".m-im-tr, .m-im-rom")) continue;
-      if (w.textContent.toLowerCase().includes(want) && k-- === 0) {
+      // (aufgelöste Zensur: das Original steht in data-adxo – adultuncensor.js)
+      if ((w.dataset.adxo || w.textContent).toLowerCase().includes(want) && k-- === 0) {
         hit = w;
         break;
       }
@@ -332,7 +359,7 @@ function createAdultFx({ host } = {}) {
     if (c === "gun" || c === "rapid") {
       for (const f of fxs) {
         if (f.on && (f.c === "gun" || f.c === "rapid") && now < f.end - 300 && f.n < f.shots.length) {
-          addShots(f, c === "rapid" ? 5 : 1, hitAt);
+          addShots(f, c === "rapid" ? 5 : q.int > 0.6 ? 2 : 1, hitAt);
           return;
         }
       }
@@ -354,6 +381,7 @@ function createAdultFx({ host } = {}) {
     f.n = 0;
     f.fired = 0;
     f.hard = 0;
+    f.k = clamp(q.int || 0, 0, 1);
     f.col = pal[0];
     f.s = Math.min(W, H);
     f.W = W;
@@ -370,7 +398,39 @@ function createAdultFx({ host } = {}) {
         f.g1 = tinted("glow", WARM);
         f.g2 = tinted("glow", mix(P(0), WARM, 0.35));
         f.w1 = tinted(f.side < 0 ? "edgeL" : "edgeR", mix(P(0), WARM, 0.5));
-        addShots(f, c === "rapid" ? (f.still ? 3 : 7) : 1, hitAt);
+        // dichte Stelle (Stärke): längere Salve bzw. ein Doppelschuss – jeder helle Moment bleibt im Blitz-Budget
+        addShots(f, c === "rapid" ? (f.still ? 3 : 6 + Math.round(f.k * 4)) : f.k > 0.6 && !f.still ? 2 : 1, hitAt);
+        break;
+      case "fire":
+        f.w1 = tinted("edge", mix(P(0), FLAME, 0.75));
+        f.w2 = tinted("edgeB", FLAME);
+        break;
+      case "car": {
+        // Scheinwerfer: von einer Seite unten, schwenken über die Fläche (Paar mit kleinem Abstand)
+        f.side = f.seed < 0.5 ? -1 : 1;
+        f.cone = tinted("cone", HEAD);
+        f.cone2 = tinted("cone", mix(HEAD, P(0), 0.25));
+        break;
+      }
+      case "ice": {
+        // zwei bis drei feine Strahlen schräg durch die freien Seiten (Lage fest je Effekt, in shots abgelegt)
+        f.w1 = tinted("glow", ICE);
+        const nb = f.k > 0.5 ? 3 : 2;
+        f.n = nb;
+        for (let b = 0; b < nb; b++) {
+          const x0 = sideX(f, hash(b, f.seed)), y0 = H * (0.08 + 0.2 * hash(f.seed, b)), dx = (b % 2 ? -1 : 1) * W * (0.14 + 0.1 * hash(b + 4, f.seed));
+          f.shots[b * 4] = x0;
+          f.shots[b * 4 + 1] = y0;
+          f.shots[b * 4 + 2] = x0 + dx;
+          f.shots[b * 4 + 3] = y0 + H * (0.5 + 0.2 * hash(f.seed, b + 7));
+        }
+        break;
+      }
+      case "heart":
+        f.w1 = tinted("edge", HEART);
+        break;
+      case "lean":
+        f.w1 = tinted("edge", mix(P(0), PURPLE, 0.75));
         break;
       case "boom":
         f.g1 = tinted("glow", mix(P(0), AMBER, 0.6));
@@ -444,8 +504,39 @@ function createAdultFx({ host } = {}) {
   }
   function seedParticles(f, st) {
     const H = f.H, S = st.dpr || 1, k = f.lite ? 0.5 : 1, R = Math.random;
-    const n = (x) => Math.max(1, Math.round(x * k * (f.still ? 0.6 : 1)));
+    // Stärke: einzelne Erwähnung etwas weniger, dichte Stelle mehr Teilchen
+    const n = (x) => Math.max(1, Math.round(x * k * (f.still ? 0.6 : 1) * (0.75 + 0.5 * f.k)));
     switch (f.c) {
+      case "fire": {
+        // Glut steigt aus dem unteren Rand der freien Seiten, schwankt und verlischt
+        const em = tinted("glow", FLAME), hot = tinted("glow", mix(FLAME, WARM, 0.5));
+        for (let i = 0; i < n(26); i++) particle(8, sideX(f, R()), H * (0.92 + 0.12 * R()), (R() - 0.5) * 18 * S, -(40 + R() * 70) * S, 2.2 + R() * 1.6, (1.6 + R() * 2.6) * S, 0.85, i % 3 ? em : hot);
+        break;
+      }
+      case "car": {
+        // ein wenig Reifenrauch am unteren Rand, auf der Seite, von der die Scheinwerfer kommen
+        const sm = tinted("smoke", mix(f.col, [190, 190, 196], 0.7)), W = f.W;
+        for (let i = 0; i < n(7); i++) {
+          const x = f.side < 0 ? W * (0.02 + 0.3 * R()) : W * (0.68 + 0.3 * R());
+          particle(3, x, H * (0.98 + 0.04 * R()), -f.side * (20 + R() * 40) * S, -(6 + R() * 14) * S, 2.2 + R(), f.s * (0.07 + R() * 0.05), 0.2, sm);
+        }
+        break;
+      }
+      case "ice": {
+        // gebrochene Glanzpunkte entlang der Strahlen: je Punkt drei leicht versetzte Farben (Kalt, Weiß, Rosé)
+        const cols = [tinted("glow", [120, 200, 255]), tinted("glow", [255, 255, 255]), tinted("glow", [255, 170, 235])];
+        for (let i = 0; i < n(9); i++) {
+          const b = i % f.n, p = R(), x = f.shots[b * 4] + (f.shots[b * 4 + 2] - f.shots[b * 4]) * p, y = f.shots[b * 4 + 1] + (f.shots[b * 4 + 3] - f.shots[b * 4 + 1]) * p;
+          const sz = (3 + R() * 4) * S, life = 1.2 + R() * 1.2, off = 1.6 * S;
+          for (let c = 0; c < 3; c++) particle(7, x + (c - 1) * off, y, 0, 0, life, sz * (c === 1 ? 1 : 0.8), c === 1 ? 0.9 : 0.45, cols[c]);
+        }
+        break;
+      }
+      case "lean": {
+        const sm = tinted("smoke", mix(f.col, PURPLE, 0.7));
+        for (let i = 0; i < n(12); i++) particle(3, sideX(f, R()), H * (0.8 + 0.3 * R()), (R() - 0.5) * 18 * S, -(12 + R() * 22) * S, 4 + R() * 1.5, f.s * (0.14 + R() * 0.1), 0.26, sm);
+        break;
+      }
       case "boom": {
         // Dunst wird weggedrückt, Glut steigt
         for (let i = 0; i < n(10); i++) {
@@ -671,6 +762,24 @@ function createAdultFx({ host } = {}) {
       case "smoke":
         wash(ctx, f.w1, env * 0.12, W, H);
         return;
+      case "fire": {
+        // warmes Flackern im Dunst (zwei langsame Wellen, ruhig: stehend), Schein vom unteren Rand
+        const fl = f.still ? 0.8 : 0.72 + 0.16 * Math.sin(t * 11 + f.seed * 9) + 0.12 * Math.sin(t * 6.3 + 1.7);
+        wash(ctx, f.w1, env * (0.12 + 0.08 * f.k) * fl, W, H);
+        wash(ctx, f.w2, env * (0.2 + 0.12 * f.k) * fl, W, H);
+        return;
+      }
+      case "heart": {
+        // tiefroter Rand im Herzschlag; ruhig oder weniger Bewegung: ein stehender, leiser Rand
+        const b = f.still ? 0.45 : beat(Math.max(0, t));
+        wash(ctx, f.w1, env * (0.08 + (0.16 + 0.08 * f.k) * b), W, H);
+        return;
+      }
+      case "lean": {
+        const br = f.still ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.4);
+        wash(ctx, f.w1, env * (0.12 + 0.06 * br), W, H);
+        return;
+      }
       case "death": case "devil":
         // Ränder werden dunkel, darin ein tiefes Rot
         ctx.globalCompositeOperation = "source-over";
@@ -696,7 +805,7 @@ function createAdultFx({ host } = {}) {
         const core = Math.exp(-t * (f.hard ? 4 : 6)), r0 = f.s * (f.still ? 0.12 : 0.2) * (0.6 + 0.6 * easeOut(clamp(t / 0.4, 0, 1)));
         ctx.globalAlpha = core * (f.hard ? 0.9 : 0.5);
         ctx.drawImage(f.g1, f.x - r0, f.y - r0, r0 * 2, r0 * 2);
-        const q = clamp(t / 1.1, 0, 1), rr = f.s * 0.08 + f.s * 1.2 * easeOut(q);
+        const q = clamp(t / 1.1, 0, 1), rr = (f.s * 0.08 + f.s * 1.2 * easeOut(q)) * (0.85 + 0.3 * f.k);
         for (const [lw, al] of [[18, 0.07], [7, 0.16], [1.6, 0.55]]) {
           ctx.globalAlpha = al * (1 - q) * (1 - q);
           ctx.strokeStyle = `rgb(${f.col[0] | 0},${f.col[1] | 0},${f.col[2] | 0})`;
@@ -763,7 +872,40 @@ function createAdultFx({ host } = {}) {
         }
         return;
       }
-      // (Sex, Kuss, Geld, Trinken, Rauch, Tod: nur Rand-Licht – drawWash – und Teilchen)
+      case "car": {
+        // zwei Scheinwerfer von unten an einer Seite, schwenken einmal über die Fläche (ruhig: stehen fast)
+        if (t < -0.05) return;
+        const W = st.w, dir = f.side < 0 ? 1 : -1, ox = f.side < 0 ? -W * 0.04 : W * 1.04;
+        const sw = smooth(clamp(t / ((f.end - f.hit) / 1000), 0, 1)), amp = f.still ? 0.12 : 0.55;
+        const cw = H * 0.42, ch = W * (0.85 + 0.2 * f.k);
+        for (let k = 0; k < 2; k++) {
+          // Winkel: −π/2 zeigt nach rechts; der Kegel hebt sich beim Schwenk vom Boden in den Dunst
+          const an = dir > 0 ? -Math.PI / 2 - 0.12 - amp * sw + k * 0.06 : Math.PI / 2 + 0.12 + amp * sw - k * 0.06;
+          ctx.globalAlpha = env * (0.26 + 0.1 * f.k) * (k ? 0.8 : 1);
+          ctx.setTransform(Math.cos(an), Math.sin(an), -Math.sin(an), Math.cos(an), ox, H * (0.86 + k * 0.05));
+          ctx.drawImage(k ? f.cone2 : f.cone, -cw / 2, 0, cw, ch);
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+        }
+        return;
+      }
+      case "ice": {
+        // feine kalte Strahlen (die Glanzpunkte darauf sind Teilchen)
+        ctx.lineCap = "round";
+        for (let b = 0; b < f.n; b++) {
+          const x0 = f.shots[b * 4], y0 = f.shots[b * 4 + 1], x1 = f.shots[b * 4 + 2], y1 = f.shots[b * 4 + 3];
+          for (const [lw, al] of [[6, 0.05], [1.2, 0.22]]) {
+            ctx.globalAlpha = env * al;
+            ctx.strokeStyle = "rgb(200,232,255)";
+            ctx.lineWidth = lw * S;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x1, y1);
+            ctx.stroke();
+          }
+        }
+        return;
+      }
+      // (Sex, Kuss, Geld, Trinken, Rauch, Tod, Feuer, Herz, Lean: nur Rand-Licht – drawWash – und Teilchen)
     }
   }
 
@@ -836,7 +978,11 @@ function createAdultFx({ host } = {}) {
     get busy() {
       return live;
     },
+    // viele derbe Stellen im Song (adultctx.js) – für die Nachtstimmung
+    get heavy() {
+      return !!plan?.heavy;
+    },
   };
 }
 
-export { createAdultFx };
+export { createAdultFx, explicitTrack };

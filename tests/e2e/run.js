@@ -5978,9 +5978,20 @@ async function adultMode() {
     [53000, "Pour the tequila, we got drunk"],
     [57000, "Oh shit, here we go again"],
     [61000, "Everybody sing along"],
+    // 1.35, zweite Runde: Feuer, Auto, Schmuck, Herzschlag, Lean und ein schon zensiertes Wort
+    [65000, "The house is on fire, flames up high"],
+    [69000, "Skrrt, the Lambo in the night"],
+    [73000, "Diamonds on my wrist, so icy"],
+    [77000, "Heartbeat in the dark, I can feel it"],
+    [81000, "Pour the lean in a double cup"],
+    [85000, "What the f**k is going on"],
+    [89000, "La la la"],
   ];
-  // Kategorie je Zeile (Zeile 14: Fluchwort – nur im Liedtext, kein Bild)
-  const cats = ["gun", "rapid", "boom", "police", "kiss", "money", "devil", "knife", "fight", "death", "sex", "smoke", "drink"];
+  // Kategorie je Zeile (Zeile 14: Fluchwort – nur ein kurzer Lichtstoß, hier nicht geprüft; 15: nichts)
+  const cats = ["gun", "rapid", "boom", "police", "kiss", "money", "devil", "knife", "fight", "death", "sex", "smoke", "drink", "", "", "fire", "car", "ice", "heart", "lean"];
+  const NEW = [16, 17, 18, 19, 20];
+  // Text der zensierten Zeile (Erwachsenen-Modus an: ausgeschrieben, aus: wie geliefert)
+  const maskedLine = () => T.js(`[...document.querySelectorAll("${IM} .m-im-lyrics .m-im-line")].map((l) => l.textContent).find((t) => /what the/i.test(t)) || ""`);
   const adx = () => T.js(`document.getElementById("mirage-immersive")?.dataset.adx || ""`);
   const wordAdx = () => T.js(`[...document.querySelectorAll("${IM} .m-im-lyrics .m-w.is-adx")].map((w) => w.className.match(/is-adx-(\\w+)/)?.[1] + ":" + w.textContent).join(",")`);
   const shotDir = SHOTS ? path.join(SHOTS) : "";
@@ -6012,6 +6023,9 @@ async function adultMode() {
       await wait(100);
     }
     ok(!seen, "adult: aus, trotzdem erschienen: " + seen);
+    // aus: das zensierte Wort bleibt, wie es geliefert wurde; keine Nachtstimmung
+    await until(async () => /f\*\*k/.test(await maskedLine()), 4000, "adult: aus, Maske steht");
+    ok(!(await T.js(`document.getElementById("mirage-immersive")?.dataset.adxMood || ""`)), "adult: aus, trotzdem Nachtstimmung");
     if (SHOTS) {
       T.win.setContentSize(1600, 900);
       await wait(600);
@@ -6046,6 +6060,10 @@ async function adultMode() {
     await until(async () => (await storedSettings()).adultMode === true, 2000, "adult: nach „Ich bin 18+“ gespeichert");
     await T.js(`document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
     await wait(1500);
+    // an: das zensierte Wort steht ausgeschrieben (gleiche Länge), der Song mit vielen derben Stellen hat Nachtstimmung
+    let shown = "";
+    await until(async () => /what the fuck is going on/i.test((shown = await maskedLine())), 6000, "adult: Maske aufgelöst").catch(() => ok(false, "adult: an, Zeile zeigt „" + shown + "“"));
+    await until(() => T.js(`document.getElementById("mirage-immersive")?.dataset.adxMood === "1"`), 6000, "adult: Nachtstimmung an");
     // ---- Party: jedes Bild auf seinem Wort, danach wieder weg (alle Arten in groß, die ersten sieben klein)
     const run = async (w, h, list, tag = "") => {
       for (const i of list) {
@@ -6070,7 +6088,7 @@ async function adultMode() {
     for (const [w, h] of sizes) {
       T.win.setContentSize(w, h);
       await wait(700);
-      const list = w >= 1200 ? cats.map((_, k) => k + 1) : [1, 2, 3, 4, 5, 6, 7];
+      const list = w >= 1200 ? cats.map((c, k) => c && k + 1).filter(Boolean) : [1, 2, 3, 4, 5, 6, 7, ...NEW];
       await run(w, h, list);
       console.log(`  adult ${w}×${h}: ${list.map((i) => cats[i - 1]).join(", ")} erschienen und verschwunden`);
     }
@@ -6119,6 +6137,9 @@ async function adultMode() {
     await wait(300);
   }
   ok((await storedSettings()).adultMode === false, "adult: Ausschalten geht sofort");
+  // aus: der Liedtext wird neu gebaut – die Maske steht wieder, die Nachtstimmung ist weg
+  await until(async () => /f\*\*k/.test(await maskedLine()), 6000, "adult: aus, Maske wieder da");
+  await until(async () => !(await T.js(`document.getElementById("mirage-immersive")?.dataset.adxMood || ""`)), 4000, "adult: aus, Nachtstimmung weg");
 }
 CASES.push(["adult-mode", adultMode]);
 

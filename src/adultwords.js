@@ -6,112 +6,140 @@
 // Wortgrenzen: verglichen werden ganze Wörter („screenshot“ ist kein Schuss), dazu ein paar Wortgruppen
 // („machine gun“, „make love“) und Redewendungen, die nichts bedeuten („shoot your shot“, „killing it“, „the bomb“).
 
+import { adultContext } from "./adultctx.js";
+
 // Kategorien (Reihenfolge = Wichtigkeit, wenn sich zwei Treffer überdecken)
-export const ADULT_CATS = ["rapid", "gun", "boom", "knife", "fight", "police", "blood", "death", "sex", "kiss", "curse", "smoke", "drink", "money", "devil"];
+// (1.35, zweite Runde: Feuer, Autos, Schmuck, Herzschlag und „Lean“ – ohne neue derbe Wörter)
+export const ADULT_CATS = ["rapid", "gun", "boom", "knife", "fight", "police", "blood", "death", "sex", "kiss", "curse", "lean", "smoke", "drink", "money", "ice", "car", "fire", "heart", "devil"];
 
 // je Sprache und Kategorie: Wörter (ohne Akzente, klein, ß → ss). Ein „!“ am Ende: nur, wenn der Song englisch ist
 // (sonst ein anderes Wort: „die“ ist im Deutschen ein Artikel)
 const W = {
   en: {
-    gun: "gun guns pistol pistols glock glocks strap strapped blicky blickies pew bang bangin banging blaow shot shots shoot shoots shooting shootin shooter shooters bullet bullets trigger revolver gat gats burner sniper shotgun shotguns rifle rifles handgun handguns 9mm 45s",
+    gun: "gun guns pistol pistols glock glocks strap strapped blicky blickies pew bang bangin banging blaow shot shots shoot shoots shooting shootin shooter shooters bullet bullets trigger revolver gat gats burner sniper shotgun shotguns rifle rifles handgun handguns 9mm 45s ammo ammunition silencer beretta",
     rapid: "choppa choppas chopper choppers draco dracos ak ak47 uzi uzis tec machinegun brrt brrrt brrrrt extendo kalashnikov",
     boom: "bomb bombs bombing explode exploded explodes exploding explosion explosions dynamite grenade grenades boom kaboom detonate nuke nukes tnt c4 missile missiles kamikaze",
     knife: "knife knives blade blades shank shanked stab stabbed stabbing switchblade machete razor sword swords",
     fight: "fight fights fighting fightin punch punches punched brawl knockout uppercut jab fist fists slap slapped smack pow wham boxing",
-    police: "police cops cop popo feds sirens siren sheriff swat handcuffs cuffs cuffed",
+    police: "police cops cop popo feds sirens siren sheriff swat handcuffs cuffs cuffed officer officers detective detectives",
     blood: "blood bloody bleed bleeding bled",
-    death: "kill kills killed killing killin killer killers murder murdered murderer die! dies! died dying dead deadly death grave graves skull skulls coffin homicide",
+    death: "kill kills killed killing killin killer killers murder murdered murderer die! dies! died dying dead deadly death grave graves skull skulls coffin homicide funeral funerals casket caskets graveyard cemetery corpse reaper",
     sex: "sex sexy sexual naked nude nudes freaky horny lust seduce seduction lingerie stripper strippers kinky cock cocks dick dicks pussy pussies blowjob blowjobs deepthroat cum cumming orgasm orgasms tits titties boobs booty ass thick thot thots hoe hoes porn porno xxx nsfw anal twerk twerking doggy doggystyle sexting moan moaning naughty threesome condom condoms",
     kiss: "kiss kisses kissing kissed lips lipstick smooch",
     curse: "fuck fucking fuckin fucked fucks motherfucker motherfuckers shit shitty bullshit bitch bitches whore asshole bastard damn goddamn cunt slut sluts",
-    smoke: "weed blunt blunts joint joints spliff kush ganja marijuana stoned smoke smoking smokin cocaine drugs",
+    smoke: "weed blunt blunts joint joints spliff kush ganja marijuana stoned smoke smoking smokin cocaine drugs pill pills perc percs percocet percocets xan xans xanax ecstasy mdma shrooms heroin meth oxy oxycodone adderall",
     drink: "drunk drink drinks drinking liquor alcohol whiskey whisky tequila vodka henny hennessy champagne cognac rum! gin beer wine cheers sippin sipping tipsy wasted bottles",
-    money: "money cash racks guap dollars dollar bucks benjamins bankroll bling millionaire billionaire millions",
-    devil: "devil devils demon demons satan lucifer hell hellfire 666",
+    money: "money cash racks guap dollars dollar bucks benjamins bankroll bling millionaire billionaire millions stacks guala moolah cheddar hunnids",
+    lean: "sizzurp codeine wock wockhardt wocky actavis promethazine",
+    ice: "diamonds diamond vvs vvs1 vvs2 rolex rollie rollies patek cartier audemars karats carats jewelry jewellery jewels bustdown pendant",
+    car: "car! cars benz benzo mercedes lambo lambos lamborghini ferrari ferraris rari raris porsche bentley bentleys wraith maybach mclaren bugatti coupe! coupes convertible drifting burnout horsepower",
+    fire: "flames flame flaming ablaze inferno! wildfire wildfires bonfire embers ember arson firestorm",
+    heart: "heartbeat heartbeats pulse pulses palpitations",
+    devil: "devil devils demon demons satan lucifer hell hellfire 666 demonic diabolic hades",
   },
   de: {
-    gun: "knarre knarren pistole pistolen waffe waffen schuss schusse schiessen schiesst schoss geschossen ballern ballert ballerei kugel kugeln gewehr abdrucken peng glock",
+    gun: "knarre knarren pistole pistolen waffe waffen schuss schusse schiessen schiesst schoss geschossen ballern ballert ballerei kugel kugeln gewehr abdrucken peng glock munition patronen kaliber",
     rapid: "maschinengewehr kalaschnikow kalash",
     boom: "bombe bomben explodieren explodiert sprengen granate granaten dynamit bumm",
     knife: "messer klinge klingen stechen abstechen schwert",
     fight: "schlagerei faust fauste boxen kampfen kampf prugeln prugelei",
-    police: "polizei bullen sirene sirenen blaulicht handschellen razzia",
+    police: "polizei bullen sirene sirenen blaulicht handschellen razzia polizisten streife",
     blood: "blut blutig bluten blutet",
-    death: "tot tote toten tod toten totet sterben stirbt starb mord morder totenkopf umbringen",
+    death: "tot tote toten tod toten totet sterben stirbt starb mord morder totenkopf umbringen sarg friedhof leiche beerdigung",
     sex: "sex sexy nackt lust verfuhren dessous stohnen bumsen ficken fick fickt schwanz schwanze muschi titten arsch poppen vogeln blasen lutschen lutsch porno nutte nutten dreier",
     kiss: "kuss kusse kussen lippen lippenstift",
     curse: "scheisse scheiss hure huren fotze schlampe wichser arschloch hurensohn verdammt",
-    smoke: "kiffen kiff gras joint rauchen rauch drogen koks",
+    smoke: "kiffen kiff gras joint rauchen rauch drogen koks pillen ecstasy",
     drink: "betrunken besoffen saufen trinken schnaps wodka bier wein sekt prost",
-    money: "geld kohle knete scheine batzen euros millionar millionen para",
+    money: "geld kohle knete scheine batzen euros millionar millionen para moneten zaster",
+    ice: "diamanten diamant schmuck",
+    car: "auto autos karre karren amg",
+    fire: "feuer flammen flamme lodern lodert glut brand",
+    heart: "herzschlag puls",
     devil: "teufel holle damonen satan",
   },
   es: {
-    gun: "pistola pistolas arma armas disparo disparos disparar dispara bala balas plomo fierro fierros cuete cuetes tiro tiros balazo balazos gatillo escopeta rifle",
-    rapid: "metralleta ametralladora cuerno",
+    gun: "pistola pistolas arma armas disparo disparos disparar dispara bala balas plomo fierro fierros cuete cuetes tiro tiros balazo balazos gatillo escopeta rifle municion cargador",
+    rapid: "metralleta ametralladora cuerno metra",
     boom: "bomba bombas explosion explotar explota granada granadas dinamita",
     knife: "cuchillo cuchillos navaja filo machete espada punal apunalar",
     fight: "pelea pelear golpe golpes puno punos trompada",
-    police: "policia policias patrulla sirena sirenas",
+    police: "policia policias patrulla sirena sirenas tombos",
     blood: "sangre sangrar sangra",
-    death: "muerte muerto muertos morir muere matar mato asesino calavera tumba",
+    death: "muerte muerto muertos morir muere matar mato asesino calavera tumba ataud cementerio difunto cadaver",
     sex: "sexo sexy desnudo desnuda desnudos perreo perrear deseo lujuria polla verga cono tetas culo chupar chupamela mamar mamada follar porno cachondo cachonda",
     kiss: "beso besos besar besame labios",
     curse: "puta puto mierda joder cabron pendejo chingar perra hijueputa malparido",
-    smoke: "mota porro porros fumar humo marihuana hierba droga drogas",
+    smoke: "mota porro porros fumar humo marihuana hierba droga drogas pastillas cocaina perico tusi",
     drink: "borracho borracha beber trago tragos copas cerveza vino salud chupito chupitos tequila",
-    money: "dinero plata billete billetes pesos dolares millonario millones efectivo",
+    money: "dinero plata billete billetes pesos dolares millonario millones efectivo varo pacas",
+    ice: "diamantes diamante joyas",
+    car: "carro carros coche coches auto",
+    fire: "fuego incendio incendios hoguera arde arder quemar quema",
+    heart: "latido latidos",
     devil: "diablo diabla demonio demonios infierno satanas lucifer",
   },
   fr: {
-    gun: "flingue flingues pistolet pistolets arme armes balle balles tirer tir fusil gachette calibre glock",
+    gun: "flingue flingues pistolet pistolets arme armes balle balles tirer tir fusil gachette calibre glock munitions chargeur",
     rapid: "kalash kalach rafale mitraillette",
     boom: "bombe bombes exploser explose explosion grenade grenades dynamite",
     knife: "couteau couteaux lame poignard poignarder schlass epee",
     fight: "bagarre baston frapper poing poings",
-    police: "police flic flics keufs keuf sirene sirenes menottes",
+    police: "police flic flics keufs keuf sirene sirenes menottes condes schmitts",
     blood: "saigner saigne sanglant",
-    death: "mort morts mourir meurt tuer tue meurtre tueur tombe",
+    death: "mort morts mourir meurt tuer tue meurtre tueur tombe cercueil cimetiere cadavre enterrement",
     sex: "sexe sexy nue desir luxure baiser coquine bite chatte seins cul sucer suce branler porno levrette",
     kiss: "bisou bisous embrasse embrasser levres",
     curse: "putain merde salope pute connard nique niquer encule batard",
-    smoke: "beuh weed joint petard fumer fume fumee drogue spliff",
+    smoke: "beuh weed joint petard fumer fume fumee drogue spliff cocaine",
     drink: "bourre boire verre verres biere vin sante champagne ivre",
-    money: "argent fric oseille billets thune monnaie biff liasse millions millionnaire",
+    money: "argent fric oseille billets thune monnaie biff liasse millions millionnaire moula liasses",
+    ice: "diamants diamant bijoux",
+    car: "voiture voitures bolide gamos",
+    fire: "feu flammes flamme incendie brasier brule bruler",
+    heart: "pouls battement battements",
     devil: "diable demon demons enfer satan",
   },
   pt: {
-    gun: "arma armas pistola tiro tiros bala balas disparo oitao atirar atira atirou gatilho glock",
+    gun: "arma armas pistola tiro tiros bala balas disparo oitao atirar atira atirou gatilho glock municao",
     rapid: "fuzil metralhadora",
     boom: "bomba bombas explodir explode explosao granada dinamite",
     knife: "faca facas facada navalha punhal espada lamina",
     fight: "briga brigar soco socos porrada murro",
-    police: "policia viatura sirene algemas",
+    police: "policia viatura sirene algemas gambe",
     blood: "sangue sangrar sangra sangrando",
-    death: "morte morto morrer morreu matar mata matou assassino caveira tumulo",
+    death: "morte morto morrer morreu matar mata matou assassino caveira tumulo caixao cemiterio cadaver enterro",
     sex: "sexo sexy nua pelada desejo tesao safada safado transar pau pica buceta peitos bunda chupar mamar porno putaria",
     kiss: "beijo beijos beijar labios",
     curse: "porra merda caralho puta foda foder vadia",
-    smoke: "maconha baseado fumaca fumar erva droga drogas beck",
+    smoke: "maconha baseado fumaca fumar erva droga drogas beck cocaina",
     drink: "bebado bebada beber bebida cerveja vinho cachaca saude copo dose",
-    money: "dinheiro grana milhao milhoes",
+    money: "dinheiro grana milhao milhoes bufunfa",
+    ice: "diamantes diamante joias",
+    car: "carro carros carrao auto",
+    fire: "fogo chamas incendio queimar queima fogueira brasa",
+    heart: "batimento batimentos pulsacao",
     devil: "diabo demonio inferno satanas capeta",
   },
   it: {
-    gun: "pistola pistole arma armi sparo spari sparare spara proiettile proiettili grilletto fucile",
+    gun: "pistola pistole arma armi sparo spari sparare spara proiettile proiettili grilletto fucile munizioni caricatore",
     rapid: "mitra mitragliatrice kalashnikov",
     boom: "bomba bombe esplodere esplode esplosione granata dinamite",
     knife: "coltello coltelli lama pugnale spada accoltellare",
     fight: "rissa pugno pugni botte picchiare cazzotto",
     police: "polizia sbirri sirena sirene manette carabinieri",
     blood: "sangue sanguinare sanguina",
-    death: "morte morto morire muore uccidere uccide ucciso assassino teschio tomba",
+    death: "morte morto morire muore uccidere uccide ucciso assassino teschio tomba bara cimitero cadavere funerale",
     sex: "sesso sexy nuda nudo desiderio lussuria figa tette culo succhiare pompino scopare porno",
     kiss: "bacio baci baciare labbra",
     curse: "cazzo merda puttana vaffanculo stronzo fanculo",
-    smoke: "erba canna spinello fumo fumare droga",
+    smoke: "erba canna spinello fumo fumare droga cocaina pasticche",
     drink: "ubriaco ubriaca bere bevo birra vino brindisi sbronzo",
-    money: "soldi denaro contanti grana milioni milionario banconote",
+    money: "soldi denaro contanti grana milioni milionario banconote verdoni",
+    ice: "diamanti diamante gioielli",
+    car: "macchina macchine bolide auto",
+    fire: "fuoco fiamme fiamma incendio rogo brucia bruciare",
+    heart: "battito battiti",
     devil: "diavolo demone demoni inferno satana",
   },
 };
@@ -163,6 +191,15 @@ const PHRASES = [
   [/\bcoup de poing\b/gu, "fight"],
   [/\bthrow(?:in'?|ing)? hands\b/gu, "fight"],
   [/\brest in peace\b/gu, "death"],
+  // (1.35, zweite Runde) Autos, Schmuck, Lean, Polizei, Waffen-Kürzel
+  [/\bdrop[- ]?tops?\b/gu, "car"],
+  [/\bbust(?:ed)?[- ]?downs?\b/gu, "ice", 1],
+  [/\biced[- ]out\b/gu, "ice", 1],
+  [/\bpurple drank\b/gu, "lean"],
+  [/\bdouble[- ]cups?\b/gu, "lean"],
+  [/\bboys in blue\b/gu, "police"],
+  [/\bmac[- ]?(?:10|11)s?\b/gu, "rapid", 1],
+  [/\bar[- ]?15s?\b/gu, "rapid", 1],
 ];
 // Redewendungen ohne Gewalt oder Bedeutung: Treffer darin zählen nicht
 const NOT = [
@@ -248,7 +285,8 @@ export function adultHits(text, langs = ["en"], main = langs[langs.length - 1]) 
     const w = fold(low(raw));
     if (w.length < 2 && !/\d/.test(w)) continue;
     // Salven als Laut: „brrt“, „brrrrrah“
-    let c = /^b+r{2,}(?:a+h?|t+)$/.test(w) ? "rapid" : null;
+    // … und Reifen als Laut: „skrrt“
+    let c = /^b+r{2,}(?:a+h?|t+)$/.test(w) ? "rapid" : /^sk+r+t+$/.test(w) ? "car" : null;
     if (!c) for (const lang of langs) {
       const d = DICT[lang];
       if (!d) continue;
@@ -317,8 +355,20 @@ function maskedHits(s, lo, langs) {
   return out;
 }
 
-// alle Zeilen eines Songs: je Zeile die Treffer (leer = nichts)
+// alle Zeilen eines Songs: je Zeile die Treffer (leer = nichts), danach die Zusammenhänge über den Song (adultctx.js:
+// mehrdeutige Wörter, Stärke k je Treffer, prior = Gewicht je Art, heavy = viele derbe Stellen)
 export function adultPlan(lines, hint) {
   const lg = adultLangs(lines, hint);
-  return { ...lg, hits: (lines || []).map((l) => adultHits(l?.text ?? l, lg.langs, lg.main)) };
+  const texts = (lines || []).map((l) => String(l?.text ?? l ?? ""));
+  const cx = adultContext(texts, texts.map((t) => adultHits(t, lg.langs, lg.main)), lg.langs, lg.main);
+  return { ...lg, hits: cx.hits, prior: cx.prior, heavy: cx.heavy };
+}
+
+// Wörter der Listen Fluch und Sex (für das Auflösen zensierter Wörter, adultuncensor.js) – nur diese, nie andere
+export function adultMaskWords(langs = ["en"]) {
+  const out = [];
+  for (const lang of new Set(["en", ...langs])) {
+    for (const c of ["curse", "sex"]) for (const w of (W[lang]?.[c] || "").split(" ")) if (w && !w.endsWith("!")) out.push({ w, c, lang });
+  }
+  return out;
 }

@@ -11022,6 +11022,148 @@ html:is(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful
     transform: scaleX(1);
   }
 }
+/* === 1.35 adult context === */
+/* Erwachsenen-Modus, zweite Runde: Wortbewegungen für Feuer (Glut), Auto (Fahrt), Schmuck (kalter Glanz), Herz (Puls)
+   und Lean (violetter Dunst) – wie oben nur transform/filter, kein Element ändert Breite oder Abstände; ruhig, ohne
+   Blitze und mit weniger Bewegung nur die Farbe. Dazu die Nachtstimmung in Party (data-adx-mood, immersive.js): ein
+   dunkler Rand und ein langsam atmender, tiefroter Ton unter den Effekten (die Effekte zeichnet m-im-viz darüber). */
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-ember {
+  --pkc: 255 140 60;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-drive {
+  --pkc: 255 240 215;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-ice {
+  --pkc: 175 222 255;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-pulse {
+  --pkc: 235 40 70;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-lean {
+  --pkc: 175 100 255;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-ember {
+    --adn: m-adx-ember;
+    --add: 1.4s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-drive {
+    --adn: m-adx-drive;
+    --add: 0.8s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-ice {
+    --adn: m-adx-ice;
+    --add: 1.2s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-pulse {
+    --adn: m-adx-pulse;
+    --add: 1.25s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-lean {
+    --adn: m-adx-heat;
+    --add: 1.6s;
+  }
+}
+html:is(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-w:is(.is-adx-ember, .is-adx-ice, .is-adx-pulse, .is-adx-lean) {
+  filter: drop-shadow(0 0 0.16em rgb(var(--pkc) / 0.55));
+}
+@keyframes m-adx-ember {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  18% {
+    transform: translateY(-0.03em);
+    filter: brightness(1.2) drop-shadow(0 0 0.2em rgb(var(--pkc, 255 140 60) / 0.8));
+  }
+  34% {
+    filter: brightness(1.05) drop-shadow(0 0 0.12em rgb(var(--pkc, 255 140 60) / 0.5));
+  }
+  52% {
+    transform: translateY(-0.015em);
+    filter: brightness(1.15) drop-shadow(0 0 0.18em rgb(var(--pkc, 255 140 60) / 0.7));
+  }
+}
+@keyframes m-adx-drive {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  14% {
+    transform: translateX(0.05em) skewX(-6deg);
+    filter: drop-shadow(-0.12em 0 0.1em rgb(var(--pkc, 255 240 215) / 0.6));
+  }
+  42% {
+    transform: translateX(-0.01em) skewX(1deg);
+  }
+}
+@keyframes m-adx-ice {
+  0%,
+  100% {
+    filter: none;
+  }
+  20% {
+    filter: brightness(1.35) saturate(0.6) drop-shadow(0 0 0.14em rgb(var(--pkc, 175 222 255) / 0.85));
+  }
+  50% {
+    filter: brightness(1.1) drop-shadow(0.04em 0 0 rgb(255 170 235 / 0.35)) drop-shadow(-0.04em 0 0 rgb(120 200 255 / 0.45));
+  }
+}
+@keyframes m-adx-pulse {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  10% {
+    transform: scale(1.045);
+    filter: drop-shadow(0 0 0.18em rgb(var(--pkc, 235 40 70) / 0.7));
+  }
+  22% {
+    transform: none;
+  }
+  32% {
+    transform: scale(1.03);
+    filter: drop-shadow(0 0 0.14em rgb(var(--pkc, 235 40 70) / 0.55));
+  }
+  50% {
+    transform: none;
+  }
+}
+/* Nachtstimmung: eigene Ebene im Hintergrund (über dem Cover-Dunst, unter Lichtregie und Effekten) */
+#mirage-immersive[data-mode="party"][data-adx-mood] .m-im-bg {
+  isolation: isolate;
+}
+#mirage-immersive[data-mode="party"][data-adx-mood] .m-im-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(110% 85% at 50% 45%, transparent 38%, rgb(0 0 0 / 0.55) 100%),
+    radial-gradient(90% 70% at 50% 60%, rgb(120 6 22 / 0.34), rgb(60 0 12 / 0.22) 70%, transparent);
+  opacity: 0.85;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.mirage-calm) #mirage-immersive[data-mode="party"][data-adx-mood] .m-im-bg::before {
+    animation: m-adx-mood 9s ease-in-out infinite alternate;
+  }
+}
+html.mirage-light #mirage-immersive[data-mode="party"][data-adx-mood] .m-im-bg::before {
+  opacity: 0.5;
+}
+@keyframes m-adx-mood {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* === end === */
 /* Rückfrage vor dem Einschalten (adultui.js): eigenes Fenster über allem – über der Immersiv-Ebene (9998) und dem
    darüber gehobenen Einstellungs-Dialog (10000) */
 .mirage-adult-modal {
