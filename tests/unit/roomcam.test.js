@@ -59,6 +59,20 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
   assert.ok(turns === 0, "eine Fahrt je Abschnitt, ohne Hin und Her: " + turns);
   assert.ok(Math.abs(last) > 0.5, "die Strophe fährt deutlich zur Seite: " + last.toFixed(2));
   assert.ok(maxR > 0 && maxR <= (1.5 * Math.PI) / 180 + 1e-9, "Neigung in der Seitfahrt, höchstens 1,5°: " + maxR);
+  // nach der Fahrt steht die Kamera still und gerade (kein Wackeln, keine Handkamera)
+  const a1 = { ...cam.update(1 / 30, 9500, { kind: "verse" }, false) };
+  let moved = 0;
+  for (let i = 0; i < 90; i++) {
+    const v = cam.update(1 / 30, 9500 + (i * 1000) / 30, { kind: "verse" }, false);
+    moved = Math.max(moved, Math.abs(v.x - a1.x), Math.abs(v.y - a1.y), Math.abs(v.r));
+  }
+  assert.ok(moved < 0.01, "nach der Fahrt: Stillstand ohne Wackeln: " + moved);
+  // Fahrten dauern 5–8 s und sind deutlich
+  const { MOVES } = load("roomcam.js");
+  for (const [k, list] of Object.entries(MOVES)) for (const [to, dur] of list) {
+    assert.ok(dur >= 5 && dur <= 8, `${k}: Dauer ${dur}`);
+    assert.ok(Math.hypot(...to) >= 0.3, `${k}: deutliche Fahrt`);
+  }
 }
 // ---- eigene Eingabe: begrenzt, mit Schwung, nach 6 s oder Doppelklick zurück; Ruhe erlaubt Umsehen von Hand
 {
@@ -101,9 +115,9 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
   assert.ok(/tile\(t\("party3d"\)[\s\S]*cfg\.party3d = !cfg\.party3d;[\s\S]*save\(\);[\s\S]*m-beta/.test(tiles), "Kachel im Menü „Mehr“ schaltet, speichert und trägt „Beta“");
   assert.ok(/view: depthView\(dt, px\)/.test(im), "die Bühne bekommt den Blick der Kamera");
   const ven = read("venue.js");
-  for (const d of ["0.12", "0.35, 1.1", "0.5", "0.62", "1.1"]) assert.ok(ven.includes(`layer(ctx, st, ${d})`), "Ebene in Tiefe " + d);
+  for (const d of ["0.12", "0.35, 1.1", "0.5", "0.62, 0, true", "1.1"]) assert.ok(ven.includes(`layer(ctx, st, ${d})`), "Ebene in Tiefe " + d);
   assert.ok((ven.match(/^ *L\(0\.\d+\);/gm) || []).length >= 20, "Dekor fern/mitte/nah je Ort");
-  assert.ok(ven.includes("dfx.drawNear(ctx, st, v, lay, vw, vh)") && (ven.match(/dfx.drawMotes/g) || []).length === 4, "Vordergrund und Teilchen in vier Tiefen");
+  assert.ok((ven.match(/dfx.drawMotes/g) || []).length === 4 && ven.includes("dfx.drawNear(ctx, st, v, lay, vw, vh, dm)"), "Vordergrund und Teilchen in vier Tiefen");
   assert.ok(/if \(st\.view\) layer\(ctx, st, 0\.6 \+ 0\.45 \*/.test(ven), "jede Reihe der Menge in eigener Tiefe");
   assert.ok(ven.includes("if (!v || (!v.x && !v.y && !v.z && !v.r)) {") && ven.includes("      stageCam(ctx, st);"), "ohne Blick genau die flache Bühne");
 }
