@@ -435,9 +435,10 @@ async function signCheck(browser, env, o, check) {
   const broken = await browser.open({ url: `${o.url}&p=AAAA`, width: o.device.width, height: o.device.height, dpr: o.device.dpr, ua: o.device.ua, lang: o.lang, initScript: o.initScript });
   try {
     let s = null;
-    for (let i = 0; i < 40; i++) {
-      s = await look(broken).catch(() => null);
-      if (s?.head === s?.bad) break;
+    // solange die Seite noch lädt, wirft look() – dann weiter warten (null === null wäre sonst ein falscher Treffer)
+    for (let i = 0; i < 80; i++) {
+      s = (await look(broken).catch(() => null)) || s;
+      if (s && s.head === s.bad) break;
       await sleep(100);
     }
     await sleep(400);

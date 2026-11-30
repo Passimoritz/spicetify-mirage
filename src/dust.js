@@ -346,7 +346,11 @@ const dust = (() => {
     lastT = now;
     for (let i = 0; i < n; i++) draw(now);
     px.drawImage(cv, 0, 0, 1, 1);
-    px.getImageData(0, 0, 1, 1);
+    // liegt ein Cover von einem fremden Server ohne Freigabe im Hintergrund (Rückfall, wenn die Farbanalyse scheiterte),
+    // darf das Canvas nicht ausgelesen werden – dann misst die Automatik ohne dieses Warten, statt jedes Mal abzubrechen
+    try {
+      px.getImageData(0, 0, 1, 1);
+    } catch {}
     lastT = keep;
     return (performance.now() - now) / n;
   }

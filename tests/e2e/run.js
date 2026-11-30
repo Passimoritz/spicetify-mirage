@@ -156,7 +156,13 @@ class Win {
       }
       no(new Error(`${this.name}: Seite antwortet nicht (Skript-Aufruf nach ${Math.round(20 * SLOW)} s abgebrochen)`));
     }, 20000 * SLOW)));
-    return Promise.race([this.wc.executeJavaScript(code), limit]).finally(() => clearTimeout(t));
+    // Electron sagt bei einem Fehler in der Seite nur „Script failed to execute“ – den Anfang des Skripts dazuschreiben,
+    // damit der Lauf zeigt, welcher Aufruf es war
+    const named = (e) => {
+      if (/Script failed to execute/.test(e?.message)) e.message += ` [${this.name}: ${String(code).replace(/\s+/g, " ").slice(0, 140)}]`;
+      throw e;
+    };
+    return Promise.race([this.wc.executeJavaScript(code).catch(named), limit]).finally(() => clearTimeout(t));
   }
   // Echter Klick: das Element muss an dieser Stelle wirklich oben liegen. Wie ein Mensch wartet der Klick, bis das
   // Ziel bedienbar ist (sichtbar, still, nicht verdeckt) – höchstens 3 s × SLOW, dann schlägt er mit dem letzten
@@ -2558,18 +2564,38 @@ async function pickViz(label) {
   await until(() => T.js(`!![...document.querySelectorAll(".mirage-settings .m-seg button")].find((b) => b.textContent === ${JSON.stringify(label)})`), 2000, `Stil „${label}“ in den Einstellungen`);
   await T.js(`[...document.querySelectorAll(".mirage-settings .m-seg button")].find((b) => b.textContent === ${JSON.stringify(label)}).click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
 }
-// kleiner Abdruck des Visualizer-Canvas: ändert er sich, zeichnet die Bildschleife
-const vizPrint = () => T.js(`(() => {
+// kleiner Abdruck des Visualizer-Canvas: ändert er sich, zeichnet die Bildschleife. Hat die Party-Ansicht ein Cover
+// von einem fremden Server gezeichnet (die Songwechsel-Fälle laden Cover wie Spotify von i.scdn.co), ist das Canvas für
+// immer „tainted“ und lässt sich nicht mehr auslesen – dann zählt der Abdruck stattdessen die Zeichenbefehle
+// (gesamt:seit dem letzten Abdruck), auch das zeigt: es wird gezeichnet, und es kommen neue Bilder.
+const vizPrint = () => T.js(`(async () => {
   const v = document.querySelector("${IM} .m-im-viz");
   if (!v.width) return "";
-  const c = document.createElement("canvas");
-  c.width = 64; c.height = 40;
-  const x = c.getContext("2d");
-  x.drawImage(v, 0, 0, 64, 40);
-  const d = x.getImageData(0, 0, 64, 40).data;
-  let h = 0, lit = 0;
-  for (let i = 0; i < d.length; i += 4) { h = (h * 31 + d[i] + d[i + 1] * 7 + d[i + 2] * 13 + d[i + 3]) >>> 0; if (d[i + 3] > 8) lit++; }
-  return h + ":" + lit;
+  if (!v.__ops) {
+    try {
+      const c = document.createElement("canvas");
+      c.width = 64; c.height = 40;
+      const x = c.getContext("2d");
+      x.drawImage(v, 0, 0, 64, 40);
+      const d = x.getImageData(0, 0, 64, 40).data;
+      let h = 0, lit = 0;
+      for (let i = 0; i < d.length; i += 4) { h = (h * 31 + d[i] + d[i + 1] * 7 + d[i + 2] * 13 + d[i + 3]) >>> 0; if (d[i + 3] > 8) lit++; }
+      return h + ":" + lit;
+    } catch (e) {
+      if (e.name !== "SecurityError") throw e;
+      const ctx = v.getContext("2d");
+      v.__ops = { n: 0, last: 0 };
+      for (const k of ["drawImage", "fill", "stroke", "fillRect", "fillText", "arc", "lineTo", "quadraticCurveTo", "roundRect", "rect"]) {
+        const f = ctx[k];
+        ctx[k] = function (...a) { v.__ops.n++; return f.apply(this, a); };
+      }
+      // einen Moment mitzählen, damit schon der erste Abdruck etwas zeigt
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  const o = v.__ops, since = o.n - o.last;
+  o.last = o.n;
+  return o.n + ":" + since;
 })()`);
 async function vizStyles() {
   // nicht darauf bauen, dass ein Fall davor die Ebene offen gelassen hat (in CI laufen die Fälle in Teilen)
@@ -3288,6 +3314,16 @@ async function playfulLyrics() {
             ln.querySelectorAll(".m-w").forEach((x) => x.classList.add("is-sung"));
             const party = document.getElementById("mirage-immersive").dataset.mode === "party";
             const bad = [];
+            // erst warten, bis die Zeile in der Mitte angekommen ist (der Bildlauf dauert auf langsamen Rechnern länger –
+            // in CI maß der Fall sonst eine Zeile mitten im Lauf, über dem Ausblend-Rand): die Liste (.m-im-lyrics-inner,
+            // verschoben per transform) ruht über 3 Proben – die Zeile selbst nicht, ihre Akzente bewegen sie weiter
+            const inner = box.querySelector(".m-im-lyrics-inner");
+            for (let i = 0, still = 0, y0 = NaN; i < ${Math.round(40 * SLOW)} && still < 3; i++) {
+              await new Promise((res) => setTimeout(res, 50));
+              const y = inner.getBoundingClientRect().top;
+              still = Math.abs(y - y0) < 0.5 ? still + 1 : 0;
+              y0 = y;
+            }
             // Landung abwarten, dann über die Akzente hinweg zweimal messen
             for (const dt of [240, 260]) {
               await new Promise((res) => setTimeout(res, dt));
