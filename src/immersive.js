@@ -65,6 +65,8 @@ import { lowpass, lowpassHue, fpsDivisor, refreshFrom } from "./fxenv.js";
 // 1.35 Automatik: Bildabstände für die Regelung, automatische Ansicht, verspielter Stil nur wo er glänzt
 import { auto } from "./autorun.js";
 import { chooseView, itemKind, lyricKind, playfulFor, PAUSE_CLOCK_MS, MIX_MIN_W } from "./autoview.js";
+// [1.35] Erwachsenen-Modus (ab 18): Bilder zu Waffen, Gewalt, Sex … in Party und im verspielten Liedtext
+import { createAdultFx } from "./adultfx.js";
 
 // Der Immersiv-Modus ist in jedem Schema dunkel: im hellen Schema die Leitfarben für dunklen Grund
 const imPalette = () => (root.classList.contains("mirage-light") ? darkGround(palette()) : palette());
@@ -134,6 +136,10 @@ const immersive = (() => {
   const wordFx = createWordFx(LEX, { neg: NEG, sense: { planSong, senseLine, pickLine }, onFire: (c, w, o) => (o?.img && live.fx(c, w), stageWord(c, o)) });
   // Szenarien: die Bühne antwortet auf gesungene Wörter (scenarios.js entscheidet, stagefx.js in der Location zeichnet)
   const scen = createScenarios();
+  // [1.35] Erwachsenen-Modus (cfg.adultMode, ab 18): eigene Bilder zu Waffen, Gewalt, Sex … (adultfx.js); der Filter
+  // für explizite Inhalte in Spotify schaltet ihn mit ab
+  const adult = createAdultFx({ host: () => el });
+  const adultOn = () => !!cfg.adultMode && !exFilter;
   // Blitze der Bühnenbilder (Gewitter, Schüsse, Blitz) bitten zu ihrem Zeitpunkt um Freigabe aus dem Blitz-Budget
   const cueFlash = createCueFlash();
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -1655,6 +1661,8 @@ Probe-FX: ${pfx}`;
         // Sprache ohne eigenes Wörterbuch: einmal die englische Übersetzung holen (nur mit Online-Suche)
         if (wordFx.needsTranslation() && cfg.onlineLyrics) translateLines(uri, got, "en").then((tr) => token === lyrToken && wordFx.addTranslated(uri, tr)).catch(() => {});
       } else wordFx.prepare(uri, [], "");
+      // [1.35] Erwachsenen-Modus: eigene Suche; Sprachen ohne Wörterbuch über die englische Übersetzung
+      adult.prepare(uri, adultOn() && got.synced ? got.lines : [], got.lang, cfg.onlineLyrics ? () => translateLines(uri, got, "en") : null);
     };
     whenIdle(() => wordPrep?.(), el.dataset.mode === "party" ? 400 : 1500);
     const karaoke = cfg.karaoke && got.synced;
@@ -2491,6 +2499,7 @@ Probe-FX: ${pfx}`;
         const ln = lyr.lines[i], wt = words[i]?.length ? words[i].map((w) => ({ text: w.text, a: w.a, b: w.b })) : wordTimes(lyr.lines, i);
         wordFx.onLine(i, wt, ln.t, lyr.lines[i + 1]?.t ?? ln.t + 6000, activeEl);
       }
+      if (i >= 0 && adultOn() && adult.uri === lyrUri) adult.onLine(i, words[i]?.length ? words[i] : wordTimes(lyr.lines, i), lyr.lines[i].t, lyr.lines[i + 1]?.t ?? lyr.lines[i].t + 6000, activeEl);
       // erst jetzt sind die Taktdaten sicher geladen: geschätzte Wörter auf die Ton-Einsätze legen
       if (words[i]?.est && !words[i].snapped) snapWords(words[i], lyr.lines[i].t, lyr.lines[i + 1]?.t ?? lyr.lines[i].t + 6000);
       // Lage der Zeile aus dem Merkzettel – gelesen, bevor unten Klassen wechseln. Früher erzwang das Auslesen
@@ -3103,8 +3112,10 @@ Probe-FX: ${pfx}`;
       }
       // Wackeln als weiche Schwingung statt Zufallssprung pro Bild (das hakte hin und her); der Kranz wackelt mit
       const ts = now / 1000;
-      shakeX = px.shake > 0.3 ? Math.sin(ts * 31) * px.shake : 0;
-      shakeY = px.shake > 0.3 ? Math.sin(ts * 23 + 1.3) * px.shake * 0.6 : 0;
+      // (Erwachsenen-Modus: Schüsse und Explosionen stoßen mit – adultfx.js, ohne „Ruhig“)
+      const sk = Math.max(px.shake > 0.3 ? px.shake : 0, adult.shake(now));
+      shakeX = sk ? Math.sin(ts * 31) * sk : 0;
+      shakeY = sk ? Math.sin(ts * 23 + 1.3) * sk * 0.6 : 0;
       const sh = shakeX || shakeY ? `${shakeX.toFixed(1)}px ${shakeY.toFixed(1)}px` : "";
       if (q.wrap.style.translate !== sh) q.wrap.style.translate = sh;
       // ab „Max“: aktive Liedzeile federt auf den betonten Schlägen; Pop, Bass und Chill lassen das Cover
@@ -4006,6 +4017,7 @@ Probe-FX: ${pfx}`;
     // Messung (tools/party-perf.js): Zeit für Liedtext und Bild in diesem Aufruf
     const perf = window.__miragePerf, tp0 = perf ? performance.now() : 0;
     if (LYR.has(mode)) drawLyrics(pos);
+    if (LYR.has(mode) && adultOn()) adult.tick(pos, now, mode === "party" && !!wfxGeo);
     const tp1 = perf ? performance.now() : 0;
     if (VIZ.has(mode) || (vw && now < vizFadeUntil)) {
       // ein Fehler in einem Bild darf den Visualizer nicht dauerhaft lahmlegen: Zustand zurücksetzen,
@@ -4022,6 +4034,8 @@ Probe-FX: ${pfx}`;
             takeFlash: party.takeFlash,
           });
         }
+        // [1.35] Erwachsenen-Modus (adultfx.js; Blitze aus demselben Budget)
+        if (mode === "party" && wfxGeo && adultOn()) adult.draw(vctx, now, fdt, vw, vh, wfxGeo, vividPal || imPalette(), !!cfg.noFlash, !!cfg.calm || reducedMotion.matches, lightMode(), party.takeFlash);
       } catch (e) {
         vizReset();
         if (!vizErr) console.warn("[Mirage] Visualizer:", (vizErr = e));
@@ -6091,6 +6105,7 @@ Probe-FX: ${pfx}`;
     // beim nächsten Bild bzw. open() neu ausmessen
     sizeKey = "";
     wordFx.release();
+    adult.release();
   }
   function release() {
     releaseT = 0;

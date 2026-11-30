@@ -14,6 +14,7 @@ import { IMUI_TEXT } from "./i18n-immersiveui.js";
 import { LYRICSTYLE_TEXT } from "./i18n-lyricstyle.js";
 import { STAGE_TEXT } from "./i18n-stage.js";
 import { LOCAL_TEXT } from "./i18n-local.js";
+import { ADULT_TEXT } from "./i18n-adult.js";
 import { SINGALONG_TEXT } from "./i18n-singalong.js";
 import { SUBGENRES_TEXT } from "./i18n-subgenres.js";
 import { WORDS_TEXT } from "./i18n-words.js";
@@ -2737,6 +2738,7 @@ for (const [l, v] of Object.entries(IMUI_TEXT)) if (I18N[l]) Object.assign(I18N[
 for (const [l, v] of Object.entries(LYRICSTYLE_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(STAGE_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(LOCAL_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
+for (const [l, v] of Object.entries(ADULT_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(SINGALONG_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(SUBGENRES_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(WORDS_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);

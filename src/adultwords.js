@@ -1,0 +1,275 @@
+/* ---------------------------------------------------------------- Erwachsenen-Modus: Wörter → Kategorien */
+// Nur mit „Erwachsenen-Modus“ (cfg.adultMode, Standard aus): gesungene Wörter zu Waffen, Gewalt, Sex, Drogen, Alkohol,
+// Geld … bekommen in Party ein eigenes, stilisiertes Bild (adultfx.js) und im verspielten Liedtext eine eigene Bewegung.
+// Reines Modul ohne DOM: Englisch plus Deutsch, Spanisch, Französisch, Portugiesisch und Italienisch, mit Slang.
+// Andere Sprachen gehen über die englische Übersetzung (immersive.js holt sie wie für die Wortbilder).
+// Wortgrenzen: verglichen werden ganze Wörter („screenshot“ ist kein Schuss), dazu ein paar Wortgruppen
+// („machine gun“, „make love“) und Redewendungen, die nichts bedeuten („shoot your shot“, „killing it“, „the bomb“).
+
+// Kategorien (Reihenfolge = Wichtigkeit, wenn sich zwei Treffer überdecken)
+export const ADULT_CATS = ["rapid", "gun", "boom", "knife", "fight", "police", "blood", "death", "sex", "kiss", "censor", "smoke", "drink", "money", "devil"];
+
+// je Sprache und Kategorie: Wörter (ohne Akzente, klein, ß → ss). Ein „!“ am Ende: nur, wenn der Song englisch ist
+// (sonst ein anderes Wort: „die“ ist im Deutschen ein Artikel)
+const W = {
+  en: {
+    gun: "gun guns pistol pistols glock glocks strap strapped blicky blickies pew bang bangin banging blaow shot shots shoot shoots shooting shootin shooter shooters bullet bullets trigger revolver gat gats burner sniper shotgun shotguns rifle rifles handgun handguns 9mm 45s",
+    rapid: "choppa choppas chopper choppers draco dracos ak ak47 uzi uzis tec machinegun brrt brrrt brrrrt extendo kalashnikov",
+    boom: "bomb bombs bombing explode exploded explodes exploding explosion explosions dynamite grenade grenades boom kaboom detonate nuke nukes tnt c4 missile missiles kamikaze",
+    knife: "knife knives blade blades shank shanked stab stabbed stabbing switchblade machete razor sword swords",
+    fight: "fight fights fighting fightin punch punches punched brawl knockout uppercut jab fist fists slap slapped smack pow wham boxing",
+    police: "police cops cop popo feds sirens siren sheriff swat handcuffs cuffs cuffed",
+    blood: "blood bloody bleed bleeding bled",
+    death: "kill kills killed killing killin killer killers murder murdered murderer die! dies! died dying dead deadly death grave graves skull skulls coffin homicide",
+    sex: "sex sexy sexual naked nude freaky horny lust seduce seduction lingerie stripper strippers kinky",
+    kiss: "kiss kisses kissing kissed lips lipstick smooch",
+    censor: "fuck fucking fuckin fucked motherfucker motherfuckers shit shitty bitch bitches pussy dick whore",
+    smoke: "weed blunt blunts joint joints spliff kush ganja marijuana stoned smoke smoking smokin cocaine drugs",
+    drink: "drunk drink drinks drinking liquor alcohol whiskey whisky tequila vodka henny hennessy champagne cognac rum! gin beer wine cheers sippin sipping tipsy wasted bottles",
+    money: "money cash racks guap dollars dollar bucks benjamins bankroll bling millionaire billionaire millions",
+    devil: "devil devils demon demons satan lucifer hell hellfire 666",
+  },
+  de: {
+    gun: "knarre knarren pistole pistolen waffe waffen schuss schusse schiessen schiesst schoss geschossen ballern ballert ballerei kugel kugeln gewehr abdrucken peng glock",
+    rapid: "maschinengewehr kalaschnikow kalash",
+    boom: "bombe bomben explodieren explodiert sprengen granate granaten dynamit bumm",
+    knife: "messer klinge klingen stechen abstechen schwert",
+    fight: "schlagerei faust fauste boxen kampfen kampf prugeln prugelei",
+    police: "polizei bullen sirene sirenen blaulicht handschellen razzia",
+    blood: "blut blutig bluten blutet",
+    death: "tot tote toten tod toten totet sterben stirbt starb mord morder totenkopf umbringen",
+    sex: "sex sexy nackt lust verfuhren dessous stohnen bumsen",
+    kiss: "kuss kusse kussen lippen lippenstift",
+    censor: "fick ficken scheisse scheiss hure fotze schlampe wichser",
+    smoke: "kiffen kiff gras joint rauchen rauch drogen koks",
+    drink: "betrunken besoffen saufen trinken schnaps wodka bier wein sekt prost",
+    money: "geld kohle knete scheine batzen euros millionar millionen para",
+    devil: "teufel holle damonen satan",
+  },
+  es: {
+    gun: "pistola pistolas arma armas disparo disparos disparar dispara bala balas plomo fierro fierros cuete cuetes tiro tiros balazo balazos gatillo escopeta rifle",
+    rapid: "metralleta ametralladora cuerno",
+    boom: "bomba bombas explosion explotar explota granada granadas dinamita",
+    knife: "cuchillo cuchillos navaja filo machete espada punal apunalar",
+    fight: "pelea pelear golpe golpes puno punos trompada",
+    police: "policia policias patrulla sirena sirenas",
+    blood: "sangre sangrar sangra",
+    death: "muerte muerto muertos morir muere matar mato asesino calavera tumba",
+    sex: "sexo sexy desnudo desnuda desnudos perreo deseo lujuria",
+    kiss: "beso besos besar besame labios",
+    censor: "puta puto mierda joder cabron pendejo chingar verga perra",
+    smoke: "mota porro porros fumar humo marihuana hierba droga drogas",
+    drink: "borracho borracha beber trago tragos copas cerveza vino salud chupito chupitos tequila",
+    money: "dinero plata billete billetes pesos dolares millonario millones efectivo",
+    devil: "diablo diabla demonio demonios infierno satanas lucifer",
+  },
+  fr: {
+    gun: "flingue flingues pistolet pistolets arme armes balle balles tirer tir fusil gachette calibre glock",
+    rapid: "kalash kalach rafale mitraillette",
+    boom: "bombe bombes exploser explose explosion grenade grenades dynamite",
+    knife: "couteau couteaux lame poignard poignarder schlass epee",
+    fight: "bagarre baston frapper poing poings",
+    police: "police flic flics keufs keuf sirene sirenes menottes",
+    blood: "saigner saigne sanglant",
+    death: "mort morts mourir meurt tuer tue meurtre tueur tombe",
+    sex: "sexe sexy nue desir luxure baiser coquine",
+    kiss: "bisou bisous embrasse embrasser levres",
+    censor: "putain merde salope pute connard nique niquer",
+    smoke: "beuh weed joint petard fumer fume fumee drogue spliff",
+    drink: "bourre boire verre verres biere vin sante champagne ivre",
+    money: "argent fric oseille billets thune monnaie biff liasse millions millionnaire",
+    devil: "diable demon demons enfer satan",
+  },
+  pt: {
+    gun: "arma armas pistola tiro tiros bala balas disparo oitao atirar atira atirou gatilho glock",
+    rapid: "fuzil metralhadora",
+    boom: "bomba bombas explodir explode explosao granada dinamite",
+    knife: "faca facas facada navalha punhal espada lamina",
+    fight: "briga brigar soco socos porrada murro",
+    police: "policia viatura sirene algemas",
+    blood: "sangue sangrar sangra sangrando",
+    death: "morte morto morrer morreu matar mata matou assassino caveira tumulo",
+    sex: "sexo sexy nua pelada desejo tesao safada safado transar",
+    kiss: "beijo beijos beijar labios",
+    censor: "porra merda caralho puta foda foder vadia",
+    smoke: "maconha baseado fumaca fumar erva droga drogas beck",
+    drink: "bebado bebada beber bebida cerveja vinho cachaca saude copo dose",
+    money: "dinheiro grana milhao milhoes",
+    devil: "diabo demonio inferno satanas capeta",
+  },
+  it: {
+    gun: "pistola pistole arma armi sparo spari sparare spara proiettile proiettili grilletto fucile",
+    rapid: "mitra mitragliatrice kalashnikov",
+    boom: "bomba bombe esplodere esplode esplosione granata dinamite",
+    knife: "coltello coltelli lama pugnale spada accoltellare",
+    fight: "rissa pugno pugni botte picchiare cazzotto",
+    police: "polizia sbirri sirena sirene manette carabinieri",
+    blood: "sangue sanguinare sanguina",
+    death: "morte morto morire muore uccidere uccide ucciso assassino teschio tomba",
+    sex: "sesso sexy nuda nudo desiderio lussuria",
+    kiss: "bacio baci baciare labbra",
+    censor: "cazzo merda puttana vaffanculo stronzo fanculo",
+    smoke: "erba canna spinello fumo fumare droga",
+    drink: "ubriaco ubriaca bere bevo birra vino brindisi sbronzo",
+    money: "soldi denaro contanti grana milioni milionario banconote",
+    devil: "diavolo demone demoni inferno satana",
+  },
+};
+export const ADULT_LANGS = Object.keys(W);
+
+// Wörterbuch je Sprache: Wort → Kategorie (das erste gewinnt), dazu die nur-englisch-Wörter
+const DICT = {};
+const EN_ONLY = new Set();
+for (const [lang, cats] of Object.entries(W)) {
+  const m = new Map();
+  for (const c of ADULT_CATS) {
+    for (let w of (cats[c] || "").split(" ")) {
+      if (!w) continue;
+      if (w.endsWith("!")) {
+        w = w.slice(0, -1);
+        EN_ONLY.add(w);
+      }
+      if (!m.has(w)) m.set(w, c);
+    }
+  }
+  DICT[lang] = m;
+}
+
+// Wortgruppen → Kategorie (gesucht im klein geschriebenen Text; der Treffer liegt auf dem letzten Wort)
+const PHRASES = [
+  [/\b(?:machine|tommy|sub-?machine)[ -]?guns?\b/gu, "rapid"],
+  [/\brat[- ]?a[- ]?tat(?:[- ]?tat)*\b/gu, "rapid"],
+  [/\bfull[- ]auto\b/gu, "rapid"],
+  [/\bak[- ]?47s?\b/gu, "rapid"],
+  [/\bcuerno de chivo\b/gu, "rapid"],
+  [/\bmake (?:sweet )?love\b/gu, "sex"],
+  [/\bmaking love\b/gu, "sex"],
+  [/\bfaire l'amour\b/gu, "sex"],
+  [/\bhacer el amor\b/gu, "sex"],
+  [/\bfazer amor\b/gu, "sex"],
+  [/\bfare l'amore\b/gu, "sex"],
+  [/\bbl[eo]w(?:s|ing)? (?:it )?up\b/gu, "boom"],
+  [/\bshots? of\b/gu, "drink", 1],
+  [/\bcin[- ]cin\b/gu, "drink"],
+  [/\bcoup de poing\b/gu, "fight"],
+  [/\bthrow(?:in'?|ing)? hands\b/gu, "fight"],
+  [/\brest in peace\b/gu, "death"],
+];
+// Redewendungen ohne Gewalt oder Bedeutung: Treffer darin zählen nicht
+const NOT = [
+  /\bshoot(?:in'?|ing|s)? (?:your|my|his|her|our|their|the|a|one|another) shot\b/gu,
+  /\b(?:take|took|taking|takin'?|give|gave) (?:a|my|your|his|her|our|the|one|another) shot\b/gu,
+  /\bphoto ?shoots?\b/gu, /\bbig shots?\b/gu, /\bbig bang\b/gu, /\bbang(?:s|ed)? (?:the|my|your) head\b/gu,
+  /\bshoot(?:s|ing|in'?)? (?:a|the|my|our|this) (?:video|film|movie|scene|photo|clip)s?\b/gu,
+  /\bshoot(?:ing)? (?:for|up to) the (?:stars|moon|sky)\b/gu, /\bshooting stars?\b/gu,
+  /\bkill(?:s|ing|in'?|ed)? it\b/gu, /\bdressed to kill\b/gu, /\bkiller (?:queen|smile|look|body|style|vibe|heels|beat)\w*/gu,
+  /\bto die for\b/gu, /\bdying to\b/gu, /\bdead (?:tired|serious)\b/gu, /\bdrop[- ]dead\b/gu,
+  /\b(?:the|da) bomb\b/gu, /\bphoto ?bomb\w*/gu, /\b(?:a|the) blast\b/gu,
+  /\bfed up\b/gu, /\bholy shit\b/gu, /\btrigger(?:ed|s)\b/gu, /\bhell (?:yeah|yes|no)\b/gu, /\bwhat the hell\b/gu,
+  /\bjoint (?:account|venture)\b/gu, /\bsmoke (?:and mirrors|signals?)\b/gu,
+];
+
+const TOKEN = /[\p{L}\p{M}\p{N}'’]+/gu;
+const fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC").replace(/ß/g, "ss").replace(/[’']/g, "");
+const low = (s) => String(s || "").toLocaleLowerCase();
+// englische Endungen: „shootin'“, „bombs“, „kissed“ (nur, wenn das Wort selbst nicht im Wörterbuch steht)
+function enStem(w, d) {
+  for (const suf of ["s", "es", "ed", "in", "ing", "z"]) {
+    if (w.length > suf.length + 2 && w.endsWith(suf)) {
+      const b = w.slice(0, -suf.length);
+      if (d.has(b)) return d.get(b);
+      if (suf === "ing" || suf === "in") {
+        // „shooting“ → „shoot“, „stabbing“ → „stab“
+        if (b.length > 3 && b[b.length - 1] === b[b.length - 2] && d.has(b.slice(0, -1))) return d.get(b.slice(0, -1));
+      }
+    }
+  }
+  return null;
+}
+
+// Füllwörter je Sprache: welche Sprache der Song spricht (nur unter den sechs mit Wörterbuch)
+const STOP = {
+  en: "the you and i my your me it is to of in that we on don't i'm",
+  de: "ich du und der die das nicht ist mit mein dein wir auf ein eine",
+  es: "que el la de y yo tu mi no me te es en los las por",
+  fr: "je tu et le la les de que pas moi toi est une dans mon ton",
+  pt: "eu voce que de não nao com meu minha uma para é sou",
+  it: "io tu che di non il la è sono mi ti per una con mio",
+};
+const STOPS = Object.fromEntries(Object.entries(STOP).map(([l, s]) => [l, new Set(s.split(" "))]));
+
+// Sprache eines Songs: { main, langs (zum Vergleichen), known (eine der sechs?) }
+export function adultLangs(lines, hint) {
+  const n = {};
+  let words = 0, latin = 0, letters = 0;
+  for (const l of lines || []) {
+    const t = low(typeof l === "string" ? l : l?.text);
+    for (const ch of t) if (/\p{L}/u.test(ch)) (letters++, /\p{Script=Latin}/u.test(ch) && latin++);
+    for (const m of t.matchAll(TOKEN)) {
+      words++;
+      const w = m[0].replace(/’/g, "'");
+      for (const [lang, set] of Object.entries(STOPS)) if (set.has(w)) n[lang] = (n[lang] || 0) + 1;
+    }
+  }
+  const h = String(hint || "").slice(0, 2).toLowerCase();
+  let main = Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+  if (h && DICT[h] && (n[h] || 0) * 2 >= (n[main] || 0)) main = h;
+  const nonLatin = letters > 20 && latin / letters < 0.5;
+  // bekannte Sprache: der Hinweis (Spotify) nennt eine der sechs, oder die Füllwörter sind deutlich
+  const known = !nonLatin && (h ? !!DICT[h] : !!main && (n[main] || 0) >= Math.max(3, words * 0.04));
+  if (!main || nonLatin) main = h && DICT[h] ? h : "en";
+  return { main, langs: main === "en" ? ["en"] : ["en", main], known };
+}
+
+// Treffer einer Zeile: [{ c, at, len, raw }] (Stellen im Originaltext), sortiert nach Stelle
+export function adultHits(text, langs = ["en"], main = langs[langs.length - 1]) {
+  const s = String(text || "");
+  if (!s) return [];
+  const lo = low(s);
+  // Stellen, die nicht zählen (Redewendungen)
+  const no = [];
+  for (const re of NOT) for (const m of lo.matchAll(re)) no.push([m.index, m.index + m[0].length]);
+  const blocked = (a, b) => no.some(([x, y]) => a < y && b > x);
+  const out = [];
+  for (const m of s.matchAll(TOKEN)) {
+    // Elision (Französisch, Italienisch: „d'oseille“, „l'arme“): das Wort beginnt nach dem Apostroph
+    const pre = /^(?:[ldjcmnst]|qu|dell|nell|sull)['’](?=\p{L}{2})/iu.exec(m[0])?.[0].length || 0;
+    const raw = m[0].slice(pre).replace(/['’]+$/, "");
+    const at0 = m.index + pre;
+    const w = fold(low(raw));
+    if (w.length < 2 && !/\d/.test(w)) continue;
+    // Salven als Laut: „brrt“, „brrrrrah“
+    let c = /^b+r{2,}(?:a+h?|t+)$/.test(w) ? "rapid" : null;
+    if (!c) for (const lang of langs) {
+      const d = DICT[lang];
+      if (!d) continue;
+      if (d.has(w)) {
+        if (lang === "en" && EN_ONLY.has(w) && main !== "en") continue;
+        c = d.get(w);
+      } else if (lang === "en") c = enStem(w, d);
+      if (c) break;
+    }
+    if (!c || blocked(at0, at0 + raw.length)) continue;
+    out.push({ c, at: at0, len: raw.length, raw });
+  }
+  // Wortgruppen: das letzte Wort der Gruppe bekommt die Kategorie (oder wird neu)
+  // (first: auf dem ersten Wort, „shots of tequila“ → „shots“)
+  for (const [re, c, first] of PHRASES) {
+    for (const m of lo.matchAll(re)) {
+      if (blocked(m.index, m.index + m[0].length)) continue;
+      const end = m.index + m[0].length;
+      // Treffer innerhalb der Gruppe fallen weg, die Gruppe zählt als ein Wort
+      for (let i = out.length - 1; i >= 0; i--) if (out[i].at >= m.index && out[i].at < end) out.splice(i, 1);
+      const one = first ? m[0].match(/^[\p{L}\p{N}]+/u)?.[0] || m[0] : m[0].match(/[\p{L}\p{N}]+$/u)?.[0] || m[0];
+      const at = first ? m.index : end - one.length;
+      out.push({ c, at, len: one.length, raw: s.slice(at, at + one.length) });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+// alle Zeilen eines Songs: je Zeile die Treffer (leer = nichts)
+export function adultPlan(lines, hint) {
+  const lg = adultLangs(lines, hint);
+  return { ...lg, hits: (lines || []).map((l) => adultHits(l?.text ?? l, lg.langs, lg.main)) };
+}

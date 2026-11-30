@@ -5694,6 +5694,104 @@ async function lyricWords(kind) {
 }
 CASES.push(["lyric-words", () => lyricWords("synthetic")], ["lyric-words-real", () => lyricWords("real")]);
 
+/* ---- [1.35] Erwachsenen-Modus: Standard aus (nichts erscheint), Einschalten nur über die Bestätigung im Dialog, dann
+   Bilder genau auf dem Wort in Party (Pistole, Salve, Explosion, Blaulicht, Kuss, Geld …), die wieder verschwinden,
+   und die Bewegung des Worts im verspielten Liedtext */
+async function adultMode() {
+  const lines = [
+    [2000, "Here we go, the night is young"],
+    [5000, "Pull up with the glock and it goes bang"],
+    [9000, "Machine gun rattle in the dark"],
+    [13000, "Bomb goes off in the club tonight"],
+    [17000, "Sirens in the night, police on the block"],
+    [21000, "Kiss me slow under neon light"],
+    [25000, "Cash rain falling from the sky"],
+    [29000, "Devil on my shoulder, nothing more"],
+    [33000, "Everybody sing along"],
+  ];
+  const cats = ["gun", "rapid", "boom", "police", "kiss", "money", "devil"];
+  const adx = () => T.js(`document.getElementById("mirage-immersive")?.dataset.adx || ""`);
+  const wordAdx = () => T.js(`[...document.querySelectorAll("${IM} .m-im-lyrics .m-w.is-adx")].map((w) => w.className.match(/is-adx-(\\w+)/)?.[1] + ":" + w.textContent).join(",")`);
+  if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  await T.js(`window.__e2eLyrics = ${JSON.stringify(lines.map(([t, w]) => ({ startTimeMs: String(t), words: w })))}; __sp.playSpecial("words"); 1`);
+  const lineSel = `${IM} .m-im-lyrics > .m-im-lyrics-inner:not(.m-im-lyrics-ghost) > .m-im-line`;
+  await until(() => T.js(`document.querySelectorAll("${lineSel}").length === ${lines.length}`), 10000, "adult: Liedtext des Test-Songs");
+  await toMode("party");
+  const sizes = (process.env.E2E_ADULT_SIZES || "1600x900,820x620").split(",").map((x) => x.split("x").map(Number));
+  try {
+    // ---- Standard aus: der Schuss kommt, nichts erscheint
+    ok((await storedSettings()).adultMode !== true, "adult: Standard aus");
+    await T.js(`Spicetify.Player.seek(${lines[1][0] - 400}); 1`);
+    let seen = "";
+    for (let k = 0; k < 30; k++) {
+      seen ||= (await adx()) || (await wordAdx());
+      await wait(100);
+    }
+    ok(!seen, "adult: aus, trotzdem erschienen: " + seen);
+    // ---- Einschalten: der Schalter fragt erst; „Abbrechen“ lässt ihn aus, „Ich bin 18+“ schaltet ein
+    await T.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`);
+    await until(() => T.js(`!!document.querySelector('.mirage-settings input[data-key="adultMode"]')`), 2000, "adult: Schalter im Dialog");
+    await T.js(`(() => { const c = document.querySelector('.mirage-settings input[data-key="adultMode"]'); c.scrollIntoView({ block: "center" }); c.click(); return 1; })()`);
+    const st = await T.js(`(() => { const a = document.querySelector(".mirage-settings .m-adult-ask"); return { ask: !!a && !a.hidden, on: document.querySelector('.mirage-settings input[data-key="adultMode"]').checked }; })()`);
+    ok(st.ask && !st.on, "adult: erst die Frage, Schalter bleibt aus " + JSON.stringify(st));
+    ok((await storedSettings()).adultMode !== true, "adult: vor der Bestätigung nicht gespeichert");
+    if (SHOTS) (await wait(300), await T.shot(path.join(SHOTS, "adult-confirm.png")));
+    await T.js(`document.querySelector(".mirage-settings .m-adult-no").click(); 1`);
+    ok((await storedSettings()).adultMode !== true, "adult: Abbrechen schaltet nicht ein");
+    await T.js(`document.querySelector('.mirage-settings input[data-key="adultMode"]').click(); document.querySelector(".mirage-settings .m-adult-yes").click(); 1`);
+    await until(async () => (await storedSettings()).adultMode === true, 2000, "adult: nach „Ich bin 18+“ gespeichert");
+    await T.js(`document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
+    await wait(1500);
+    // ---- Party: jedes Bild auf seinem Wort, danach wieder weg
+    for (const [w, h] of sizes) {
+      T.win.setContentSize(w, h);
+      await wait(700);
+      for (let i = 1; i <= 7; i++) {
+        const want = cats[i - 1];
+        // angehalten, bis das Bild der vorigen Zeile ausgeklungen ist; dann kurz vor die Zeile und los
+        await T.js(`Spicetify.Player.pause(); 1`);
+        await until(async () => !(await adx()), 6000, `adult ${w}×${h}: ruhig vor ${want}`);
+        await T.js(`Spicetify.Player.seek(${lines[i][0] - 600}); Spicetify.Player.play(); 1`);
+        let got = "";
+        await until(async () => (got = await adx()) === want, 4000, `adult ${w}×${h}: Bild zu „${lines[i][1]}“`).catch(() => ok(false, `adult ${w}×${h}: „${lines[i][1]}“ → ${got || "nichts"}, erwartet ${want}`));
+        if (SHOTS) {
+          await wait(260);
+          await T.shot(path.join(SHOTS, `adult-${w}-${want}-a.png`));
+          await wait(160);
+          await T.shot(path.join(SHOTS, `adult-${w}-${want}-b.png`));
+        }
+        // verschwindet wieder (angehalten: ohne neues Wort)
+        await T.js(`Spicetify.Player.pause(); 1`);
+        await until(async () => !(await adx()), 6000, `adult ${w}×${h}: Bild ${want} verschwindet`);
+      }
+      console.log(`  adult ${w}×${h}: ${cats.join(", ")} erschienen und verschwunden`);
+    }
+    // ---- verspielter Liedtext: das Wort bekommt seine Bewegung (Liedtext-Ansicht)
+    T.win.setContentSize(1280, 800);
+    await toMode("lyrics");
+    if (!(await T.js(`!!document.querySelector("${IM} .m-im-lyrics")?.classList.contains("is-playful")`))) {
+      await T.js(`__sp.press("KeyV"); 1`);
+      await until(() => T.js(`!!document.querySelector("${IM} .m-im-lyrics")?.classList.contains("is-playful")`), 3000, "adult: verspielter Stil an");
+    }
+    await until(() => T.js(`document.querySelectorAll("${lineSel}[class*='is-t-']").length > 0`), 6000, "adult: verspielter Stil gemalt");
+    await T.js(`Spicetify.Player.seek(${lines[1][0] - 600}); Spicetify.Player.play(); 1`);
+    const word = await until(async () => { const x = await wordAdx(); return x && x; }, 4000, "adult: Wort im verspielten Liedtext bewegt sich");
+    ok(/gun:/.test(word), "adult: Bewegung „gun“ am Wort: " + word);
+    if (SHOTS) (await wait(150), await T.shot(path.join(SHOTS, "adult-playful-gun.png")));
+    console.log(`  adult: verspielt ${word}`);
+  } finally {
+    // aus (sofort, ohne Frage)
+    await T.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`).catch(() => {});
+    await wait(300);
+    await T.js(`(() => { const c = document.querySelector('.mirage-settings input[data-key="adultMode"]'); if (c?.checked) c.click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); return 1; })()`).catch(() => {});
+    await T.js(`delete window.__e2eLyrics; 1`).catch(() => {});
+    T.win.setContentSize(1280, 800);
+    await wait(300);
+  }
+  ok((await storedSettings()).adultMode === false, "adult: Ausschalten geht sofort");
+}
+CASES.push(["adult-mode", adultMode]);
+
 // Selbsttest des zweiten Versuchs: E2E_SELFTEST=1 E2E_ONLY=selftest-flaky,selftest-fail npm run test:games
 // (erwartet: selftest-flaky „[flaky: passed on retry]“, selftest-fail FEHLER, Ende mit Code 1)
 if (process.env.E2E_SELFTEST) {

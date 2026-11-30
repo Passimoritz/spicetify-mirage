@@ -24,6 +24,7 @@ import { GAME as GAME_IC } from "./icons.js";
 import { blockedBy } from "./settingsdeps.js";
 import { enableSpotifyCanvas } from "./lyrics.js";
 import { localFiles } from "./localfiles.js";
+import { adultRow } from "./adultui.js";
 
 function applySettings() {
   // 1.35 Automatik: stellt zuerst die Schalter nach dem geltenden Plan (tut nichts, wenn Automatik aus ist)
@@ -1057,6 +1058,8 @@ function render(box) {
         cfg.partyExplicit = k;
         save();
       })),
+      // [1.35] Erwachsenen-Modus (18+): Einschalten nur mit Bestätigung (adultui.js)
+      adultRow(() => immersive.reloadLyrics()),
       toggle("partyHandsUp", () => {}),
       toggle("partyFlashStorm", () => {}),
       toggle("partyFog", () => {}),
