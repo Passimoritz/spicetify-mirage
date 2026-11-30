@@ -54,7 +54,7 @@ function candidates(kind, fam, energy) {
     case "verse": return fam === "hiphop" ? ["lowHero", "shoulder", "sideL", "sideR"] : fam === "ballad" ? ["sideL", "sideR", "highWide"] : ["sideL", "sideR", "shoulder", "lowHero"];
     case "pre": return ["hookIn"];
     case "chorus": return fam === "rock" ? ["sideL", "sideR", "lowHero", "orbit"] : fam === "hiphop" ? ["lowHero", "shoulder", "orbit"] : fam === "ballad" ? ["highWide", "orbit", "hookIn"] : ["orbit", "highWide", "lowHero", "shoulder"];
-    case "drop": return fam === "techno" && big ? ["flyThrough", "orbit", "lowHero"] : fam === "rock" ? ["dutchL", "dutchR", "sideL", "sideR"] : fam === "hiphop" ? ["lowHero", "shoulder", "dutchL"] : big ? ["flyThrough", "lowHero", "orbit"] : ["lowHero", "orbit", "sideL", "sideR"];
+    case "drop": return fam === "techno" && big ? ["flyThrough", "orbit", "lowHero", "dutchR"] : fam === "rock" ? ["dutchL", "dutchR", "sideL", "sideR"] : fam === "hiphop" ? ["lowHero", "shoulder", "dutchL"] : big ? ["flyThrough", "lowHero", "orbit"] : ["lowHero", "orbit", "sideL", "sideR"];
     case "break": return ["pullBack", "highWide"];
     case "bridge": return ["sideL", "sideR", "shoulder"];
     case "outro": return ["pullBack", "highWide"];
@@ -77,7 +77,10 @@ function pickShot(kind, key, energy, last, rnd, mode = "auto") {
 }
 // harter Wechsel: Aufbau → Drop, Break → Drop, Break → Refrain (mit genug Energie) beginnt mit einem Reißschwenk
 const hardCut = (from, to, energy) => (to === "drop" && (from === "pre" || from === "break" || from === "verse")) || (to === "chorus" && from === "break" && energy > 0.6);
-const LIM = { x: 1, yLo: -0.7, yHi: 0.9, zLo: -0.5, zHi: 0.9, back: 6000, roll: 1.5 * DEG, tilt: 4 * DEG };
+const LIM = { x: 1, yLo: -0.7, yHi: 0.9, zLo: -0.5, zHi: 0.9, back: 6000, roll: 1.5 * DEG, tilt: 4 * DEG, heavy: 7.5 * DEG };
+// schwerer Drop (Rock/Metal/Techno, viel Energie): die gekippte Einstellung darf deutlich kippen (bis 7°), sonst ≤ 4°
+const HEAVY_ROLL = 7 * DEG;
+const heavyDrop = (kind, key, energy) => kind === "drop" && energy > 0.75 && (familyOf(key) === "rock" || familyOf(key) === "techno");
 
 function createRoomCam(rnd = Math.random) {
   const view = { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0 };
@@ -107,10 +110,12 @@ function createRoomCam(rnd = Math.random) {
   }
   const userActive = (now) => u.drag || now - a.lastIn < LIM.back;
   // Einstellung beginnen: ab der aktuellen Stellung (kein Sprung)
-  function start(id, slow = 1) {
+  function start(id, slow = 1, heavy = false) {
     const s = SHOTS[id];
     if (!s) return;
     for (let i = 0; i < 4; i++) [a.f[i], a.to[i]] = [a.c[i], s.p[i]];
+    a.heavy = heavy && !!s.p[3];
+    if (a.heavy) a.to[3] = Math.sign(s.p[3]) * HEAVY_ROLL;
     a.v = s.via || null;
     a.t0 = a.t;
     a.dur = s.dur * (s.whip ? 1 : slow);
@@ -129,19 +134,21 @@ function createRoomCam(rnd = Math.random) {
       a.kind = kind;
       a.shot = a.next = "";
       a.fg = a.fly = 0;
+      a.heavy = false;
       a.swoop = -1;
     } else {
       // je Abschnitt eine Einstellung; harter Wechsel: erst ein Reißschwenk, dann die Einstellung des Abschnitts
       if (kind !== a.kind && !a.hold) {
         const from = a.kind;
         a.kind = kind;
-        const e = px?.energy || 0, id = pickShot(kind, px?.key, e, a.shot, rnd, mode);
+        const e = px?.energy || 0, id = pickShot(kind, px?.key, e, a.shot, rnd, mode), hv = mode === "auto" && heavyDrop(kind, px?.key, e);
         if (id) {
           if (mode === "auto" && from && hardCut(from, kind, e)) {
             const w = a.c[0] > 0 ? "whipL" : "whipR";
             a.next = id;
+            a.nextHeavy = hv;
             start(w);
-          } else start(id, mode === "calm" ? 1.25 : 1);
+          } else start(id, mode === "calm" ? 1.25 : 1, hv);
         }
       }
       const p = clamp((a.t - a.t0) / a.dur, 0, 1), e = ease(p);
@@ -153,7 +160,7 @@ function createRoomCam(rnd = Math.random) {
       if (p >= 1 && a.next) {
         const n = a.next;
         a.next = "";
-        start(n);
+        start(n, 1, a.nextHeavy);
       }
       // Aufbau: langsam heran (zusätzlich, mit dem Aufbau)
       a.c[2] += 0.25 * clamp(px?.build || 0, 0, 1) * (1 - a.c[2]);
@@ -198,9 +205,10 @@ function createRoomCam(rnd = Math.random) {
     view.x += (x - view.x) * k;
     view.y += (y - view.y) * k;
     view.z += (z - view.z) * k;
-    // Neigung: Kurvenlage einer Seitfahrt (≤ 1,5°) plus die gekippte Einstellung (zusammen ≤ 4°); kein Wackeln
-    const vx = dt > 0 ? (view.x - ox) / dt : 0;
-    const roll = clamp(clamp(-vx * 0.06, -LIM.roll, LIM.roll) * (whip ? 0.4 : 1) + a.c[3], -LIM.tilt, LIM.tilt);
+    // Neigung: Kurvenlage einer Seitfahrt (≤ 1,5°) plus die gekippte Einstellung (zusammen ≤ 4°, im schweren Drop
+    // ≤ 7,5°); kein Wackeln
+    const vx = dt > 0 ? (view.x - ox) / dt : 0, tl = a.heavy ? LIM.heavy : LIM.tilt;
+    const roll = clamp(clamp(-vx * 0.06, -LIM.roll, LIM.roll) * (whip ? 0.4 : 1) + a.c[3], -tl, tl);
     view.r += (roll - view.r) * (1 - Math.exp(-dt * 3));
     if (Math.abs(view.r) < 1e-4 && !roll) view.r = 0;
     // Vordergrund groß und Flug: weich ein- und ausblenden (mit der Fahrt)
@@ -214,11 +222,11 @@ function createRoomCam(rnd = Math.random) {
     return view;
   }
   // Prüfung (tests/e2e): eine Einstellung sofort fahren
-  function force(id) {
+  function force(id, heavy = false) {
     a.freeze = false;
     a.hold = true;
     a.next = "";
-    start(id);
+    start(id, 1, heavy);
   }
   return { update, drag, wheel, reset, force, user: u, auto: a, view, setDrag: (v) => (u.drag = v), userActive };
 }
@@ -300,4 +308,4 @@ function bindRoomInput(host, cam, on) {
   };
 }
 
-export { createRoomCam, bindRoomInput, isBackground, pickShot, familyOf, hardCut, SHOTS, LIM };
+export { createRoomCam, bindRoomInput, isBackground, pickShot, familyOf, hardCut, heavyDrop, SHOTS, LIM };

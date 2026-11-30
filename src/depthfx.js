@@ -324,7 +324,9 @@ function createDepthFx(makeCanvas, glowSprite) {
     const fg = (st.view?.fg || 0) * m;
     if (fg > 0.01) {
       layer(2.3);
-      const s = sprite("heads"), H = vh * 0.78, W = (H * s.W) / s.H, x = -W * 0.18, y = vh - H * 0.86 + bob * H * 0.03;
+      // schmale Fenster: kleiner und weiter in die Ecke (sonst decken sie die halbe Menge zu)
+      const wide = clamp((vw / vh - 1.15) / 0.6, 0, 1);
+      const s = sprite("heads"), H = vh * (0.52 + 0.26 * wide), W = (H * s.W) / s.H, x = -W * (0.4 - 0.22 * wide), y = vh - H * (0.74 + 0.12 * wide) + bob * H * 0.03;
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = clamp(0.3 * fg, 0, 1);
       ctx.drawImage(glowSprite(pal[0], true), x, y - H * 0.25, W * 1.1, H);
@@ -395,25 +397,98 @@ function createDepthFx(makeCanvas, glowSprite) {
   }
   /* ---- Hängende Dinge in verschiedenen Tiefen: Spiegelkugel (Club), Papierlaternen (Strand, Dachterrasse),
      Fahnen (Festival, Stadion) */
-  let ballCv = null, lanternCv = null, bannerCv = null;
-  function ballSprite() {
-    if (ballCv) return ballCv;
-    const S = 128;
-    ballCv = makeCanvas(S, S);
-    [ballCv.width, ballCv.height] = [S, S];
-    const x = ballCv.getContext("2d"), r = S / 2 - 2;
-    // Kugel aus Spiegelplättchen: Raster auf der Kugel, jedes Plättchen etwas anders hell
-    let seed = 17;
-    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    for (let j = -r; j < r; j += 7) for (let i = -r; i < r; i += 7) {
-      const q = Math.hypot(i + 3.5, j + 3.5);
-      if (q > r) continue;
-      const z = Math.sqrt(1 - (q / r) ** 2), l = 40 + 150 * z * (0.5 + 0.5 * rnd());
-      x.fillStyle = `rgb(${l | 0},${l | 0},${(l + 12) | 0})`;
-      x.fillRect(S / 2 + i, S / 2 + j, 6, 6);
+  let lanternCv = null, bannerCv = null;
+  // Spiegelkugel: 256 px, Plättchen in Breiten- und Längenreihen auf der Kugel (zum Rand hin perspektivisch
+  // kleiner und schmaler), dunkle Fugen, Licht von oben links; BALL_F Bilder einer Drehung um eine Plättchenbreite
+  // (im Kreis abgespielt dreht sie sich ohne Sprung). Je Plättchen bleibt die Helligkeit gleich, wenn es wandert.
+  const BALL_F = 6, BALL_ROWS = 24, ballCv = [];
+  let glintCv = null;
+  function ballSprite(f) {
+    if (ballCv[f]) return ballCv[f];
+    const S = 256, c = makeCanvas(S, S);
+    [c.width, c.height] = [S, S];
+    const x = c.getContext("2d"), R = S / 2 - 3, cx = S / 2, cy = S / 2;
+    // Grund: dunkle Kugel (die Fugen)
+    const g = x.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
+    g.addColorStop(0, "rgb(70,72,84)");
+    g.addColorStop(1, "rgb(12,12,18)");
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(cx, cy, R, 0, Math.PI * 2);
+    x.fill();
+    const L = [-0.45, -0.6, 0.66], dl = Math.hypot(...L);
+    const pt = (la, lo) => [Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)];
+    for (let row = 0; row < BALL_ROWS; row++) {
+      const la0 = -Math.PI / 2 + (row / BALL_ROWS) * Math.PI, la1 = la0 + Math.PI / BALL_ROWS, lam = (la0 + la1) / 2;
+      const n = Math.max(4, Math.round(BALL_ROWS * 2 * Math.cos(lam))), step = (Math.PI * 2) / n;
+      for (let k = 0; k < n; k++) {
+        const lo0 = k * step + (f / BALL_F) * step + (row % 2) * step * 0.5, lo1 = lo0 + step, lom = (lo0 + lo1) / 2;
+        const nm = pt(lam, lom);
+        if (nm[2] <= 0.02) continue;
+        // Fuge: das Plättchen ist etwas kleiner als seine Zelle
+        const ga = 0.14, a0 = la0 + (la1 - la0) * ga, a1 = la1 - (la1 - la0) * ga, b0 = lo0 + step * ga, b1 = lo1 - step * ga;
+        // Helligkeit: Licht von oben links + gespiegelte Umgebung (hängt von der Richtung ab, nicht vom Plättchen:
+        // so wandern die Plättchen durch helle und dunkle Stellen, und die Schleife der Bilder springt nicht)
+        const h = 0.5 + 0.5 * Math.sin(lom * 5.3 + row * 2.1) * Math.cos(lam * 3.4 + lom * 2.7);
+        const dif = Math.max(0, (nm[0] * L[0] + nm[1] * L[1] + nm[2] * L[2]) / dl);
+        const l = clamp(38 + 120 * dif * dif + 70 * h * nm[2] + (h > 0.93 ? 70 : 0), 0, 255);
+        x.fillStyle = `rgb(${l | 0},${(l + 2) | 0},${Math.min(255, l + 14) | 0})`;
+        x.beginPath();
+        for (const [la, lo] of [[a0, b0], [a0, b1], [a1, b1], [a1, b0]]) {
+          const p = pt(la, lo);
+          x.lineTo(cx + p[0] * R, cy + p[1] * R);
+        }
+        x.fill();
+      }
     }
-    return ballCv;
+    // Kugelschatten am Rand und ein weicher Glanz oben links
+    const s = x.createRadialGradient(cx, cy, R * 0.6, cx, cy, R);
+    s.addColorStop(0, "rgba(0,0,0,0)");
+    s.addColorStop(1, "rgba(0,0,0,0.55)");
+    x.fillStyle = s;
+    x.beginPath();
+    x.arc(cx, cy, R, 0, Math.PI * 2);
+    x.fill();
+    const hl = x.createRadialGradient(cx - R * 0.4, cy - R * 0.42, 0, cx - R * 0.4, cy - R * 0.42, R * 0.45);
+    hl.addColorStop(0, "rgba(255,255,255,0.32)");
+    hl.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = hl;
+    x.fillRect(0, 0, S, S);
+    // Aufhängung oben
+    x.fillStyle = "rgb(26,26,32)";
+    x.fillRect(cx - 7, 0, 14, 8);
+    return (ballCv[f] = c);
   }
+  // Funkeln: ein kleiner Stern (Kreuz aus zwei feinen Strichen + Kern), weiß, wird beim Zeichnen gestreckt
+  function glintSprite() {
+    if (glintCv) return glintCv;
+    const S = 64, c = (glintCv = makeCanvas(S, S));
+    [c.width, c.height] = [S, S];
+    const x = c.getContext("2d"), h = S / 2;
+    for (const [w, l] of [[1.6, h], [5, h * 0.35]]) {
+      const gx = x.createLinearGradient(0, 0, S, 0);
+      gx.addColorStop(0, "rgba(255,255,255,0)");
+      gx.addColorStop(0.5, "rgba(255,255,255,1)");
+      gx.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = gx;
+      x.fillRect(h - l, h - w / 2, l * 2, w);
+      const gy = x.createLinearGradient(0, 0, 0, S);
+      gy.addColorStop(0, "rgba(255,255,255,0)");
+      gy.addColorStop(0.5, "rgba(255,255,255,1)");
+      gy.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = gy;
+      x.fillRect(h - w / 2, h - l, w, l * 2);
+    }
+    const r = x.createRadialGradient(h, h, 0, h, h, 9);
+    r.addColorStop(0, "rgba(255,255,255,1)");
+    r.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = r;
+    x.fillRect(0, 0, S, S);
+    return c;
+  }
+  // feste Stellen für das Funkeln auf der Kugel (Anteile des Radius) und die Lichtpunkte im Raum
+  const GLINTS = [[-0.42, -0.38], [-0.15, -0.6], [0.3, -0.45], [-0.6, 0.05], [0.05, -0.15], [0.48, 0.1], [-0.3, 0.35], [0.2, 0.5]];
+  const SPOTS = Array.from({ length: 14 }, (_, i) => ({ a: (i / 14) * Math.PI * 2 + (i % 3) * 0.4, y: 0.08 + ((i * 37) % 13) / 13 * 0.62, s: 0.7 + ((i * 11) % 5) / 8 }));
   function lanternSprite() {
     if (lanternCv) return lanternCv;
     const W = 64, H = 96;
@@ -470,7 +545,7 @@ function createDepthFx(makeCanvas, glowSprite) {
   }
   // [x (Anteil), y (Anteil), Größe (Anteil der Höhe), Tiefe]
   const HANG = {
-    club: [["ball", 0.3, 0.13, 0.075, 0.62]],
+    club: [["ball", 0.27, 0.15, 0.13, 0.62]],
     beach: [["lantern", 0.12, 0.2, 0.06, 0.55], ["lantern", 0.3, 0.12, 0.05, 0.45], ["lantern", 0.7, 0.14, 0.05, 0.5], ["lantern", 0.9, 0.22, 0.07, 0.75]],
     rooftop: [["lantern", 0.1, 0.16, 0.06, 0.6], ["lantern", 0.32, 0.1, 0.045, 0.42], ["lantern", 0.68, 0.11, 0.05, 0.48], ["lantern", 0.88, 0.18, 0.07, 0.8]],
     towers: [["banner", 0.1, 0.06, 0.3, 0.55], ["banner", 0.27, 0.04, 0.22, 0.42], ["banner", 0.73, 0.04, 0.22, 0.42], ["banner", 0.9, 0.06, 0.3, 0.55]],
@@ -491,15 +566,37 @@ function createDepthFx(makeCanvas, glowSprite) {
       ctx.fillStyle = "rgb(20,18,26)";
       ctx.fillRect(x - 0.75, -vh * 0.2, 1.5, y + vh * 0.2 - H * 0.5);
       if (kind === "ball") {
-        const sp = ballSprite(), r = H / 2, rot = (t * 0.6) % 1;
-        ctx.globalAlpha = m;
-        ctx.drawImage(sp, x - r, y - r, r * 2, r * 2);
-        // Glanzpunkte wandern mit der Drehung
+        const r = H / 2, fl = st.noFlash ? 0.5 : 1;
+        // weicher Hof in der Bühnenfarbe hinter der Kugel
         ctx.globalCompositeOperation = "lighter";
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5 + rot) * Math.PI * 2, gx = x + Math.cos(a) * r * 0.6, gy = y + Math.sin(a * 1.3) * r * 0.5, gr = r * (0.18 + beat * 0.2);
-          ctx.globalAlpha = clamp(m * (0.35 + beat * 0.5) * (0.5 + 0.5 * Math.cos(a)), 0, 1);
-          ctx.drawImage(glowSprite(k % 2 ? [255, 255, 255] : pal[k % 3]), gx - gr, gy - gr, gr * 2, gr * 2);
+        ctx.globalAlpha = clamp(m * (0.22 + beat * 0.2) * fl, 0, 1);
+        ctx.drawImage(glowSprite(pal[0], true), x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2);
+        // Drehung: Bild im Kreis (eine Plättchenbreite je Umlauf der Bilder)
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = m;
+        ctx.drawImage(ballSprite(Math.floor(t * 9) % BALL_F), x - r, y - r, r * 2, r * 2);
+        // Farbe der Bühne spiegelt sich auf der Kugel
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.16 * m;
+        ctx.drawImage(glowSprite(pal[1], true), x - r, y - r * 0.2, r * 2, r * 1.3);
+        // Funkeln: immer nur wenige Plättchen zugleich, jedes kurz auf und ab
+        const gs = glintSprite();
+        for (let k = 0; k < GLINTS.length; k++) {
+          const w = Math.sin(t * (1.7 + k * 0.23) + k * 2.1);
+          if (w < 0.55) continue;
+          const q = (w - 0.55) / 0.45, gr = r * (0.28 + q * 0.32 + beat * 0.15);
+          ctx.globalAlpha = clamp(m * q * (0.7 + beat * 0.3) * fl, 0, 1);
+          ctx.drawImage(gs, x + GLINTS[k][0] * r - gr, y + GLINTS[k][1] * r - gr, gr * 2, gr * 2);
+        }
+        // Lichtpunkte: ziehen über Wände und Dunst (hinter der Bühne, wenige, weich), drehen mit der Kugel
+        layer(0.2);
+        const n = SPOTS.length, sp = glowSprite([255, 250, 240]);
+        for (let k = 0; k < n; k++) {
+          const s = SPOTS[k], a = s.a + t * 0.35, cz = Math.cos(a);
+          if (cz < 0.1) continue;
+          const sx = vw * (0.5 + Math.sin(a) * 0.62), sy = vh * s.y, rr = vh * 0.009 * s.s * (1 + cz);
+          ctx.globalAlpha = clamp(m * cz * (0.32 + beat * 0.3) * fl, 0, 1);
+          ctx.drawImage(sp, sx - rr, sy - rr, rr * 2, rr * 2);
         }
       } else if (kind === "lantern") {
         const sp = lanternSprite(), W = (H * 64) / 96;
@@ -526,7 +623,25 @@ function createDepthFx(makeCanvas, glowSprite) {
   }
   /* ---- Flug durch die Strahlen (view.fly): Staub und Konfetti, durch die die Kamera fliegt (strömen von der Mitte
      nach außen und werden dabei größer) */
-  const FLY = Array.from({ length: 48 }, (_, i) => ({ a: Math.random() * Math.PI * 2, r: Math.random(), sp: 0.5 + Math.random(), c: i % 4, conf: i % 3 === 0 }));
+  // (feste Menge, keine Anforderung je Bild; neu gesetzt wird nur, was hinten wieder anfängt)
+  const FLY = Array.from({ length: 64 }, (_, i) => ({ a: Math.random() * Math.PI * 2, r: Math.random(), sp: 0.5 + Math.random(), c: i % 4, conf: i % 3 === 0, spin: Math.random() * 6 }));
+  // Bewegungsunschärfe: ein weißer Streif (vorn hell und rund, nach hinten auslaufend), wird eingefärbt und gedreht
+  let streakCv = null;
+  function streakSprite() {
+    if (streakCv) return streakCv;
+    const W = 128, H = 16, c = (streakCv = makeCanvas(W, H));
+    [c.width, c.height] = [W, H];
+    const x = c.getContext("2d"), img = x.createImageData(W, H), d = img.data;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const u = i / W, v = Math.abs(j / (H - 1) - 0.5) * 2, w = 0.25 + 0.75 * u, o = (j * W + i) * 4;
+      const a = v < w ? (1 - (v / w) ** 2) * u ** 1.6 : 0;
+      d[o] = d[o + 1] = d[o + 2] = 255;
+      d[o + 3] = Math.round(a * 255);
+    }
+    x.putImageData(img, 0, 0);
+    return c;
+  }
+  const FLYW = [255, 236, 210];
   function drawFly(ctx, st, vw, vh, fly) {
     const dt = st.dt || 0.016;
     for (const p of FLY) {
@@ -536,18 +651,36 @@ function createDepthFx(makeCanvas, glowSprite) {
     if (fly < 0.01) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "lighter";
-    const cx = vw / 2, cy = vh * 0.42, R = Math.hypot(vw, vh) * 0.55, pal = st.pal;
-    for (const p of FLY) {
-      const x = cx + Math.cos(p.a) * p.r * R, y = cy + Math.sin(p.a) * p.r * R * 0.8, s = (2 + p.r * p.r * 22) * (st.dpr || 1);
-      ctx.globalAlpha = clamp(fly * (0.08 + p.r * 0.35) * (1.2 - p.r), 0, 1);
+    const cx = vw / 2, cy = vh * 0.42, R = Math.hypot(vw, vh) * 0.55, pal = st.pal, sc = Math.min(vw, vh * 1.6) / 1440;
+    const sk = streakSprite(), beat = Math.max(st.px?.accent || 0, st.px?.kickEnv || 0), fl = st.noFlash ? 0.7 : 1;
+    for (let i = 0; i < FLY.length; i++) {
+      const p = FLY[i], ca = Math.cos(p.a), sa = Math.sin(p.a);
+      const x = cx + ca * p.r * R, y = cy + sa * p.r * R * 0.8;
+      // nah = groß: wächst mit dem Weg nach außen (die Kamera fliegt hindurch)
+      const s = (3 + p.r * p.r * 34) * sc;
+      // in den Strahlen (obere Hälfte, wo die Lichter hinunter scheinen) heller, mit dem Schlag ein wenig mehr
+      const lit = (sa < 0 ? 1.35 : 0.9) * (1 + beat * 0.4) * fl;
+      const A = clamp(fly * (0.18 + p.r * 0.55) * (1.25 - p.r) * lit, 0, 1);
+      const col = p.c === 3 ? FLYW : pal[p.c];
+      // Streif nach innen (woher es kommt); je schneller und näher, desto länger
+      const len = s * (2.5 + p.sp * p.r * 9);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.a);
+      ctx.globalAlpha = A * (p.conf ? 0.45 : 0.8);
+      ctx.drawImage(tintOf(sk, col, 12 + (p.c % 4)), -len, -s * 0.45, len + s * 0.3, s * 0.9);
       if (p.conf) {
-        ctx.fillStyle = `rgb(${pal[p.c % 3][0] | 0},${pal[p.c % 3][1] | 0},${pal[p.c % 3][2] | 0})`;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(p.a + p.r * 6);
-        ctx.fillRect(-s * 0.5, -s * 0.25, s, s * 0.5);
-        ctx.restore();
-      } else ctx.drawImage(glowSprite(p.c === 3 ? [255, 230, 200] : pal[p.c]), x - s, y - s, s * 2, s * 2);
+        // Konfetti: ein Plättchen, das sich dreht (kippt: mal breit, mal schmal)
+        ctx.rotate(p.spin + p.r * 7);
+        const k = 0.25 + 0.75 * Math.abs(Math.cos(p.spin * 2 + p.r * 11));
+        ctx.globalAlpha = A;
+        ctx.fillStyle = `rgb(${col[0] | 0},${col[1] | 0},${col[2] | 0})`;
+        ctx.fillRect(-s * 0.6, -s * 0.3 * k, s * 1.2, s * 0.6 * k);
+      } else {
+        ctx.globalAlpha = A;
+        ctx.drawImage(glowSprite(col), -s, -s, s * 2, s * 2);
+      }
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
   }

@@ -3044,7 +3044,7 @@ async function party3d() {
           }
           await T.js(`(() => { const d = document.getElementById("mirage-immersive").__depth; d.auto.freeze = true; d.auto.hold = false; return 1; })()`);
           await wait(1800);
-          await T.js(`document.getElementById("mirage-immersive").__depth.force(${JSON.stringify(id)}); 1`);
+          await T.js(`document.getElementById("mirage-immersive").__depth.force(${JSON.stringify(id)}, ${id.startsWith("dutch")}); 1`);
           const dur = { whipR: 0.3, hookIn: 8, pullBack: 8, highWide: 8, orbit: 8, sideL: 7, sideR: 7, flyThrough: 3 }[id] ?? 6;
           await wait(dur * 1000 + (id === "whipR" ? 0 : 900));
           await T.shot(path.join(SHOTS, `shot-${id}-${k}-${w}.png`));

@@ -111,6 +111,21 @@ for (const [k, sh] of Object.entries(SHOTS)) {
   assert.ok(/^whip/.test(cam.auto.shot) && cam.auto.next, "Reißschwenk zuerst: " + cam.auto.shot);
   run(cam, 0.7, () => ({ kind: "drop", key: "techno", energy: 0.9 }), false, 3100);
   assert.strictEqual(cam.auto.shot, "flyThrough", "danach der Flug durch die Strahlen");
+  // schwerer Drop (Rock): deutlich gekippt (6–7,5°), weich; ein Drop in Pop bleibt ≤ 4°
+  for (const [key, lo, hi] of [["metal", 6, 7.5], ["pop", 0, 4]]) {
+    const hc = createRoomCam(() => 0);
+    run(hc, 2, () => ({ kind: "verse", key, energy: 0.9 }));
+    let mr = 0, jump = 0, pr = 0;
+    for (let i = 0; i < 300; i++) {
+      const w = hc.update(1 / 30, 5000 + i * 33, { kind: i < 2 ? "chorus" : "drop", key, energy: 0.9 }, false);
+      mr = Math.max(mr, Math.abs(w.r));
+      jump = Math.max(jump, Math.abs(w.r - pr));
+      pr = w.r;
+    }
+    const deg = (mr * 180) / Math.PI;
+    assert.ok(deg >= lo && deg <= hi + 1e-6, `${key}: Drop gekippt ${deg.toFixed(2)}° (erwartet ${lo}–${hi})`);
+    assert.ok((jump * 180) / Math.PI < 0.6, `${key}: Kippen weich (${((jump * 180) / Math.PI).toFixed(2)}° je Bild)`);
+  }
   // Kamera-Art „off“: keine Fahrten der Musik
   const off2 = createRoomCam();
   let mx = 0;
