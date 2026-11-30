@@ -1040,6 +1040,11 @@ function render(box) {
       })),
       // 1.35: 3D-Tiefe der Bühne (aus ab Werk, Beta); auch als Kachel im Menü „Mehr“ der Party
       toggle("party3d", () => {}),
+      // Kamera der 3D-Tiefe: die Musik führt, nur ruhig, oder nur von Hand
+      sub("party3d", field(t("party3dCam"), t("party3dCamHint"), seg(["auto", "calm", "off"].map((k) => [k, t("party3dCam_" + k)]), cfg.party3dCam || "auto", (k) => {
+        cfg.party3dCam = k;
+        save();
+      }))),
       subhead(t("ps_light")),
       toggle("partyRig", () => {}),
       toggle("partyInstruments", () => {}),

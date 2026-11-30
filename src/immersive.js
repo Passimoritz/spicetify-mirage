@@ -3603,7 +3603,7 @@ Probe-FX: ${pfx}`;
       // (Prüfung, tests/e2e: Blick und Eingabe ablesen)
       el.__depth = depthCam;
     }
-    return depthCam.update(Math.min(0.1, dt || 0.016), performance.now(), px, stillMotion());
+    return depthCam.update(Math.min(0.1, dt || 0.016), performance.now(), px, stillMotion(), cfg.party3dCam || "auto");
   }
   let venueWorker = null, venueCtx = null, venueOn = false, venueBusy = false, venueSentAt = 0, venueDt = 0, venuePaced = false, venueDoneAt = 0;
   // venueUrl: eine Blob-URL für alle Threads (neu anlegen hieße jedes Mal eine neue, nie freigegebene URL);

@@ -2881,8 +2881,9 @@ async function depthRestDiff() {
       };
       const diff = (a, b) => { let n = 0, mx = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > 2) n++; if (d > mx) mx = d; } return [n, mx]; };
       for (const venue of ["warehouse", "club", "festival", "beach", "jazzbar", "desert", "cellar", "pub", "home", "space"]) {
-        const off = run(venue, null), rest = run(venue, { x: 0, y: 0, z: 0, r: 0 }), moved = run(venue, { x: 0.6, y: 0.3, z: 0.25, r: 0.01 });
-        out[venue] = { rest: diff(off, rest), moved: diff(off, moved) };
+        const off = run(venue, null), off2 = run(venue, null), rest = run(venue, { x: 0, y: 0, z: 0, r: 0 }), moved = run(venue, { x: 0.6, y: 0.3, z: 0.25, r: 0.01 });
+        // (Gegenprobe flach gegen flach: was dort schon abweicht, ist Zufall/Zeit außerhalb der Tiefe, nicht die Kamera)
+        out[venue] = { rest: diff(off, rest), moved: diff(off, moved), ctl: diff(off, off2) };
       }
       return out;
     })()`);
@@ -2938,10 +2939,11 @@ async function party3d() {
   await toMode("party");
   ok((await storedSettings()).party3d !== true, "3d: ab Werk aus");
   const rd = await depthRestDiff();
-  console.log("    3d Ruhe gegen flach (Werte > 2 abweichend, größte Abweichung): " + Object.entries(rd).map(([k, r]) => `${k} ${r.rest[0]}/${r.rest[1]} (gefahren ${r.moved[0]})`).join(", "));
+  console.log("    3d Ruhe gegen flach (Werte > 2 abweichend, größte Abweichung): " + Object.entries(rd).map(([k, r]) => `${k} ${r.rest[0]}/${r.rest[1]} (flach gegen flach ${r.ctl[0]}/${r.ctl[1]}, gefahren ${r.moved[0]})`).join(", "));
   for (const [k, r] of Object.entries(rd)) {
     // (praktisch gleich: höchstens ein paar Kantenpixel einer Rundung dürfen um wenige Stufen abweichen)
-    ok(r.rest[0] <= 50 && r.rest[1] <= 8, `3d: ${k} in Ruhe wie die flache Bühne (${r.rest[0]} Werte abweichend, bis ${r.rest[1]})`);
+    // (Maßstab: zwei flache Bilder untereinander – was die schon abweicht, zählt nicht gegen die Tiefe)
+    ok(r.rest[0] <= r.ctl[0] + 50 && r.rest[1] <= Math.max(8, r.ctl[1]), `3d: ${k} in Ruhe wie die flache Bühne (${r.rest[0]} Werte abweichend, bis ${r.rest[1]}; flach gegen flach ${r.ctl[0]}/${r.ctl[1]})`);
     ok(r.moved[0] > 2000, `3d: ${k} gefahren sichtbar anders (${r.moved[0]})`);
   }
   try {
@@ -3026,7 +3028,31 @@ async function party3d() {
     await wait(900);
     await cover("Drop-Schwung");
     await T.js(`delete window.__miragePerf; 1`);
-    if (SHOTS) {
+    // Bibliothek der Kamera-Einstellungen (E2E_3DSHOTS=1 mit E2E_SHOTS): jede Einstellung an einem passenden Ort,
+    // Bild am Ende der Fahrt (Reißschwenk: mittendrin), in 1600 × 900 und 820 × 620; Menge deckt dabei die Breite
+    if (SHOTS && process.env.E2E_3DSHOTS) {
+      const LIB = [["sideL", "warehouse", "Lagerhalle"], ["sideR", "warehouse", "Lagerhalle"], ["dutchL", "warehouse", "Lagerhalle"], ["lowHero", "club", "Club"], ["hookIn", "club", "Club"],
+        ["whipR", "club", "Club"], ["highWide", "festival", "Festival"], ["orbit", "festival", "Festival"], ["shoulder", "festival", "Festival"], ["flyThrough", "festival", "Festival"], ["pullBack", "beach", "Strand"]];
+      for (const [w, h] of [[1600, 900], [820, 620]]) {
+        T.win.setContentSize(w, h);
+        await wait(700);
+        let cur = "";
+        for (const [id, k, l] of LIB) {
+          if (k !== cur) {
+            await venue(l);
+            cur = k;
+          }
+          await T.js(`(() => { const d = document.getElementById("mirage-immersive").__depth; d.auto.freeze = true; d.auto.hold = false; return 1; })()`);
+          await wait(1800);
+          await T.js(`document.getElementById("mirage-immersive").__depth.force(${JSON.stringify(id)}, ${id.startsWith("dutch")}); 1`);
+          const dur = { whipR: 0.3, hookIn: 8, pullBack: 8, highWide: 8, orbit: 8, sideL: 7, sideR: 7, flyThrough: 3 }[id] ?? 6;
+          await wait(dur * 1000 + (id === "whipR" ? 0 : 900));
+          await T.shot(path.join(SHOTS, `shot-${id}-${k}-${w}.png`));
+        }
+        await T.js(`(() => { const d = document.getElementById("mirage-immersive").__depth; d.auto.hold = false; return 1; })()`);
+      }
+    }
+    if (SHOTS && !process.env.E2E_3DSHOTS) {
       const VEN = [["warehouse", "Lagerhalle"], ["club", "Club"], ["festival", "Festival"], ["beach", "Strand"], ["jazzbar", "Jazz-Bar"], ["desert", "Wüste"]];
       const pick = (process.env.E2E_3D || "").split(",").filter(Boolean);
       const pose = async (q0, dx, dy, name) => {

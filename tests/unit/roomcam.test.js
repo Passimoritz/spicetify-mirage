@@ -20,7 +20,7 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
 {
   const cam = createRoomCam();
   const v = run(cam, 30, (t) => ({ kind: t < 10 ? "verse" : "drop", dropHit: Math.abs(t - 10) < 0.02, build: 0.7 }), true);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0 }, "Ruhe: keine Fahrten");
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0 }, "Ruhe: keine Fahrten");
 }
 // ---- die Musik bewegt; immer in Grenzen
 {
@@ -29,7 +29,7 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
   let minX = 9, maxX = -9, maxZ = -9;
   for (let i = 0; i < 90 * 30; i++) {
     const t = i / 30, v = cam.update(1 / 30, t * 1000, song(t), false);
-    assert.ok(Math.abs(v.x) <= 1.2 && v.y >= -0.7 && v.y <= 1 && v.z >= -0.6 && v.z <= 1.1, "in Grenzen bei " + t.toFixed(1));
+    assert.ok(Math.abs(v.x) <= 1.15 && v.y >= -0.85 && v.y <= 1 && v.z >= -0.55 && v.z <= 1 && Math.abs(v.r) <= (4 * Math.PI) / 180 + 1e-9, "in Grenzen bei " + t.toFixed(1) + " " + JSON.stringify(v));
     minX = Math.min(minX, v.x);
     maxX = Math.max(maxX, v.x);
     maxZ = Math.max(maxZ, v.z);
@@ -44,7 +44,8 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
 // ---- Kamera wie ein Kameramann: je Abschnitt eine weiche Fahrt (kein Zittern, keine Richtungswechsel mitten in
 // der Fahrt), Neigung höchstens 1,5°, Handkamera nur ein Hauch
 {
-  const cam = createRoomCam();
+  // (fester Zufall: die erste passende Einstellung – für die Strophe die Seitfahrt von links)
+  const cam = createRoomCam(() => 0);
   let last = null, turns = 0, maxR = 0;
   for (let i = 0; i < 9 * 30; i++) {
     const v = cam.update(1 / 30, (i * 1000) / 30, { kind: "verse" }, false);
@@ -67,12 +68,69 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
     moved = Math.max(moved, Math.abs(v.x - a1.x), Math.abs(v.y - a1.y), Math.abs(v.r));
   }
   assert.ok(moved < 0.01, "nach der Fahrt: Stillstand ohne Wackeln: " + moved);
-  // Fahrten dauern 5–8 s und sind deutlich
-  const { MOVES } = load("roomcam.js");
-  for (const [k, list] of Object.entries(MOVES)) for (const [to, dur] of list) {
-    assert.ok(dur >= 5 && dur <= 8, `${k}: Dauer ${dur}`);
-    assert.ok(Math.hypot(...to) >= 0.3, `${k}: deutliche Fahrt`);
+}
+// ---- Bibliothek der Einstellungen: Dauer 5–8 s (Reißschwenk ≤ 0,6 s), deutlich, gekippt höchstens 4°
+const { SHOTS, pickShot, familyOf, hardCut } = load("roomcam.js");
+for (const [k, sh] of Object.entries(SHOTS)) {
+  if (sh.whip) assert.ok(sh.dur <= 0.6, k + ": Reißschwenk kurz");
+  else assert.ok(sh.dur >= 5 && sh.dur <= 8, `${k}: Dauer ${sh.dur}`);
+  assert.ok(Math.hypot(sh.p[0], sh.p[1], sh.p[2]) >= 0.3, k + ": deutliche Fahrt");
+  assert.ok(Math.abs(sh.p[3]) <= (4 * Math.PI) / 180 + 1e-9, k + ": gekippt höchstens 4°");
+}
+// ---- Auswahl: nach Abschnitt und Genre, nie zweimal dieselbe hintereinander, „calm“ nur ruhige
+{
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const kinds = ["intro", "verse", "pre", "chorus", "drop", "break", "bridge", "outro"];
+  for (const key of ["techno", "trap", "rock", "ballad", "pop", undefined]) {
+    let last = "";
+    for (let i = 0; i < 300; i++) {
+      const kind = kinds[i % kinds.length], id = pickShot(kind, key, i % 2 ? 0.9 : 0.4, last, rnd);
+      assert.ok(id && SHOTS[id], `${key}/${kind}: eine Einstellung`);
+      assert.ok(id !== last, `${key}/${kind}: nicht zweimal ${id}`);
+      last = id;
+      const c = pickShot(kind, key, 0.9, last, rnd, "calm");
+      assert.ok(!c || SHOTS[c].calm, `calm: ${c} ist ruhig`);
+    }
   }
+  const set = (kind, key, e) => { const out = new Set(); let l = ""; for (let i = 0; i < 200; i++) out.add((l = pickShot(kind, key, e, l, rnd))); return out; };
+  assert.ok(set("drop", "techno", 0.9).has("flyThrough"), "Techno, großer Drop: Flug durch die Strahlen");
+  assert.ok([...set("drop", "metal", 0.9)].every((s) => /^(dutch|side)/.test(s)) && set("drop", "rock", 0.9).has("dutchL"), "Rock/Metal: gekippt und seitlich");
+  assert.ok(set("verse", "trap", 0.6).has("lowHero") && set("verse", "trap", 0.6).has("shoulder"), "Hip-Hop: tief und über die Schulter");
+  assert.ok([...set("outro", "ballad", 0.3)].every((s) => s === "pullBack" || s === "highWide"), "Ballade: zum Schluss zurück");
+  assert.ok(set("chorus", "pop", 0.8).has("orbit"), "Refrain: Bogen");
+  assert.ok(set("pre", "pop", 0.8).has("hookIn"), "Aufbau: heran auf den Hook");
+  assert.strictEqual(familyOf("techhouse"), "techno");
+  assert.ok(hardCut("pre", "drop", 0.9) && !hardCut("verse", "chorus", 0.9), "harter Wechsel");
+}
+// ---- harter Wechsel: erst ein Reißschwenk (≤ 0,6 s), dann die Einstellung des Abschnitts
+{
+  const cam = createRoomCam(() => 0);
+  run(cam, 2, () => ({ kind: "pre", key: "techno", energy: 0.9 }));
+  cam.update(1 / 30, 3000, { kind: "drop", key: "techno", energy: 0.9 }, false);
+  assert.ok(/^whip/.test(cam.auto.shot) && cam.auto.next, "Reißschwenk zuerst: " + cam.auto.shot);
+  run(cam, 0.7, () => ({ kind: "drop", key: "techno", energy: 0.9 }), false, 3100);
+  assert.strictEqual(cam.auto.shot, "flyThrough", "danach der Flug durch die Strahlen");
+  // schwerer Drop (Rock): deutlich gekippt (6–7,5°), weich; ein Drop in Pop bleibt ≤ 4°
+  for (const [key, lo, hi] of [["metal", 6, 7.5], ["pop", 0, 4]]) {
+    const hc = createRoomCam(() => 0);
+    run(hc, 2, () => ({ kind: "verse", key, energy: 0.9 }));
+    let mr = 0, jump = 0, pr = 0;
+    for (let i = 0; i < 300; i++) {
+      const w = hc.update(1 / 30, 5000 + i * 33, { kind: i < 2 ? "chorus" : "drop", key, energy: 0.9 }, false);
+      mr = Math.max(mr, Math.abs(w.r));
+      jump = Math.max(jump, Math.abs(w.r - pr));
+      pr = w.r;
+    }
+    const deg = (mr * 180) / Math.PI;
+    assert.ok(deg >= lo && deg <= hi + 1e-6, `${key}: Drop gekippt ${deg.toFixed(2)}° (erwartet ${lo}–${hi})`);
+    assert.ok((jump * 180) / Math.PI < 0.6, `${key}: Kippen weich (${((jump * 180) / Math.PI).toFixed(2)}° je Bild)`);
+  }
+  // Kamera-Art „off“: keine Fahrten der Musik
+  const off2 = createRoomCam();
+  let mx = 0;
+  for (let i = 0; i < 600; i++) { const w = off2.update(1 / 30, i * 33, { kind: i < 300 ? "verse" : "drop", key: "rock" }, false, "off"); mx = Math.max(mx, Math.abs(w.x) + Math.abs(w.y) + Math.abs(w.z) + Math.abs(w.r)); }
+  assert.strictEqual(mx, 0, "Kamera-Art off: keine Fahrten");
 }
 // ---- eigene Eingabe: begrenzt, mit Schwung, nach 6 s oder Doppelklick zurück; Ruhe erlaubt Umsehen von Hand
 {
@@ -88,11 +146,11 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
   let v = run(cam, 3, () => ({}), true, 1000);
   assert.ok(len(v) > 0.5, "Ruhe: eigener Blick bleibt innerhalb von 6 s");
   v = run(cam, 14, () => ({}), true, 4000);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0 }, "nach 6 s zurück, genau auf 0");
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0 }, "nach 6 s zurück, genau auf 0");
   cam.drag(-200, 0, 1280, 30000);
   cam.reset();
   v = run(cam, 4, () => ({}), true, 30000);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0 }, "Doppelklick: zurück");
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0 }, "Doppelklick: zurück");
 }
 // ---- Eingabe nur auf dem Hintergrund
 {
@@ -119,7 +177,10 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
   assert.ok((ven.match(/^ *L\(0\.\d+\);/gm) || []).length >= 20, "Dekor fern/mitte/nah je Ort");
   assert.ok((ven.match(/dfx.drawMotes/g) || []).length === 4 && ven.includes("dfx.drawNear(ctx, st, v, lay, vw, vh, dm)"), "Vordergrund und Teilchen in vier Tiefen");
   assert.ok(/if \(st\.view\) layer\(ctx, st, 0\.6 \+ 0\.45 \*/.test(ven), "jede Reihe der Menge in eigener Tiefe");
-  assert.ok(ven.includes("if (!v || (!v.x && !v.y && !v.z && !v.r)) {") && ven.includes("      stageCam(ctx, st);"), "ohne Blick genau die flache Bühne");
+  // in Ruhe fasst layer() die Abbildung nicht an (die flache Bühne zeichnet genau wie ohne Tiefe; der Bildvergleich
+  // im e2e-Fall party-3d prüft das am echten Bild)
+  const rest = ven.slice(ven.indexOf("if (!v || (!v.x && !v.y && !v.z && !v.r)) {"), ven.indexOf("return;", ven.indexOf("if (!v || (!v.x && !v.y && !v.z && !v.r)) {")));
+  assert.ok(rest && !/setTransform|stageCam\(/.test(rest), "ohne Blick genau die flache Bühne");
 }
 
 console.log("roomcam ok");

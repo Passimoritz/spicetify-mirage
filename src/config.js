@@ -162,6 +162,8 @@ const DEFAULTS = {
   // 1.35: Party mit 3D-Tiefe – die Ebenen der Bühne stehen in eigener Entfernung, eine Kamera bewegt sich mit der Musik
   // hindurch, Ziehen schaut sich um (roomcam.js, venue.js) – aus ab Werk, Beta
   party3d: false,
+  // Kamera der 3D-Tiefe: "auto" (die Musik führt, alle Einstellungen) | "calm" (nur langsame, ruhige Fahrten) | "off" (nur von Hand)
+  party3dCam: "auto",
   partyHandsUp: true,
   partyFlashStorm: true,
   // Musik pausiert: ruhige Szene mit Party-Namen und QR-Code
