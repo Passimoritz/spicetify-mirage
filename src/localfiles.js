@@ -1,7 +1,8 @@
 import { S, loadImage } from "./core.js";
 import { cfg, schemePalette } from "./config.js";
 import { currentItem, toHttp, setLocalHooks } from "./player.js";
-import { isLocalUri, identityOf, norm } from "./localid.js";
+import { isLocalUri, identityOf, norm, parseLocalUri } from "./localid.js";
+import { localHints } from "./localhints.js";
 import { createLocalStore } from "./localstore.js";
 import { createLocalFlow } from "./localflow.js";
 import { coverUrl } from "./localcover.js";
@@ -227,6 +228,80 @@ async function sourceInfo(uri, kind) {
   if (kind === "itunes") return x.it ? { genre: x.it.genre || "", preview: audioUrl(x.it.preview) } : null;
   return x.dz ? { bpm: x.dz.bpm || 0, gain: x.dz.gain ?? null, preview: audioUrl(x.dz.preview), genres: x.dz.genres || [] } : null;
 }
+/* ---- 1.35: Genre und Tempo ohne Online-Treffer (localhints.js) */
+// Dateipfad von Spotify (nur gelesen, nie geladen – die Seite darf file:// ohnehin nicht öffnen): seine Ordnernamen
+// verraten oft das Genre („Musik\Techno\…“). Je Datei einmal gefragt; antwortet die App nicht, gilt der leere Pfad.
+const paths = new Map();
+function pathOf(uri) {
+  if (paths.has(uri)) return paths.get(uri);
+  const job = (async () => {
+    try {
+      const c = S.Platform?.LocalFilesAPI?._client || S.Platform?.LocalFilesAPI;
+      const r = await within(Promise.resolve(c?.getLocalFilePath?.({ uri })), 2000, "");
+      return String(r?.path || r?.filePath || (typeof r === "string" ? r : "") || "");
+    } catch {
+      return "";
+    }
+  })();
+  paths.set(uri, job);
+  if (paths.size > 200) paths.delete(paths.keys().next().value);
+  return job;
+}
+const hintCache = new Map(), hintDone = new Map();
+// → { genre, genreWhy, genreName, bpm, bpmWhy } – rein lokal, ohne Netz
+function hints(uri) {
+  if (!isLocalUri(uri)) return Promise.resolve(null);
+  if (hintCache.has(uri)) return hintCache.get(uri);
+  const job = pathOf(uri).then((path) => {
+    const st = flow.get(uri), id = st?.id || identityOf(uri) || {};
+    const raw = parseLocalUri(uri) || {};
+    const h = localHints({ path, file: path.split(/[\\/]/).pop() || raw.title || "", title: raw.title || id.title || "", album: id.album || raw.album || "" });
+    // der gefundene Name („Deep House“) – Party gibt ihn wie ein Spotify-Genre an die Erkennung (genres.js)
+    const out = { ...h, genreName: h.genreWhy ? h.genreWhy.slice(h.genreWhy.indexOf(":") + 1) : "" };
+    hintDone.set(uri, out);
+    if (hintDone.size > 200) hintDone.delete(hintDone.keys().next().value);
+    return out;
+  });
+  hintCache.set(uri, job);
+  if (hintCache.size > 200) hintCache.delete(hintCache.keys().next().value);
+  return job;
+}
+// Keine Zuordnung zum Song, aber der Künstler ist bei Spotify bekannt: seine Genres. Nur mit „Lokale Dateien online
+// ergänzen“, nur der Künstlername geht raus (wie bei der Suche nach dem Song), und nur ein Künstler mit GENAU diesem
+// Namen zählt, der in den Treffern mindestens zweimal vorkommt und keinen Gleichnamigen neben sich hat.
+const artistGenreCache = new Map();
+function artistGenres(uri) {
+  if (!cfg.localOnline || !isLocalUri(uri)) return Promise.resolve([]);
+  const st = flow.get(uri), artist = st?.id?.artist || identityOf(uri)?.artist || "";
+  // zugeordnet (Zwilling bei Spotify): dessen Künstler, ohne Suche
+  const known = /^spotify:artist:\w+$/.test(st?.rec?.m?.artistUri || "") ? st.rec.m.artistUri : "";
+  if (!artist && !known) return Promise.resolve([]);
+  const key = known || norm(artist);
+  if (artistGenreCache.has(key)) return artistGenreCache.get(key);
+  const job = (async () => {
+    let auri = known;
+    if (!auri) {
+      const list = (await searchSpotify(artist)) || [];
+      const counts = new Map();
+      for (const t of list) if (norm(t.artist) === key && t.artistUri) counts.set(t.artistUri, (counts.get(t.artistUri) || 0) + 1);
+      const top = [...counts].sort((a, b) => b[1] - a[1])[0];
+      if (!top || top[1] < 2 || counts.size > 1) return [];
+      auri = top[0];
+    }
+    const id = auri.split(":")[2];
+    const a = await cosmos(`https://api.spotify.com/v1/artists/${id}`);
+    return Array.isArray(a?.genres) ? a.genres.map((g) => String(g).toLowerCase()).slice(0, 4) : [];
+  })().catch(() => []);
+  artistGenreCache.set(key, job);
+  if (artistGenreCache.size > 100) artistGenreCache.delete(artistGenreCache.keys().next().value);
+  return job;
+}
+// Genre-Namen für Party (wie Spotifys Künstler-Genres): erst der Hinweis aus Ordner/Name, dann die Genres des Künstlers
+async function genreNames(uri) {
+  const [h, ag] = await Promise.all([hints(uri).catch(() => null), within(artistGenres(uri), 6000, [])]);
+  return [...new Set([h?.genreName?.toLowerCase(), ...(ag || [])].filter(Boolean))];
+}
+
 // Zeile für die Anzeige: Stand der Zuordnung
 function status(uri) {
   const s = flow.stateOf(uri);
@@ -260,6 +335,10 @@ const localFiles = {
     return m ? m.src + ":" + m.id : "";
   },
   kept: (uri) => flow.kept(uri),
+  hints,
+  // schon gelesene Hinweise ohne Warten (oder null)
+  hintsNow: (uri) => hintDone.get(uri) || null,
+  genreNames,
   noteTempo: (uri, est) => flow.noteTempo(uri, est),
   secOf: (uri) => flow.get(uri)?.id.sec || identityOf(uri)?.sec || 0,
   reject: (uri) => flow.reject(uri),

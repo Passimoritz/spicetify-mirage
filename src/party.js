@@ -170,6 +170,9 @@ const artistUriOf = (item) => item?.artists?.[0]?.uri || item?.metadata?.artist_
 async function artistGenres(item) {
   const uri = artistUriOf(item);
   const id = uri.split(":")[2];
+  // 1.35: lokale Datei ohne Künstler bei Spotify – Genre aus Ordner/Dateiname, sonst die Genres eines eindeutig
+  // gleichnamigen Spotify-Künstlers (localfiles.js genreNames)
+  if (!id && localFiles.isLocal(item?.uri)) return localFiles.genreNames(item.uri).catch(() => []);
   if (!id) return [];
   if (genreCache.has(id)) return genreCache.get(id);
   const job = (async () => {

@@ -2399,7 +2399,10 @@ Probe-FX: ${pfx}`;
       return true;
     }
     ln.__fit = key;
-    const band = q.lyrics.clientHeight * 0.62, h = ln.offsetHeight * (party ? 1.12 : 1.05);
+    // dieselbe Reserve wie die Ausrichtung (lyrScrollY): Vergrößerung beim Singen, 8 % je Seite für Akzente, 6 px –
+    // sonst blieben Zeilen knapp unter der alten Grenze (62 %) ungekürzt, ließen sich aber nicht mehr mit Reserve
+    // platzieren und ragten bei einem Akzent ein paar Pixel in den Rand (CI: „party bubble/stamp, Ausblend-Rand“)
+    const band = q.lyrics.clientHeight * 0.64 - 12, oh = ln.offsetHeight, h = oh * (party ? 1.12 : 1.05) + oh * 0.16;
     if (!(band > 40) || h <= band) return false;
     ln.style.setProperty("--pfit", Math.max(0.5, band / h).toFixed(3));
     return true;

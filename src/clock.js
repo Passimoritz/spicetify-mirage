@@ -1,7 +1,8 @@
 import { clamp } from "./core.js";
 import { cfg, save } from "./config.js";
 import { currentItem, PLR } from "./player.js";
-import { audio } from "./audio.js";
+import { audio, reestimate } from "./audio.js";
+import { tempoFromTaps, differs, setTapBpm } from "./taptempo.js";
 import { freshPos } from "./songtime.js";
 import { songOffsetOf, nudgeSongIn, resetSongIn } from "./songsync.js";
 
@@ -51,6 +52,19 @@ function tapSync(now = performance.now()) {
   const near = lo > 0 && Math.abs(beats[lo - 1].t - pos) < Math.abs(beats[lo].t - pos) ? beats[lo - 1].t : beats[lo].t;
   taps.push({ at: now, d: pos - near });
   if (taps.length < 6) return { n: taps.length };
+  // 1.35: geschätzter Takt (keine echte Analyse): zuerst das Tempo prüfen. Weicht das getippte deutlich ab, gilt es ab
+  // jetzt für diesen Song (gemerkt) und die Schätzung wird damit neu gebaut – die Lage des Schlags tippt man danach
+  // noch einmal ein. Stimmt das Tempo, geht es weiter wie bisher (nur die Lage).
+  if (audio.data.synthetic) {
+    const r = tempoFromTaps(taps.map((x) => x.at));
+    if (r.steady && differs(r.bpm, audio.data.bpm)) {
+      setTapBpm(cfg, currentItem()?.uri || "", r.bpm);
+      save();
+      taps.length = 0;
+      reestimate();
+      return { tempo: Math.round(r.bpm) };
+    }
+  }
   const ds = taps.slice(-8).map((x) => x.d).sort((a, b) => a - b);
   const spread = ds[Math.floor(ds.length * 0.75)] - ds[Math.floor(ds.length * 0.25)];
   if (spread > 0.08) return { n: taps.length, unsure: true };

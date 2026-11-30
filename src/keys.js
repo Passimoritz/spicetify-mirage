@@ -52,7 +52,7 @@ const ACTIONS = {
   // im Takt antippen: misst den Versatz zwischen Bild und Ton ein
   tap: () => {
     const r = tapSync();
-    const msg = r.none ? t("tapNoBeat") : r.done ? t("tapDone").replace("{ms}", (r.ms > 0 ? "+" : "") + r.ms) : r.unsure ? t("tapUnsure") : t("tapCount").replace("{n}", r.n);
+    const msg = r.none ? t("tapNoBeat") : r.tempo ? t("tapTempo").replace("{bpm}", r.tempo) : r.done ? t("tapDone").replace("{ms}", (r.ms > 0 ? "+" : "") + r.ms) : r.unsure ? t("tapUnsure") : t("tapCount").replace("{n}", r.n);
     try {
       S.showNotification?.(msg, false, 1800);
     } catch {}

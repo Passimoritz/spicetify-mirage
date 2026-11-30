@@ -230,6 +230,8 @@ const DEFAULTS = {
   // Versatz zwischen Bild und Ton in ms (Taste T misst ihn ein); je Song für geschätzte Takte
   syncOffset: 0,
   syncSongs: {},
+  // 1.35: per Taste T angetipptes Tempo je Song (taptempo.js) – nur für Songs mit geschätztem Takt
+  tapBpm: {},
   // Songs, bei denen der Liedtext NICHT automatisch auf den Gesang gelegt wird (lyricsync.js, setAutoSync)
   syncNoAuto: {},
   partyStrobe: true,

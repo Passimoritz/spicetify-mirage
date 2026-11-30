@@ -420,14 +420,15 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
   const code = src.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
   const hosts = new Set([...code.matchAll(/https:\/\/([a-z0-9.-]+)\//g)].map((m) => m[1]));
   assert.deepEqual([...hosts].sort(), ["api.deezer.com", "api.spotify.com", "itunes.apple.com"], "nur diese drei Dienste werden gefragt");
-  for (const f of ["localflow.js", "localid.js", "localstore.js", "localcover.js"]) {
+  for (const f of ["localflow.js", "localid.js", "localstore.js", "localcover.js", "localhints.js", "taptempo.js"]) {
     assert.ok(!/https?:\/\//.test(fs.readFileSync(path.join(__dirname, "..", "..", "src", f), "utf8")), f + " kennt keine Adressen");
     assert.ok(!/\bfetch\(|CosmosAsync|XMLHttpRequest/.test(fs.readFileSync(path.join(__dirname, "..", "..", "src", f), "utf8")), f + " fragt nichts selbst an");
   }
   // gesucht wird nur mit Titel und Künstler – Album, Dateiname und Länge stehen in keiner Adresse
   {
     const urls = code.split("\n").filter((l) => /`https:\/\//.test(l)).map((l) => l.slice(l.indexOf("`https://"), l.lastIndexOf("`") + 1));
-    assert.equal(urls.length, 5, "fünf Adressen: Spotify-Suche, iTunes-Suche, Deezer-Suche, Deezer-Song, Deezer-Album");
+    // (1.35: dazu Spotifys Künstler – seine Genres, wenn der Song selbst nirgends zu finden ist)
+    assert.equal(urls.length, 6, "sechs Adressen: Spotify-Suche, iTunes-Suche, Deezer-Suche, Deezer-Song, Deezer-Album, Spotify-Künstler");
     const names = new Set(urls.flatMap((u) => [...u.matchAll(/\$\{([^}]*)\}/g)].flatMap((m) => m[1].replace(/encodeURIComponent|trim/g, "").match(/[A-Za-z_]\w*/g) || [])));
     assert.deepEqual([...names].sort(), ["artist", "country", "id", "q", "title"], "in den Adressen stehen nur Titel, Künstler, Land und die Kennung eines Treffers");
   }

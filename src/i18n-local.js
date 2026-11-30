@@ -1,6 +1,7 @@
 /* Texte zu lokalen Dateien (localfiles.js): Zuordnung, Song-Menü, Einstellungen → System */
 export const LOCAL_TEXT = {
   en: {
+    tapTempo: "Tempo set to {bpm} BPM. Tap again to line up the beat",
     localOnline: "Complete local files online",
     localOnlineHint: "For your own files Mirage looks for the same song on Spotify, otherwise on iTunes and Deezer, and fetches cover, genre and beat data – only title and artist are sent",
     lfKicker: "Local file", lfTwin: "Found on Spotify", lfMatched: "Cover matched", lfSearching: "Matching …", lfNone: "No match", lfUnlinked: "Match removed", lfLocalOnly: "Local only", lfOffline: "Offline",
@@ -11,6 +12,7 @@ export const LOCAL_TEXT = {
     lfForget: "Matches for local files", lfForgetHint: "Remembered matches, rejections, thumbnails and tempo – all of it is stored on this device only", lfForgetBtn: "Delete matches for local files", lfForgot: "Matches deleted",
   },
   de: {
+    tapTempo: "Tempo auf {bpm} BPM gesetzt. Noch einmal tippen, um den Schlag anzugleichen",
     localOnline: "Lokale Dateien online ergänzen",
     localOnlineHint: "Zu eigenen Dateien sucht Mirage denselben Song bei Spotify, sonst bei iTunes und Deezer, und holt Cover, Genre und Taktdaten – dafür gehen nur Titel und Künstler raus",
     lfKicker: "Lokale Datei", lfTwin: "Auf Spotify gefunden", lfMatched: "Cover zugeordnet", lfSearching: "Wird zugeordnet …", lfNone: "Keine Zuordnung", lfUnlinked: "Zuordnung entfernt", lfLocalOnly: "Nur lokal", lfOffline: "Offline",
@@ -21,6 +23,7 @@ export const LOCAL_TEXT = {
     lfForget: "Zuordnungen lokaler Dateien", lfForgetHint: "Gemerkte Treffer, Ablehnungen, Vorschaubilder und Tempo – alles liegt nur auf diesem Gerät", lfForgetBtn: "Zuordnungen lokaler Dateien löschen", lfForgot: "Zuordnungen gelöscht",
   },
   es: {
+    tapTempo: "Tempo fijado en {bpm} BPM. Vuelve a marcar para alinear el pulso",
     localOnline: "Completar archivos locales en línea",
     localOnlineHint: "Para tus propios archivos Mirage busca la misma canción en Spotify, si no en iTunes y Deezer, y obtiene portada, género y datos de ritmo – solo se envían título y artista",
     lfKicker: "Archivo local", lfTwin: "Encontrado en Spotify", lfMatched: "Portada asignada", lfSearching: "Asignando …", lfNone: "Sin coincidencia", lfUnlinked: "Coincidencia quitada", lfLocalOnly: "Solo local", lfOffline: "Sin conexión",
@@ -31,6 +34,7 @@ export const LOCAL_TEXT = {
     lfForget: "Coincidencias de archivos locales", lfForgetHint: "Coincidencias recordadas, rechazos, miniaturas y tempo – todo se guarda solo en este dispositivo", lfForgetBtn: "Borrar coincidencias de archivos locales", lfForgot: "Coincidencias borradas",
   },
   fr: {
+    tapTempo: "Tempo réglé sur {bpm} BPM. Tapez encore pour caler le temps",
     localOnline: "Compléter les fichiers locaux en ligne",
     localOnlineHint: "Pour vos propres fichiers, Mirage cherche le même titre sur Spotify, sinon sur iTunes et Deezer, et récupère pochette, genre et données de tempo – seuls le titre et l'artiste sont envoyés",
     lfKicker: "Fichier local", lfTwin: "Trouvé sur Spotify", lfMatched: "Pochette associée", lfSearching: "Association …", lfNone: "Aucune correspondance", lfUnlinked: "Correspondance retirée", lfLocalOnly: "Local uniquement", lfOffline: "Hors ligne",
@@ -41,6 +45,7 @@ export const LOCAL_TEXT = {
     lfForget: "Correspondances des fichiers locaux", lfForgetHint: "Correspondances mémorisées, refus, vignettes et tempo – tout reste uniquement sur cet appareil", lfForgetBtn: "Supprimer les correspondances des fichiers locaux", lfForgot: "Correspondances supprimées",
   },
   it: {
+    tapTempo: "Tempo impostato a {bpm} BPM. Batti di nuovo per allineare il battito",
     localOnline: "Completa i file locali online",
     localOnlineHint: "Per i tuoi file Mirage cerca lo stesso brano su Spotify, altrimenti su iTunes e Deezer, e recupera copertina, genere e dati del ritmo – vengono inviati solo titolo e artista",
     lfKicker: "File locale", lfTwin: "Trovato su Spotify", lfMatched: "Copertina abbinata", lfSearching: "Abbinamento …", lfNone: "Nessun abbinamento", lfUnlinked: "Abbinamento rimosso", lfLocalOnly: "Solo locale", lfOffline: "Offline",
@@ -51,6 +56,7 @@ export const LOCAL_TEXT = {
     lfForget: "Abbinamenti dei file locali", lfForgetHint: "Abbinamenti ricordati, rifiuti, miniature e tempo – tutto resta solo su questo dispositivo", lfForgetBtn: "Elimina gli abbinamenti dei file locali", lfForgot: "Abbinamenti eliminati",
   },
   ja: {
+    tapTempo: "テンポを {bpm} BPM に設定しました。もう一度タップして拍を合わせてください",
     localOnline: "ローカルファイルをオンラインで補完",
     localOnlineHint: "自分のファイルについて、Mirage は同じ曲を Spotify で、なければ iTunes と Deezer で探し、カバー、ジャンル、ビートのデータを取得します – 送信されるのはタイトルとアーティストだけです",
     lfKicker: "ローカルファイル", lfTwin: "Spotify で見つかりました", lfMatched: "カバーを割り当て済み", lfSearching: "照合中 …", lfNone: "一致なし", lfUnlinked: "割り当てを解除済み", lfLocalOnly: "ローカルのみ", lfOffline: "オフライン",
@@ -61,6 +67,7 @@ export const LOCAL_TEXT = {
     lfForget: "ローカルファイルの割り当て", lfForgetHint: "記憶した一致、却下、サムネイル、テンポ – すべてこのデバイスにのみ保存されます", lfForgetBtn: "ローカルファイルの割り当てを削除", lfForgot: "割り当てを削除しました",
   },
   ko: {
+    tapTempo: "템포를 {bpm} BPM으로 설정했습니다. 다시 탭해서 박자를 맞추세요",
     localOnline: "로컬 파일을 온라인으로 보완",
     localOnlineHint: "내 파일에 대해 Mirage가 같은 곡을 Spotify에서, 없으면 iTunes와 Deezer에서 찾아 커버, 장르, 비트 데이터를 가져옵니다 – 제목과 아티스트만 전송됩니다",
     lfKicker: "로컬 파일", lfTwin: "Spotify에서 찾음", lfMatched: "커버 연결됨", lfSearching: "연결하는 중 …", lfNone: "일치 항목 없음", lfUnlinked: "연결 해제됨", lfLocalOnly: "로컬 전용", lfOffline: "오프라인",
@@ -71,6 +78,7 @@ export const LOCAL_TEXT = {
     lfForget: "로컬 파일 연결", lfForgetHint: "기억한 일치 항목, 거부, 미리보기 이미지, 템포 – 모두 이 기기에만 저장됩니다", lfForgetBtn: "로컬 파일 연결 삭제", lfForgot: "연결을 삭제했습니다",
   },
   nl: {
+    tapTempo: "Tempo ingesteld op {bpm} BPM. Tik opnieuw om de tel gelijk te zetten",
     localOnline: "Lokale bestanden online aanvullen",
     localOnlineHint: "Voor je eigen bestanden zoekt Mirage hetzelfde nummer op Spotify, anders op iTunes en Deezer, en haalt hoes, genre en beatgegevens op – alleen titel en artiest worden verstuurd",
     lfKicker: "Lokaal bestand", lfTwin: "Gevonden op Spotify", lfMatched: "Hoes gekoppeld", lfSearching: "Koppelen …", lfNone: "Geen koppeling", lfUnlinked: "Koppeling verwijderd", lfLocalOnly: "Alleen lokaal", lfOffline: "Offline",
@@ -81,6 +89,7 @@ export const LOCAL_TEXT = {
     lfForget: "Koppelingen van lokale bestanden", lfForgetHint: "Onthouden koppelingen, afwijzingen, miniaturen en tempo – alles staat alleen op dit apparaat", lfForgetBtn: "Koppelingen van lokale bestanden wissen", lfForgot: "Koppelingen gewist",
   },
   pl: {
+    tapTempo: "Tempo ustawione na {bpm} BPM. Stuknij jeszcze raz, aby wyrównać rytm",
     localOnline: "Uzupełniaj pliki lokalne online",
     localOnlineHint: "Dla własnych plików Mirage szuka tego samego utworu w Spotify, a jeśli go nie ma – w iTunes i Deezer, i pobiera okładkę, gatunek oraz dane rytmu – wysyłane są tylko tytuł i wykonawca",
     lfKicker: "Plik lokalny", lfTwin: "Znaleziono w Spotify", lfMatched: "Okładka przypisana", lfSearching: "Przypisywanie …", lfNone: "Brak dopasowania", lfUnlinked: "Dopasowanie usunięte", lfLocalOnly: "Tylko lokalnie", lfOffline: "Offline",
@@ -91,6 +100,7 @@ export const LOCAL_TEXT = {
     lfForget: "Dopasowania plików lokalnych", lfForgetHint: "Zapamiętane dopasowania, odrzucenia, miniatury i tempo – wszystko jest zapisane tylko na tym urządzeniu", lfForgetBtn: "Usuń dopasowania plików lokalnych", lfForgot: "Dopasowania usunięte",
   },
   pt: {
+    tapTempo: "Andamento definido em {bpm} BPM. Toque de novo para alinhar a batida",
     localOnline: "Completar arquivos locais online",
     localOnlineHint: "Para os seus próprios arquivos, o Mirage procura a mesma música no Spotify, senão no iTunes e no Deezer, e busca capa, gênero e dados de batida – só título e artista são enviados",
     lfKicker: "Arquivo local", lfTwin: "Encontrado no Spotify", lfMatched: "Capa associada", lfSearching: "Associando …", lfNone: "Sem correspondência", lfUnlinked: "Correspondência removida", lfLocalOnly: "Somente local", lfOffline: "Offline",
@@ -101,6 +111,7 @@ export const LOCAL_TEXT = {
     lfForget: "Correspondências de arquivos locais", lfForgetHint: "Correspondências lembradas, rejeições, miniaturas e andamento – tudo fica guardado apenas neste dispositivo", lfForgetBtn: "Apagar correspondências de arquivos locais", lfForgot: "Correspondências apagadas",
   },
   ru: {
+    tapTempo: "Темп установлен: {bpm} BPM. Отстучите ещё раз, чтобы выровнять долю",
     localOnline: "Дополнять локальные файлы онлайн",
     localOnlineHint: "Для ваших файлов Mirage ищет ту же песню в Spotify, иначе в iTunes и Deezer, и получает обложку, жанр и данные о ритме – отправляются только название и исполнитель",
     lfKicker: "Локальный файл", lfTwin: "Найдено в Spotify", lfMatched: "Обложка подобрана", lfSearching: "Подбор …", lfNone: "Нет совпадения", lfUnlinked: "Совпадение убрано", lfLocalOnly: "Только локально", lfOffline: "Не в сети",
@@ -111,6 +122,7 @@ export const LOCAL_TEXT = {
     lfForget: "Совпадения локальных файлов", lfForgetHint: "Запомненные совпадения, отклонения, миниатюры и темп – всё хранится только на этом устройстве", lfForgetBtn: "Удалить совпадения локальных файлов", lfForgot: "Совпадения удалены",
   },
   tr: {
+    tapTempo: "Tempo {bpm} BPM olarak ayarlandı. Vuruşu hizalamak için yeniden dokunun",
     localOnline: "Yerel dosyaları çevrimiçi tamamla",
     localOnlineHint: "Kendi dosyaların için Mirage aynı şarkıyı Spotify'da, yoksa iTunes ve Deezer'da arar ve kapak, tür ve ritim verilerini getirir – yalnızca başlık ve sanatçı gönderilir",
     lfKicker: "Yerel dosya", lfTwin: "Spotify'da bulundu", lfMatched: "Kapak eşleştirildi", lfSearching: "Eşleştiriliyor …", lfNone: "Eşleşme yok", lfUnlinked: "Eşleşme kaldırıldı", lfLocalOnly: "Yalnızca yerel", lfOffline: "Çevrimdışı",
@@ -121,6 +133,7 @@ export const LOCAL_TEXT = {
     lfForget: "Yerel dosya eşleşmeleri", lfForgetHint: "Hatırlanan eşleşmeler, reddedilenler, küçük resimler ve tempo – hepsi yalnızca bu cihazda saklanır", lfForgetBtn: "Yerel dosya eşleşmelerini sil", lfForgot: "Eşleşmeler silindi",
   },
   uk: {
+    tapTempo: "Темп встановлено: {bpm} BPM. Простукайте ще раз, щоб вирівняти долю",
     localOnline: "Доповнювати локальні файли онлайн",
     localOnlineHint: "Для ваших файлів Mirage шукає ту саму пісню в Spotify, інакше в iTunes і Deezer, і отримує обкладинку, жанр та дані про ритм – надсилаються лише назва й виконавець",
     lfKicker: "Локальний файл", lfTwin: "Знайдено в Spotify", lfMatched: "Обкладинку підібрано", lfSearching: "Підбір …", lfNone: "Немає збігу", lfUnlinked: "Збіг прибрано", lfLocalOnly: "Лише локально", lfOffline: "Не в мережі",
@@ -131,6 +144,7 @@ export const LOCAL_TEXT = {
     lfForget: "Збіги локальних файлів", lfForgetHint: "Запам'ятовані збіги, відхилення, мініатюри й темп – усе зберігається лише на цьому пристрої", lfForgetBtn: "Видалити збіги локальних файлів", lfForgot: "Збіги видалено",
   },
   zh: {
+    tapTempo: "节奏已设为 {bpm} BPM。再次轻点以对齐节拍",
     localOnline: "在线补全本地文件",
     localOnlineHint: "对于你自己的文件，Mirage 会在 Spotify 上查找同一首歌，找不到则在 iTunes 和 Deezer 上查找，并获取封面、流派和节拍数据 – 只发送标题和艺人",
     lfKicker: "本地文件", lfTwin: "已在 Spotify 上找到", lfMatched: "已匹配封面", lfSearching: "正在匹配 …", lfNone: "没有匹配", lfUnlinked: "已移除匹配", lfLocalOnly: "仅本地", lfOffline: "离线",

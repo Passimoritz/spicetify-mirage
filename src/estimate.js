@@ -5,6 +5,10 @@ import { deezer, previewSound } from "./sources.js";
 import { foldBpm } from "./tempo.js";
 import { runSync, runIdle } from "./idlework.js";
 import { localFiles, isLocalUri } from "./localfiles.js";
+import { cfg } from "./config.js";
+import { typicalTempo } from "./localhints.js";
+import { familyOf } from "./genres.js";
+import { tapBpmOf } from "./taptempo.js";
 
 /* ---------------------------------------------------------------- Ersatz-Taktanalyse */
 // Für viele (gerade neuere) Songs liefert Spotify keine Taktanalyse mehr. Ohne sie hätte der Visualizer
@@ -143,11 +147,23 @@ async function estimateAnalysis(uri, onDraft, alive) {
       src = "preview";
     }
   }
+  // 1.35: lokale Datei – Tempo aus dem Namen („128 BPM“, „8A 128“, localhints.js); es schlägt eine Schätzung aus dem
+  // Liedtext, nicht aber Messungen. Kennt der Ordner oder Name nur das Genre, ersetzt dessen übliches Tempo den
+  // pauschalen Richtwert von 120 (bleibt als Richtwert markiert).
+  let typical = 0;
+  if (local) {
+    const h = await within(localFiles.hints(uri), 2500);
+    if (h?.bpm && (!hint || src === "lyrics")) [hint, src] = [h.bpm, "name"];
+    if (h?.genre) typical = typicalTempo(h.genre, familyOf(h.genre));
+  }
+  // 1.35: selbst angetipptes Tempo (Taste T, taptempo.js) gilt vor allem anderen
+  const tapped = tapBpmOf(cfg, uri);
+  if (tapped) [hint, src] = [tapped, "tap"];
   // gar kein Tempo bekannt: dem Liedtext noch kurz Zeit geben, statt erst „120?“ und gleich danach sein Tempo zu zeigen
   if (lyrNow === undefined && !hint) await within(lyrP, 2000);
   // inzwischen übersprungen: nicht mehr rechnen
   if (alive && !alive()) return null;
-  const base = { dur, feat, dz, pv, hint, src };
+  const base = { dur, feat, dz, pv, hint, src, typical };
   if (lyrNow !== undefined) return build(base, lyrNow);
   const draft = await build(base, null);
   if (draft) onDraft?.(draft);
@@ -157,13 +173,15 @@ async function estimateAnalysis(uri, onDraft, alive) {
   if (!lyr?.synced) return draft;
   return (await build(base, lyr)) || draft;
 }
-async function build({ dur, feat, dz, pv, hint, src }, lyr) {
+async function build({ dur, feat, dz, pv, hint, src, typical = 0 }, lyr) {
   // Einsätze aus dem Liedtext: Wortanfänge, sonst Zeilenanfänge
   const lines = lyr?.synced ? lyr.lines.filter((l) => l.text && l.text !== "♪") : [];
   const words = lines.flatMap((l) => (l.words || []).map((w) => w.t / 1000));
   const on = words.length > 30 ? words : lines.map((l) => l.t / 1000);
   let bpm = hint, phase = 0, conf = 0.5, phaseKnown = false;
-  if (on.length >= 8 && on !== words) {
+  // 1.35: angetippt oder aus dem Dateinamen – das Tempo steht fest, der Liedtext liefert nur noch die Lage des Schlags
+  if (hint && (src === "tap" || src === "name") && on.length >= 8) [phase, phaseKnown, conf] = [fitGrid(on, 60 / hint).phase, true, 0.7];
+  else if (on.length >= 8 && on !== words) {
     const fit = await runIdle(lineSearch(on, hint));
     if (fit) [bpm, phase, conf, phaseKnown] = [fit.bpm, fit.phase, clamp(fit.R * 1.2, 0.3, 0.9), fit.R > 0.3];
   } else if (on.length >= 8) {
@@ -176,7 +194,7 @@ async function build({ dur, feat, dz, pv, hint, src }, lyr) {
   if (bpm && !hint) src = "lyrics";
   // nichts gefunden (offline, kein Liedtext): Richtwert 120 BPM, als Richtwert markiert – Party zeigt „120? BPM“
   // und schlägt weicher, weil weder Tempo noch Lage des Schlags bekannt sind
-  if (!bpm) [bpm, src, conf] = [120, "guess", 0.3];
+  if (!bpm) [bpm, src, conf] = [typical || 120, "guess", 0.3];
   while (bpm > 165) bpm /= 2;
   while (bpm < 70) bpm *= 2;
   const P = 60 / bpm;

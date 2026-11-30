@@ -120,6 +120,11 @@ async function fallback(uri) {
   };
   use(await estimateAnalysis(uri, use, () => audio.uri === uri).catch(() => null));
 }
+// 1.35: Tempo angetippt (clock.js → taptempo.js): die Schätzung des laufenden Songs mit dem neuen Tempo neu bauen.
+// Nur bei geschätzten Takten – eine echte Analyse von Spotify bleibt unangetastet.
+function reestimate() {
+  if (audio.uri && audio.data?.synthetic) fallback(audio.uri);
+}
 // Spotify liefert die Analyse manchmal nicht (Zeitüberschreitung, Anfragelimit). Früher blieb der Song
 // dann ganz ohne Taktdaten und die Welle lief „ins Blaue“ – jetzt noch dreimal nachfragen, solange er läuft.
 const RETRY = [3000, 8000, 20000];
@@ -215,4 +220,4 @@ const beat = (() => {
 // „Bewegung reduzieren“ im System umgeschaltet: der Puls im Takt folgt sofort
 motionMq?.addEventListener?.("change", () => beat.sync());
 
-export { audio, loadAudio, warmAudio, beat, bands, shape };
+export { audio, loadAudio, warmAudio, beat, bands, shape, reestimate };
