@@ -67,7 +67,8 @@ import { lowpass, lowpassHue, fpsDivisor, refreshFrom } from "./fxenv.js";
 import { auto } from "./autorun.js";
 import { chooseView, itemKind, lyricKind, playfulFor, PAUSE_CLOCK_MS, MIX_MIN_W } from "./autoview.js";
 // [1.35] Erwachsenen-Modus (ab 18): Bilder zu Waffen, Gewalt, Sex … in Party und im verspielten Liedtext
-import { createAdultFx } from "./adultfx.js";
+import { createAdultFx, explicitTrack } from "./adultfx.js";
+import { uncensorCtx, uncensorDom } from "./adultuncensor.js";
 import { createHookWall } from "./hookwall.js";
 import { createGenreLight } from "./genrelight.js";
 
@@ -146,6 +147,8 @@ const immersive = (() => {
   const hookWall = createHookWall();
   const glx = createGenreLight({ host: () => el, takeFlash: () => party.takeFlash() });
   const adultOn = () => !!cfg.adultMode && !exFilter;
+  // [1.35] Nachtstimmung (user.css): expliziter Song oder viele derbe Stellen – nur mit Erwachsenen-Modus
+  const adultMood = () => el && (adultOn() && ((adult.heavy && adult.uri === currentItem()?.uri) || explicitTrack(currentItem())) ? (el.dataset.adxMood = "1") : delete el.dataset.adxMood);
   // Blitze der Bühnenbilder (Gewitter, Schüsse, Blitz) bitten zu ihrem Zeitpunkt um Freigabe aus dem Blitz-Budget
   const cueFlash = createCueFlash();
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -1670,6 +1673,7 @@ Probe-FX: ${pfx}`;
       } else wordFx.prepare(uri, [], "");
       // [1.35] Erwachsenen-Modus: eigene Suche; Sprachen ohne Wörterbuch über die englische Übersetzung
       adult.prepare(uri, adultOn() && got.synced ? got.lines : [], got.lang, cfg.onlineLyrics ? () => translateLines(uri, got, "en") : null);
+      adultMood();
     };
     whenIdle(() => wordPrep?.(), el.dataset.mode === "party" ? 400 : 1500);
     const karaoke = cfg.karaoke && got.synced;
@@ -1687,6 +1691,8 @@ Probe-FX: ${pfx}`;
     // aktuelle Zeile schon beim Bauen markieren: so hat jede Zeile ihren Endzustand ab dem ersten Stil,
     // egal wer vor dem nächsten Bild Stil oder Layout abfragt (kein Plopp der aktiven Zeile)
     const i0 = got.synced ? lineAt(got.lines, songPos(performance.now()), -2) : -9;
+    // [1.35] Erwachsenen-Modus: sicher erkennbare zensierte Wörter ausgeschrieben (gleiche Länge, adultuncensor.js)
+    const unc = adultOn() ? uncensorCtx(got.lines, got.lang) : null;
     const mkLine = (l, i) => {
       const d = document.createElement("div");
       // Arabisch, Hebräisch …: Schreibrichtung je Zeile aus dem Text
@@ -1735,6 +1741,7 @@ Probe-FX: ${pfx}`;
         // [1.35] ohne einzelne Wörter: lange Wörter einfassen, damit sie eingepasst werden können (wordfit.js)
         atomize(d);
       }
+      if (unc) uncensorDom(d, unc);
       return d;
     };
     // Zeilen in Häppchen: sofort nur bis ein Stück hinter die aktuelle Zeile (das Sichtbare), der Rest folgt in
@@ -4777,6 +4784,7 @@ Probe-FX: ${pfx}`;
     setCanvas(item);
     // 1.35: automatische Ansicht – einmal je Song, sobald die Liedtext-Suche fertig ist
     avSong(item);
+    adultMood();
     // 1.27 polish: ändert der neue Titel die Höhe des Titelblocks (eine Zeile mehr oder weniger), gleiten Kicker,
     // Leiste und Knöpfe an ihren neuen Platz, statt um eine Zeilenhöhe zu springen (FLIP, nur sichtbar offen)
     const title = titleOf(item) || t("nothing"), artist = artistOf(item);
