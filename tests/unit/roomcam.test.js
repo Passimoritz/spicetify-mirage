@@ -20,7 +20,7 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
 {
   const cam = createRoomCam();
   const v = run(cam, 30, (t) => ({ kind: t < 10 ? "verse" : "drop", dropHit: Math.abs(t - 10) < 0.02, build: 0.7 }), true);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0 }, "Ruhe: keine Fahrten");
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0, calm: 0 }, "Ruhe: keine Fahrten");
 }
 // ---- die Musik bewegt; immer in Grenzen
 {
@@ -146,11 +146,11 @@ for (const [k, sh] of Object.entries(SHOTS)) {
   let v = run(cam, 3, () => ({}), true, 1000);
   assert.ok(len(v) > 0.5, "Ruhe: eigener Blick bleibt innerhalb von 6 s");
   v = run(cam, 14, () => ({}), true, 4000);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0 }, "nach 6 s zurück, genau auf 0");
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0, calm: 0 }, "nach 6 s zurück, genau auf 0");
   cam.drag(-200, 0, 1280, 30000);
   cam.reset();
   v = run(cam, 4, () => ({}), true, 30000);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0 }, "Doppelklick: zurück");
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0, calm: 0 }, "Doppelklick: zurück");
 }
 // ---- Eingabe nur auf dem Hintergrund
 {
