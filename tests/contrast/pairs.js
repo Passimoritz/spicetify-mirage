@@ -69,6 +69,9 @@ const NEED = { text: 4.5, large: 3, icon: 3 };
 const SKIP = [
   // Glanzlicht der Kugel: ein kleiner weißer Reflex am Rand, das Symbol sitzt in der Mitte auf der Farbe
   /\.m-orb-btn\b/,
+  // 1.35 Hook als Hintergrund: Zierde hinter dem Liedtext (aria-hidden, höchstens 8 % Deckkraft) – nicht zum Lesen,
+  // derselbe Text steht lesbar im Liedtext davor
+  /\.m-im-hook\b/,
 ];
 
 const COLOR_TOKEN = /#[0-9a-f]{3,8}\b|rgba?\((?:[^()]|\([^()]*\))*\)|var\((?:[^()]|\([^()]*\))*\)|\btransparent\b|\bwhite\b|\bblack\b/gi;

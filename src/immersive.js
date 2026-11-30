@@ -68,6 +68,8 @@ import { auto } from "./autorun.js";
 import { chooseView, itemKind, lyricKind, playfulFor, PAUSE_CLOCK_MS, MIX_MIN_W } from "./autoview.js";
 // [1.35] Erwachsenen-Modus (ab 18): Bilder zu Waffen, Gewalt, Sex … in Party und im verspielten Liedtext
 import { createAdultFx } from "./adultfx.js";
+import { createHookWall } from "./hookwall.js";
+import { createGenreLight } from "./genrelight.js";
 
 // Der Immersiv-Modus ist in jedem Schema dunkel: im hellen Schema die Leitfarben für dunklen Grund
 const imPalette = () => (root.classList.contains("mirage-light") ? darkGround(palette()) : palette());
@@ -140,6 +142,9 @@ const immersive = (() => {
   // [1.35] Erwachsenen-Modus (cfg.adultMode, ab 18): eigene Bilder zu Waffen, Gewalt, Sex … (adultfx.js); der Filter
   // für explizite Inhalte in Spotify schaltet ihn mit ab
   const adult = createAdultFx({ host: () => el });
+  // 1.35: Hook als Hintergrund im Refrain (hookwall.js) und Lichtsprache je Genre in Party (genrelight.js)
+  const hookWall = createHookWall();
+  const glx = createGenreLight({ host: () => el, takeFlash: () => party.takeFlash() });
   const adultOn = () => !!cfg.adultMode && !exFilter;
   // Blitze der Bühnenbilder (Gewitter, Schüsse, Blitz) bitten zu ihrem Zeitpunkt um Freigabe aus dem Blitz-Budget
   const cueFlash = createCueFlash();
@@ -2009,7 +2014,7 @@ Probe-FX: ${pfx}`;
       const pre0 = playPre;
       playPre = -1;
       after?.();
-      if (!on) return;
+      if (!on) return hookWall.line(-1);
       // Anzeige-Schriften erst jetzt (und nie bei „Dezent“: dort keine Schriftmischung)
       if (level !== "subtle") loadPlayfulFonts();
       const d = audio.uri === lyrUri ? audio.data : null;
@@ -2031,6 +2036,7 @@ Probe-FX: ${pfx}`;
       playSlices(planSteps(lyr.lines, words, d, { lexicon: LEX, neg: NEG, explicit: ex, still, level, seed: lyrUri, hand }), ok, (plan) => {
         playGrade = plan.deck?.grade || null;
         playCols = "";
+        hookWall.plan(q.lyrics, plan.hook, plan.sets);
         // (späte Handschrift: die Farbstimmung wechselt mit der nächsten Zeile – playColors läuft bei jedem Zeilenwechsel)
         if (!late) playColors();
         const from = late ? applyFrom(active, Math.max(pre0, playPre), plan.sets) : 0;
@@ -2503,6 +2509,7 @@ Probe-FX: ${pfx}`;
       playOut = playOn && i > 0 && was === i - 1 ? lines[was] : null;
       playOut?.classList.add("is-pout");
       if (playOn) playColors();
+      hookWall.line(playOn ? i : -1);
       // [1.35] Genre inzwischen erkannt oder korrigiert? (ein paar Vergleiche je Zeilenwechsel)
       if (playOn) handCheck(lyrToken);
       // [playful] kurze Zeile: die Gleitfahrt des Texts so lang wie ihr Farbwechsel (--plt aus lyricstyle.js)
@@ -2646,7 +2653,7 @@ Probe-FX: ${pfx}`;
     if ((mode === "mix" || mode === "party") && V.style === "line") V.style = "wave";
     const px = mode === "party" ? party.step(sec, dt, playing) : null;
     wfxGeo = px ? { cx, cy, R, dpr, px } : null;
-    if (!px) shakeX = shakeY = 0;
+    if (!px) (shakeX = shakeY = 0), glx.off();
     // Mix: dieselben Instrumentenspuren wie Party, nur dezent (Puls und Kranz auf der echten Kick)
     const mixInst = mode === "mix" && cfg.mixInstruments ? party.step(sec, dt, playing) : null;
     // Visualizer-Ansichten folgen derselben Lichtregie: Farbe des Teils, Energie, Drop, langsamer im Break
@@ -3351,6 +3358,8 @@ Probe-FX: ${pfx}`;
         rigP: px.rigP || "", colP: px.colP || "", conv: px.conv || 0, lead: px.lead || 0, ramp: px.ramp || 0, hand: px.hand || 0, land: !!px.land,
         // Gefühl des Teils (crowd.js: Feuerzeuge und Handys in langsamen, leisen Songs)
         mood: px.mood || "",
+        // 1.35 Lichtermeer der Lichtsprache (genrelight.js, K-Pop): Stärke und Farbe der Handys
+        sea: px.sea || 0, seaCol: px.seaCol || null,
         // Publikum (crowd.js): Teil des Songs und Spannung vor dem Drop
         kind: px.kind, tension: px.tension,
         // Momente der Musik (director.js): Finale, Tonartwechsel, Stopp, Solo, Drop-Bild …
@@ -3794,6 +3803,8 @@ Probe-FX: ${pfx}`;
       px.I = Math.min(1.35, px.I + 0.15);
       px.beamVis = Math.min(1.2, px.beamVis + 0.2);
     }
+    // 1.35 Lichtsprache je Genre (genrelight.js): passt px an (Tempo, Köpfe, Lichtermeer) und malt Dunst, Stöße und Korn
+    glx.frame(px, palShown, dt, { on: cfg.partyFx !== false && !cfg.calm && !lightMode() && !ecoOn(), flash: !!(cfg.partyFlash && !cfg.noFlash), now });
     if (px.dropHit) {
       recap.drops++;
       recap.peak = { title: q.title.textContent, artist: q.artist.textContent };

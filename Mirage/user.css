@@ -1363,6 +1363,106 @@ textarea::selection,
   opacity: 1;
   transition-duration: 0.9s;
 }
+/* === 1.35 genrelight: Lichtsprache je Genre über dem Bühnenbild (genrelight.js) ===
+   Dunst, Stöße, Welle, Treffer und Korn als ruhende Verläufe – immersive.js schreibt nur ihre Deckkraft (gerundet, nur
+   bei Änderung). Nur in Party, nie bei „Ruhig“ oder „Leicht“ */
+#mirage-immersive .m-im-glx {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+#mirage-immersive[data-mode="party"] .m-im-glx.is-on {
+  display: block;
+}
+html:is(.mirage-calm, .mirage-lite) #mirage-immersive .m-im-glx {
+  display: none;
+}
+#mirage-immersive .m-im-glx > i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+}
+/* Phonk: dunkelroter Dunst von oben, Glut am Boden; rote Lichtstöße aus den oberen Ecken; VHS-Zeilen mit Korn */
+#mirage-immersive .m-im-glx[data-lang="phonk"] .m-glx-haze {
+  background:
+    radial-gradient(120% 55% at 50% 105%, rgb(170 12 30 / 0.5), transparent 70%),
+    linear-gradient(rgb(60 0 10 / 0.62), rgb(40 0 8 / 0.25) 45%, rgb(30 0 6 / 0.35));
+}
+#mirage-immersive .m-im-glx[data-lang="phonk"] .m-glx-stab {
+  background:
+    linear-gradient(118deg, transparent 30%, rgb(255 40 55 / 0.38) 37%, rgb(255 70 80 / 0.1) 42%, transparent 47%),
+    linear-gradient(242deg, transparent 30%, rgb(255 40 55 / 0.38) 37%, rgb(255 70 80 / 0.1) 42%, transparent 47%);
+  mix-blend-mode: screen;
+}
+#mirage-immersive .m-im-glx .m-glx-grain {
+  inset: -16px;
+  background-image: var(--glg, none);
+  background-size: 96px 96px;
+  mix-blend-mode: overlay;
+}
+#mirage-immersive .m-im-glx[data-lang="phonk"] .m-glx-grain {
+  background-image: var(--glg, none), repeating-linear-gradient(rgb(0 0 0 / 0.55) 0 1px, transparent 1px 3px);
+  background-size: 96px 96px, auto;
+}
+/* Techno: lange dunkle Lücken (Tunnel aus Dunkel, im Aufbau enger), harter weißer Treffer auf der Kick */
+#mirage-immersive .m-im-glx[data-lang="techno"] .m-glx-haze {
+  background: radial-gradient(ellipse 52% 48% at 50% 44%, transparent 25%, rgb(0 0 0 / 0.55) 62%, rgb(0 0 0 / 0.9));
+}
+#mirage-immersive .m-im-glx[data-lang="techno"] .m-glx-hit {
+  background: radial-gradient(ellipse 75% 62% at 50% 38%, rgb(255 255 255 / 0.85), rgb(235 240 255 / 0.32) 55%, transparent 85%);
+  mix-blend-mode: screen;
+}
+/* Amapiano/Afrobeats: warme Welle zieht in zwei Takten quer durch den Raum (Dauer setzt genrelight.js) */
+#mirage-immersive .m-im-glx[data-lang="afro"] .m-glx-wave {
+  inset: 18% auto 0 -45%;
+  width: 45%;
+  background: radial-gradient(closest-side, rgb(255 168 70 / 0.55), rgb(255 120 50 / 0.2) 55%, transparent);
+  mix-blend-mode: screen;
+}
+/* Lo-Fi: Licht einer Stehlampe links oben, warmer Raum, feines Filmkorn (ohne Zeilen) */
+#mirage-immersive .m-im-glx[data-lang="lofi"] .m-glx-haze {
+  background:
+    radial-gradient(42% 52% at 10% 16%, rgb(255 190 110 / 0.42), rgb(255 150 70 / 0.12) 55%, transparent 78%),
+    linear-gradient(rgb(40 22 6 / 0.3), rgb(28 14 4 / 0.42));
+}
+@media (prefers-reduced-motion: no-preference) {
+  #mirage-immersive .m-im-glx.is-on .m-glx-grain {
+    animation: m-glx-grain 0.42s steps(3) infinite;
+  }
+  #mirage-immersive .m-im-glx.is-on[data-lang="afro"] .m-glx-wave {
+    animation: m-glx-wave 4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+}
+@keyframes m-glx-grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  33% {
+    transform: translate(-9px, 5px);
+  }
+  66% {
+    transform: translate(6px, -8px);
+  }
+  100% {
+    transform: translate(-3px, 9px);
+  }
+}
+@keyframes m-glx-wave {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(322%);
+  }
+}
+/* Hyperpop: kurzer RGB-Versatz beim Drop (≤ 220 ms, 3 px) an Kranz und Strahlen; Liedtext im Block „playideas“ */
+#mirage-immersive.is-glx-rgb .m-im-viz {
+  filter: drop-shadow(3px 0 0 rgb(255 0 120 / 0.65)) drop-shadow(-3px 0 0 rgb(0 230 255 / 0.65));
+}
+/* === end genrelight === */
 
 /* Cover */
 #mirage-immersive .m-im-cover-wrap {
@@ -9255,6 +9355,77 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
 #mirage-immersive .m-im-lyrics.is-playful .m-w:is(.is-pt, .is-echo, .is-caret, .is-cg) {
   position: relative;
 }
+/* === 1.35 playideas: Atem, Reimfarben, Echo, Zurufe (lyricplay.js; Bewegung des Atems im Bewegungs-Block unten, Hook nach „end i-playful“) === */
+/* Reimfarben: die Enden eines Reims im Block in derselben Farbe aus dem Cover (lyriccolor.js rh0 … rh2, lesbar) */
+#mirage-immersive .m-im-lyrics.is-playful .m-im-line:not([data-who]) .m-w.is-k-rh0 {
+  --pkc: var(--pc-rh0);
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-im-line:not([data-who]) .m-w.is-k-rh1 {
+  --pkc: var(--pc-rh1);
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-im-line:not([data-who]) .m-w.is-k-rh2 {
+  --pkc: var(--pc-rh2);
+}
+/* Echo („baby baby baby“): jede Wiederholung blasser und ein Stück höher – kleiner setzt lyricstyle.js (--pz) */
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-p-ech {
+  --psop: calc(1 - 0.16 * var(--pec, 1));
+  opacity: var(--psop);
+  position: relative;
+  top: calc(-0.04em * var(--pec, 1));
+}
+/* Zurufe am Zeilenende („skrrt“, „yeah“): eine zweite Stimme – kleiner, leiser, leicht gehoben, gekippt und weich.
+   Wörter in Klammern (Hintergrundgesang) bekommen denselben weichen Rand */
+#mirage-immersive .m-im-lyrics.is-playful .m-im-words .m-w.is-p-al {
+  font-size: calc(0.7em * var(--pwfit, 1));
+  font-weight: 700;
+  --psop: 0.62;
+  opacity: 0.62;
+  rotate: var(--pr, -2deg);
+  translate: 0.04em -0.2em;
+  filter: blur(0.35px);
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-im-words > .m-w.is-bg {
+  filter: blur(0.3px);
+}
+/* Atem: Bezug für den stillen Schein; gedehnt wird vom linken Rand aus (in die Lücke zum nächsten Wort) */
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-p-brg {
+  position: relative;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-p-br:not(.is-p-held) {
+  transform-origin: left 70%;
+}
+@keyframes m-p-breath {
+  0% {
+    scale: 1;
+  }
+  75% {
+    scale: 1.035 1;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes m-p-brglow {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.36;
+  }
+  24% {
+    opacity: 0.72;
+  }
+  82% {
+    opacity: 0.6;
+  }
+  92% {
+    opacity: 0.28;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* === end playideas === */
 /* Wortbilder mit Schein: Farbe je Bild */
 #mirage-immersive .m-im-lyrics.is-playful .m-w:is(.is-c-flame, .is-c-heat) {
   --cc: 255 140 40;
@@ -9482,6 +9653,27 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
   html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-active .m-w.is-p-held.is-sung {
     /* (--phn: lang gehaltene Töne schwingen nach dem Dehnen wie ein Vibrato nach – m-p-vib, lyricstyle.js) */
     --ph: var(--phn, m-p-hold) var(--hd, 1s) cubic-bezier(0.2, 0.6, 0.3, 1) var(--pl, 0ms) forwards;
+  }
+  /* [1.35 playideas] Atem */
+  /* das Wort weitet sich kaum merklich (3,5 %), solange es klingt, und löst sich mit dem nächsten Einsatz */
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-active .m-w.is-p-br:not(.is-p-held).is-sung {
+    --ph: m-p-breath var(--pbr, 1s) cubic-bezier(0.3, 0, 0.3, 1) var(--pl, 0ms) both;
+  }
+  /* sein Schein bleibt stehen und verlischt mit dem nächsten Wort (nur die Deckkraft der stillen Kopie bewegt sich) */
+  html:not(.mirage-calm, .mirage-noflash, .mirage-lite) #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-active .m-w.is-p-brg.is-sung::before {
+    content: attr(data-tx);
+    position: absolute;
+    inset: 0;
+    padding: inherit;
+    z-index: -1;
+    color: transparent;
+    text-shadow:
+      0 0 0.3em rgba(var(--m-a-rgb), 0.75),
+      0 0 0.9em rgba(var(--m-a-rgb), 0.35);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    animation: m-p-brglow var(--pbr, 1s) ease-out var(--pl, 0ms) both;
   }
   html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-active .m-w.is-p-cue.is-sung {
     --pq: var(--pcn, none) var(--pcd, 1s) ease-in-out calc(var(--pl, 0ms) + 60ms) var(--pci, 3);
@@ -10770,6 +10962,68 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
   margin-top: 0.8vh;
 }
 /* === end i-playful === */
+/* === 1.35 playideas-hook: Hook als Hintergrund (hookwall.js) und RGB-Versatz der Zeile (genrelight.js) === */
+/* Hook als Hintergrund: im Refrain steht die Hook groß und sehr blass hinter dem Liedtext, wie Schrift auf einer
+   LED-Wand (Punktraster und weicher Rand als Maske), treibt langsam. Nie über 8 % Deckkraft; aus bei „Ruhig“ und „Leicht“ */
+#mirage-immersive .m-im-hook {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.8s ease;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-im-hook.is-on {
+  opacity: 1;
+}
+html:is(.mirage-calm, .mirage-lite) #mirage-immersive .m-im-hook {
+  display: none;
+}
+#mirage-immersive .m-im-hook > span {
+  max-width: 94%;
+  text-align: center;
+  text-wrap: balance;
+  font-weight: 900;
+  font-size: clamp(56px, 10.5vw, 210px);
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, rgb(var(--m-a-rgb)) 55%, #fff);
+  opacity: 0.08;
+  -webkit-mask-image: radial-gradient(circle, #000 1.3px, transparent 1.8px), radial-gradient(closest-side, #000 60%, transparent);
+  -webkit-mask-size: 3.5px 3.5px, 100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(circle, #000 1.3px, transparent 1.8px), radial-gradient(closest-side, #000 60%, transparent);
+  mask-size: 3.5px 3.5px, 100% 100%;
+  mask-composite: intersect;
+}
+#mirage-immersive[data-mode="party"] .m-im-hook > span {
+  opacity: 0.075;
+  font-size: clamp(64px, 12vw, 240px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.mirage-calm) #mirage-immersive .m-im-hook.is-on > span {
+    animation: m-hook-drift 46s ease-in-out infinite alternate;
+  }
+}
+@keyframes m-hook-drift {
+  from {
+    transform: translate(-2.5%, 1%);
+  }
+  to {
+    transform: translate(2.5%, -1%);
+  }
+}
+/* Hyperpop-Drop (genrelight.js): der kurze RGB-Versatz trifft auch die aktive Zeile */
+#mirage-immersive.is-glx-rgb[data-mode="party"] .m-im-lyrics .m-im-line.is-active,
+#mirage-immersive.is-glx-rgb[data-mode="party"] .m-im-lyrics .m-im-line.is-active .m-w {
+  text-shadow:
+    3px 0 0 rgb(255 0 120 / 0.6),
+    -3px 0 0 rgb(0 230 255 / 0.6);
+}
+/* === end playideas-hook === */
 /* === 1.35 adult mode === */
 /* Erwachsenen-Modus (cfg.adultMode, adultfx.js): das gesungene Wort im verspielten Liedtext antwortet für ~1,5 s – fein
    und hochwertig, die Zeile bleibt lesbar: Rückstoß (höchstens 0,06 em), Schein, Hitzeflimmern, Goldglanz, eleganter
