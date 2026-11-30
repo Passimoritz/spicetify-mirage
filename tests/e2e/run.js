@@ -4929,6 +4929,177 @@ async function playfulHand() {
 }
 CASES.push(["playful-hand", playfulHand]);
 
+/* ---- [1.35] Verspielte Ideen und Lichtsprache je Genre.
+   · Liedtext (Liedtext-Ansicht und Party, 1600×900 und 820×620): ein kleiner Song aus dem echten Plan in einer eigenen
+     Textfläche – Reimfarben (stack/back), Zuruf als zweite Stimme („yeah“, „skrrt“), Echo („baby baby baby“), Atem
+     („me“ hält bis „tonight“) und die Hook groß und blass dahinter im Refrain. Nichts ragt aus Textfläche oder Fenster.
+   · Party (eigenes Fenster mit „mirage:debug“): je Lichtsprache (phonk, techno, afro, hyperpop, kpop, lofi) über
+     __mirageGenreLight erzwungen – die Ebene ist da, trägt die Sprache, und ihre Deckkraft bleibt in den Grenzen
+     (Hook ≤ 8 %, Dunst/Stoß/Treffer ≤ 0,7); RGB-Versatz nur kurz.
+   E2E_SHOTS=<Ordner>: playideas-<ansicht>-<größe>-<stelle>.png und genre-<sprache>-<größe>.png */
+async function playIdeas() {
+  const L = require(path.join(ROOT, "tests", "unit", "load.js"));
+  STYLE ||= L.load("lyricstyle.js");
+  const { bgFlags } = L.load("lyricvoices.js"), { LEX, NEG } = L.load("lexicon.js"), COL = L.load("lyriccolor.js");
+  const M = { STYLE, bgFlags, LEX, NEG, SING: null };
+  // kleiner Song: Strophe (Rap-Reime, Zuruf, Echo, gehaltener Ton), Refrain (Hook zweimal, Zuruf am Ende)
+  const TXT = [
+    [0, "Count it up and make a stack"], [3000, "Never ever looking back, yeah"], [6000, "Baby baby baby come back home"],
+    [9000, "Stay with me tonight"], [16000, "Light me up, light me up"], [19000, "We ride all night long, skrrt"], [22000, "Light me up, light me up"],
+  ];
+  const lines = TXT.map(([t, text]) => ({ t, text }));
+  const words = TXT.map(([t, text], i) => text.split(" ").map((w, k) => {
+    // „me“ (Zeile 3) klingt lange bis „tonight“
+    const a = t + 200 + k * 330 + (i === 3 && k > 2 ? 1600 : 0);
+    return { text: w, a, b: a + (i === 3 && k === 2 ? 1750 : 300) };
+  }));
+  const song = { lines, words, parts: [{ t0: 0, t1: 15, kind: "verse" }, { t0: 15, t1: 30, kind: "chorus" }] };
+  const beats = Array.from({ length: 60 }, (_, k) => ({ t: k * 0.5, c: 0.9 }));
+  const d = { beats, bars: beats.filter((_, k) => k % 4 === 0), segs: [], avg: -10 };
+  const list = lineSpecs(M, song, "playful", "playideas", { d });
+  const plan = STYLE.planPlayful(lines, words.map((ws, i) => { const f = bgFlags(ws.map((w) => w.text)); return ws.map((w, k) => ({ ...w, bg: !!f[k] })); }), d, { lexicon: LEX, neg: NEG, parts: song.parts, level: "playful", seed: "playideas" });
+  // der Plan trägt alle vier Zutaten
+  const has = (i, c) => list[i].html.includes(c);
+  ok(/is-k-rh\d/.test(list[0].html) && /is-k-rh\d/.test(list[1].html), "playideas: stack/back ohne Reimfarbe");
+  ok(has(1, "is-p-al") && has(5, "is-p-al"), "playideas: Zurufe ohne zweite Stimme");
+  ok((list[2].html.match(/is-p-ech/g) || []).length === 2, "playideas: Echo fehlt");
+  ok(has(3, "is-p-br") && has(3, "is-p-brg"), "playideas: Atem fehlt");
+  ok(plan.hook === "Light me up, light me up", "playideas: Hook „" + plan.hook + "“");
+
+  if (!(await T_open())) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  await T.js(`(() => {
+    const st = document.createElement("style");
+    st.id = "e2e-pi";
+    // (dazu die Farben der Bedeutungen und Reime, wie playColors sie setzt – die Testseite spielt ihren Song nicht verspielt)
+    st.textContent = "#mirage-immersive .m-im-lyrics.e2e-pion > .m-im-lyrics-inner:not(.e2e-pi), #mirage-immersive .m-im-lyrics.e2e-pion > .m-im-hook:not(.e2e-pi) { display: none } " + ${JSON.stringify(COL.colorRule(COL.meaningColors([[255, 79, 139], [124, 58, 237], [40, 200, 255]])))};
+    document.head.append(st);
+    return 1;
+  })()`);
+  // eigene Textfläche; Zeile „at“ aktiv, ihre Wörter gesungen (Animationen laufen: Atem und Schein sind mitten im Lauf)
+  const show = (at, hook) => T.js(`(async () => {
+    const im = document.getElementById("mirage-immersive"), box = im.querySelector(".m-im-lyrics");
+    window.__e2ePi?.undo();
+    const had = { p: box.classList.contains("is-playful"), q: im.classList.contains("is-plyr") };
+    box.classList.add("is-playful", "e2e-pion");
+    im.classList.add("is-plyr");
+    const inner = document.createElement("div");
+    inner.className = "m-im-lyrics-inner e2e-pi";
+    const at = ${at};
+    const els = ${JSON.stringify(list)}.map((s, k) => {
+      const d = document.createElement("div");
+      d.className = s.cls + (k === at ? " is-active" : k < at ? " is-past" : "");
+      d.dir = "auto";
+      d.style.cssText = s.style;
+      d.style.setProperty("--d", Math.min(Math.abs(k - at), 6));
+      d.innerHTML = s.html;
+      inner.append(d);
+      return d;
+    });
+    let wall = null;
+    if (${JSON.stringify(hook || "")}) {
+      wall = document.createElement("div");
+      wall.className = "m-im-hook e2e-pi is-on";
+      wall.innerHTML = "<span></span>";
+      wall.firstChild.textContent = ${JSON.stringify(hook || "")};
+      box.prepend(wall);
+    }
+    box.append(inner);
+    const mid = els[at];
+    mid.querySelectorAll(".m-w").forEach((w) => (w.classList.add("is-sung"), w.style.setProperty("--p", 1)));
+    inner.style.transform = "translateY(" + Math.round(box.clientHeight * 0.5 - mid.offsetTop - mid.offsetHeight / 2) + "px)";
+    window.__e2ePi = { undo() {
+      inner.remove();
+      wall?.remove();
+      box.classList.remove("e2e-pion");
+      box.classList.toggle("is-playful", had.p);
+      im.classList.toggle("is-plyr", had.q);
+      delete window.__e2ePi;
+    } };
+    await new Promise((r) => setTimeout(r, 650));
+    const bad = [], b = box.getBoundingClientRect();
+    for (const w of mid.querySelectorAll(".m-w")) {
+      const q = w.getBoundingClientRect();
+      if (q.left < b.left - 1 || q.right > b.right + 1) bad.push("Textfläche „" + w.textContent + "“");
+      if (q.left < -1 || q.right > innerWidth + 1) bad.push("Fenster „" + w.textContent + "“");
+    }
+    const hk = wall ? getComputedStyle(wall.firstChild) : null;
+    return { bad, hook: hk ? Number(hk.opacity) : -1 };
+  })()`);
+  const fails = [];
+  let shots = 0;
+  try {
+    for (const [w, h] of [[1600, 900], [820, 620]]) {
+      T.win.setContentSize(w, h);
+      await wait(500);
+      for (const m of ["lyrics", "party"]) {
+        await toMode(m);
+        await wait(300);
+        for (const [tag, at, hook] of [["rhyme", 1], ["echo", 2], ["breath", 3], ["hook", 5, plan.hook]]) {
+          const r = await show(at, hook);
+          if (r.bad.length) fails.push(`${w}×${h} ${m} ${tag}: ${r.bad.join("; ")}`);
+          if (hook) ok(r.hook > 0 && r.hook <= 0.08, `playideas: Hook-Deckkraft ${r.hook}`);
+          if (SHOTS) {
+            fs.mkdirSync(SHOTS, { recursive: true });
+            await T.shot(path.join(SHOTS, `playideas-${m}-${w}x${h}-${tag}.png`));
+            shots++;
+          }
+        }
+      }
+    }
+  } finally {
+    await T.js(`window.__e2ePi?.undo(); document.getElementById("e2e-pi")?.remove(); 1`).catch(() => {});
+    T.win.setContentSize(1280, 800);
+    await wait(300);
+  }
+  ok(!fails.length, "playideas: abgeschnitten:\n    " + fails.join("\n    "));
+  console.log(`  playideas: Reim, Zuruf, Echo, Atem, Hook im Plan; 16 Stellen ohne Beschnitt${SHOTS ? ", " + shots + " Bilder" : ""}`);
+
+  // ---- Lichtsprache je Genre in Party (eigenes Fenster mit Fehlersuche: __mirageGenreLight)
+  const W = await autoWindow("e2e-playideas", 1600, 900);
+  try {
+    await W.js(`localStorage.setItem("mirage:debug", "1"); 1`);
+    await W.load({ autoView: false, imMode: "party", partyStyle: "pop", partyLevel: 3, autoIntro: "no", lyrPlayful: true, lyrPlayWhen: "always" });
+    await W.js(`document.querySelector(".mirage-welcome")?.remove(); __sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+    await W.mode("party", 8000, "playideas: Party offen");
+    // in den lauten Teil des Test-Songs (Hook ab 40 s)
+    await W.js(`Spicetify.Player.seek(52000); 1`);
+    await wait(2500);
+    const state = () => W.js(`(() => { const g = document.querySelector("#mirage-immersive .m-im-glx"); if (!g) return null; const op = (n) => Number(g.querySelector(".m-glx-" + n).style.opacity || 0); return { on: g.classList.contains("is-on"), lang: g.dataset.lang, vis: getComputedStyle(g).display !== "none", haze: op("haze"), stab: op("stab"), wave: op("wave"), hit: op("hit"), grain: op("grain"), rgb: document.getElementById("mirage-immersive").classList.contains("is-glx-rgb") }; })()`);
+    const seen = {};
+    for (const [w, h] of [[1600, 900], [820, 620]]) {
+      W.win.setContentSize(w, h);
+      await wait(600);
+      for (const lang of ["phonk", "techno", "afro", "hyperpop", "kpop", "lofi"]) {
+        const ev = lang === "techno" || lang === "kpop" ? "build" : lang === "hyperpop" ? "hold" : "";
+        await W.js(`__mirageGenreLight(${JSON.stringify(lang)}, ${JSON.stringify(ev)}); ${lang === "phonk" || lang === "techno" ? `__mirageGenreLight(${JSON.stringify(lang)}, "hold");` : ""} 1`);
+        const s = await until(async () => { const x = await state(); return x && x.on && x.lang === lang && x; }, 4000 * SLOW, `playideas: Lichtsprache ${lang}`);
+        await wait(700);
+        const x = (await state()) || s;
+        ok(x.vis, `playideas ${lang}: Ebene unsichtbar`);
+        for (const k of ["haze", "stab", "wave", "hit", "grain"]) ok(x[k] <= (k === "haze" ? 0.8 : 0.7), `playideas ${lang}: ${k} ${x[k]} zu kräftig`);
+        seen[lang] = x;
+        if (SHOTS) await W.shot(path.join(SHOTS, `genre-${lang}-${w}x${h}.png`));
+      }
+    }
+    ok(seen.phonk.haze > 0.2 && seen.phonk.grain > 0, "playideas phonk: Dunst und Korn " + JSON.stringify(seen.phonk));
+    ok(seen.lofi.haze > 0.4, "playideas lofi: Lampe " + JSON.stringify(seen.lofi));
+    ok(seen.afro.wave > 0, "playideas afro: Welle " + JSON.stringify(seen.afro));
+    await W.js(`__mirageGenreLight("hyperpop", "drop"); 1`);
+    await wait(120);
+    const r1 = await state();
+    await wait(600);
+    const r2 = await state();
+    ok(!r2.rgb, "playideas hyperpop: RGB-Versatz bleibt stehen");
+    // aus: ohne Bühneneffekte (Einstellung partyFx) ist die Ebene weg
+    await W.js(`__mirageGenreLight(""); 1`);
+    console.log(`  playideas: sechs Lichtsprachen in Party (Phonk Dunst ${seen.phonk.haze}, Lo-Fi Lampe ${seen.lofi.haze}, Afro Welle ${seen.afro.wave}), Hyperpop-Versatz kurz (${r1.rgb ? "gesehen" : "zwischen zwei Messungen"})`);
+  } finally {
+    W.win.destroy();
+  }
+}
+const T_open = () => T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`);
+CASES.push(["playideas", playIdeas]);
+
 /* ---- [1.35] Buchstaben, Wörter und Reihen überdecken sich nie – in jeder Phase einer Zeile.
    Gemeldet (Party, verspielt): eine Zeile in zwei Reihen, das erste Wort gesungen, der Rest wartet – die Buchstaben
    eines wartenden Worts lagen übereinander, und die zweite Reihe stieß an die Unterlängen der ersten. „playful-ink“

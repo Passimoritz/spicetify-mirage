@@ -46,7 +46,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // host(): das Immersiv-Element; takeFlash(): Freigabe aus dem Blitz-Budget (party.takeFlash)
 export function createGenreLight({ host, takeFlash }) {
   let box = null, haze = null, stab = null, wave = null, hit = null, grain = null;
-  let lang = "", shown = false, force = "", forceDrop = false, forceBuild = 0;
+  let lang = "", shown = false, force = "", forceDrop = false, forceBuild = 0, holdUntil = 0;
   // Zustände (nur Zahlen)
   let stabV = 0, hitV = 0, liftV = 0, lastPhase = 0, rgbUntil = 0, rgbOn = false, waveDur = 0;
   let spinOwn = 0, spinLast = NaN, mtOwn = 0, mtLast = NaN, seaScene = -1, sea = null;
@@ -58,6 +58,8 @@ export function createGenreLight({ host, takeFlash }) {
         force = k || "";
         if (ev === "drop") forceDrop = true;
         if (ev === "build") forceBuild = performance.now() + 4000;
+        // (Standbild: Stoß, Treffer und Versatz 2,5 s auf ihrer Spitze halten)
+        if (ev === "hold") holdUntil = performance.now() + 2500;
         return { lang, shown };
       };
     }
@@ -177,8 +179,8 @@ export function createGenreLight({ host, takeFlash }) {
     }
     // --- K-Pop: Lichtermeer der Handys in den Farben des Songs (venue.js liest sea/seaCol)
     else if (lang === "kpop") {
-      const k = px.kind || "";
-      px.sea = dark * clamp((e - 0.35) * 3, 0, 1) * (k === "chorus" || k === "drop" || e > 0.62 ? 1 : 0.4);
+      const peak = now < forceBuild, k = peak ? "chorus" : px.kind || "", ee = peak ? 0.9 : e;
+      px.sea = dark * clamp((ee - 0.35) * 3, 0, 1) * (k === "chorus" || k === "drop" || ee > 0.62 ? 1 : 0.4);
       if (px.scene !== seaScene || !sea) {
         seaScene = px.scene;
         sea = seaColor(pal, px.scene || 0);
@@ -205,6 +207,11 @@ export function createGenreLight({ host, takeFlash }) {
       px.shake = px.kick = 0;
       px.beamVis = (px.beamVis || 0) * 0.7;
     }
+    if (now < holdUntil) {
+      if (lang === "phonk") stabV = 0.62;
+      if (lang === "techno") hitV = 0.42;
+      if (lang === "hyperpop") rgbUntil = holdUntil;
+    }
     if (lang !== "phonk") stabV = 0;
     if (lang !== "techno") hitV = liftV = 0;
     set(haze, "haze", hz);
@@ -212,7 +219,7 @@ export function createGenreLight({ host, takeFlash }) {
     set(wave, "wave", wv);
     set(hit, "hit", Math.max(hitV, liftV));
     set(grain, "grain", gr);
-    const rgb = now < rgbUntil;
+    const rgb = lang === "hyperpop" && now < rgbUntil;
     if (rgb !== rgbOn) {
       rgbOn = rgb;
       host()?.classList.toggle("is-glx-rgb", rgb);

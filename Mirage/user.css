@@ -1393,8 +1393,8 @@ html:is(.mirage-calm, .mirage-lite) #mirage-immersive .m-im-glx {
 }
 #mirage-immersive .m-im-glx[data-lang="phonk"] .m-glx-stab {
   background:
-    linear-gradient(118deg, transparent 22%, rgb(255 30 45 / 0.42) 34%, rgb(255 60 70 / 0.12) 44%, transparent 52%),
-    linear-gradient(242deg, transparent 22%, rgb(255 30 45 / 0.42) 34%, rgb(255 60 70 / 0.12) 44%, transparent 52%);
+    linear-gradient(118deg, transparent 30%, rgb(255 40 55 / 0.38) 37%, rgb(255 70 80 / 0.1) 42%, transparent 47%),
+    linear-gradient(242deg, transparent 30%, rgb(255 40 55 / 0.38) 37%, rgb(255 70 80 / 0.1) 42%, transparent 47%);
   mix-blend-mode: screen;
 }
 #mirage-immersive .m-im-glx .m-glx-grain {
@@ -10965,17 +10965,17 @@ html:is(.mirage-calm, .mirage-lite) #mirage-immersive .m-im-hook {
   line-height: 0.92;
   letter-spacing: -0.02em;
   text-transform: uppercase;
-  color: rgb(var(--m-a-rgb));
-  opacity: 0.075;
-  -webkit-mask-image: radial-gradient(circle, #000 1.1px, transparent 1.7px), radial-gradient(closest-side, #000 55%, transparent);
-  -webkit-mask-size: 4px 4px, 100% 100%;
+  color: color-mix(in srgb, rgb(var(--m-a-rgb)) 55%, #fff);
+  opacity: 0.08;
+  -webkit-mask-image: radial-gradient(circle, #000 1.3px, transparent 1.8px), radial-gradient(closest-side, #000 60%, transparent);
+  -webkit-mask-size: 3.5px 3.5px, 100% 100%;
   -webkit-mask-composite: source-in;
-  mask-image: radial-gradient(circle, #000 1.1px, transparent 1.7px), radial-gradient(closest-side, #000 55%, transparent);
-  mask-size: 4px 4px, 100% 100%;
+  mask-image: radial-gradient(circle, #000 1.3px, transparent 1.8px), radial-gradient(closest-side, #000 60%, transparent);
+  mask-size: 3.5px 3.5px, 100% 100%;
   mask-composite: intersect;
 }
 #mirage-immersive[data-mode="party"] .m-im-hook > span {
-  opacity: 0.065;
+  opacity: 0.075;
   font-size: clamp(64px, 12vw, 240px);
 }
 @media (prefers-reduced-motion: no-preference) {
