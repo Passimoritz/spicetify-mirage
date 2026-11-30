@@ -20,7 +20,7 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
 {
   const cam = createRoomCam();
   const v = run(cam, 30, (t) => ({ kind: t < 10 ? "verse" : "drop", dropHit: Math.abs(t - 10) < 0.02, build: 0.7 }), true);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0 }, "Ruhe: keine Fahrten");
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0 }, "Ruhe: keine Fahrten");
 }
 // ---- die Musik bewegt; immer in Grenzen
 {
@@ -41,6 +41,25 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
   run(c, 0.2, (t) => ({ kind: "drop", dropHit: t < 0.04 }), false, 1000);
   assert.ok(c.auto.swoop >= 0, "Drop: Schwung über die Menge");
 }
+// ---- Kamera wie ein Kameramann: je Abschnitt eine weiche Fahrt (kein Zittern, keine Richtungswechsel mitten in
+// der Fahrt), Neigung höchstens 1,5°, Handkamera nur ein Hauch
+{
+  const cam = createRoomCam();
+  let last = null, turns = 0, maxR = 0;
+  for (let i = 0; i < 9 * 30; i++) {
+    const v = cam.update(1 / 30, (i * 1000) / 30, { kind: "verse" }, false);
+    if (last != null && i > 3) {
+      const dx = v.x - last;
+      if (Math.sign(dx) && Math.sign(dx) !== Math.sign(cam._dir || dx) && Math.abs(dx) > 1e-4) turns++;
+      if (Math.abs(dx) > 1e-4) cam._dir = dx;
+    }
+    last = v.x;
+    maxR = Math.max(maxR, Math.abs(v.r));
+  }
+  assert.ok(turns === 0, "eine Fahrt je Abschnitt, ohne Hin und Her: " + turns);
+  assert.ok(Math.abs(last) > 0.5, "die Strophe fährt deutlich zur Seite: " + last.toFixed(2));
+  assert.ok(maxR > 0 && maxR <= (1.5 * Math.PI) / 180 + 1e-9, "Neigung in der Seitfahrt, höchstens 1,5°: " + maxR);
+}
 // ---- eigene Eingabe: begrenzt, mit Schwung, nach 6 s oder Doppelklick zurück; Ruhe erlaubt Umsehen von Hand
 {
   const cam = createRoomCam();
@@ -55,11 +74,11 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
   let v = run(cam, 3, () => ({}), true, 1000);
   assert.ok(len(v) > 0.5, "Ruhe: eigener Blick bleibt innerhalb von 6 s");
   v = run(cam, 14, () => ({}), true, 4000);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0 }, "nach 6 s zurück, genau auf 0");
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0 }, "nach 6 s zurück, genau auf 0");
   cam.drag(-200, 0, 1280, 30000);
   cam.reset();
   v = run(cam, 4, () => ({}), true, 30000);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0 }, "Doppelklick: zurück");
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0 }, "Doppelklick: zurück");
 }
 // ---- Eingabe nur auf dem Hintergrund
 {
@@ -82,9 +101,11 @@ const len = (v) => Math.hypot(v.x, v.y, v.z);
   assert.ok(/tile\(t\("party3d"\)[\s\S]*cfg\.party3d = !cfg\.party3d;[\s\S]*save\(\);[\s\S]*m-beta/.test(tiles), "Kachel im Menü „Mehr“ schaltet, speichert und trägt „Beta“");
   assert.ok(/view: depthView\(dt, px\)/.test(im), "die Bühne bekommt den Blick der Kamera");
   const ven = read("venue.js");
-  for (const d of ["0.12", "0.35", "0.5", "0.62", "1.1"]) assert.ok(ven.includes(`layer(ctx, st, ${d})`), "Ebene in Tiefe " + d);
+  for (const d of ["0.12", "0.35, 1.1", "0.5", "0.62", "1.1"]) assert.ok(ven.includes(`layer(ctx, st, ${d})`), "Ebene in Tiefe " + d);
+  assert.ok((ven.match(/^ *L\(0\.\d+\);/gm) || []).length >= 20, "Dekor fern/mitte/nah je Ort");
+  assert.ok(ven.includes("dfx.drawNear(ctx, st, v, lay, vw, vh)") && (ven.match(/dfx.drawMotes/g) || []).length === 4, "Vordergrund und Teilchen in vier Tiefen");
   assert.ok(/if \(st\.view\) layer\(ctx, st, 0\.6 \+ 0\.45 \*/.test(ven), "jede Reihe der Menge in eigener Tiefe");
-  assert.ok(/if \(!v \|\| \(!v\.x && !v\.y && !v\.z\)\) \{\s*ctx\.setTransform\(1, 0, 0, 1, 0, 0\);\s*return stageCam\(ctx, st\);/.test(ven), "ohne Blick genau die flache Bühne");
+  assert.ok(ven.includes("if (!v || (!v.x && !v.y && !v.z && !v.r)) {") && ven.includes("      stageCam(ctx, st);"), "ohne Blick genau die flache Bühne");
 }
 
 console.log("roomcam ok");

@@ -1,30 +1,42 @@
 /* ---------------------------------------------------------------- Party in 3D-Tiefe: Kamera */
-// Eine gedachte Kamera vor der Party-Bühne (venue.js zeichnet ihre Ebenen – Himmel, Dekor, Bühne, Nebel, jede
-// Reihe der Menge – je nach Tiefe verschoben und vergrößert). Ohne Fenster und Canvas, darum prüfbar
-// (tests/unit/roomcam.test.js). Ausgabe: view = { x, y, z } – x/y Blickrichtung (−1..1, 0 = heutiger Bildausschnitt),
-// z = näher (+) / weiter (−). In Ruhe ist alles 0: das Bild ist genau die gewohnte 2D-Bühne.
-// Die Musik führt: in Strophen ein langsames Schweben, im Aufbau näher heran, auf dem Drop ein Schwung von oben
-// über die Menge, bei großen Wechseln (Refrain, Drop, Break) ein anderer Blickwinkel, im Outro hebt sich die Kamera.
-// Wer zieht (Maus, Finger, Stift), schaut sich selbst um: mit Schwung, begrenzt; Rad = näher/weiter; Doppelklick =
-// zurück. Nach 6 s ohne Eingabe gleitet die Kamera zurück in die Führung der Musik. Ruhe/weniger Bewegung: keine
-// Fahrten der Musik – nur, was man selbst tut.
+// Eine gedachte Kamera vor der Party-Bühne. venue.js zeichnet seine Ebenen (Himmel, Dekor fern/mitte/nah, Bühne,
+// Strahlen, Nebel, jede Reihe der Menge, Vordergrund) je nach Tiefe verschoben, vergrößert und gekippt. Ohne Fenster
+// und Canvas, darum prüfbar (tests/unit/roomcam.test.js).
+// Ausgabe view = { x, y, z, r }: x = seitliche Fahrt (−1..1, die Kamera schwenkt dabei gegen, so bleibt die Bühne
+// im Bild und Nahes zieht vorbei – das liest sich als Raum), y = Höhe (+ oben: man sieht über die Köpfe, hintere
+// Reihen rücken auseinander), z = näher (+) / weiter (−), r = Neigung (rad, höchstens 1,5°). In Ruhe ist alles 0.
+// Die Musik führt wie ein Kameramann: je Abschnitt EINE ruhige Fahrt (Strophe: seitlich, Refrain: Kran oder Bogen,
+// Break: zurück), weich an- und auslaufend, dazwischen steht sie (mit einem Hauch Handkamera). Der Aufbau fährt
+// langsam heran, der Drop schwingt von oben über die Menge nach vorn, das Outro hebt sich wie ein Kran.
+// Wer zieht (Maus, Finger, Stift), fährt selbst: seitlich und in der Höhe, mit Schwung, begrenzt; Rad = näher/weiter;
+// Doppelklick = zurück. Nach 6 s ohne Eingabe übernimmt wieder die Musik. Ruhe/weniger Bewegung: keine Fahrten der
+// Musik, keine Handkamera – nur, was man selbst tut.
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const ease = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
-// Blickwinkel für große Wechsel: [x, y, z]
-const ANGLES = [[0, 0, 0], [0.5, 0.15, 0.1], [-0.5, 0.15, 0.1], [0, 0.45, -0.15], [0.3, -0.1, 0.3], [-0.35, 0.3, 0.15]];
-const BIG = new Set(["chorus", "drop", "break", "bridge"]);
-const LIM = { x: 1, yLo: -0.6, yHi: 0.8, zLo: -0.6, zHi: 1, back: 6000 };
+// weich an- und auslaufen (ohne Ruck: erste und zweite Ableitung an den Enden 0)
+const ease = (x) => { const t = clamp(x, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
+// Fahrten je Abschnitt: Ziel [x, y, z] und Dauer (s)
+const MOVES = {
+  verse: [[[-0.75, 0.1, 0.05], 9], [[0.75, 0.1, 0.05], 9], [[0, -0.35, 0.1], 8]],
+  pre: [[[0, 0.15, 0.35], 8]],
+  chorus: [[[0.6, 0.55, 0.15], 7], [[-0.6, 0.55, 0.15], 7], [[0, 0.75, -0.1], 7]],
+  drop: [[[0.5, 0.2, 0.3], 6], [[-0.5, 0.2, 0.3], 6]],
+  break: [[[0, 0.25, -0.35], 9]],
+  bridge: [[[-0.5, -0.25, 0], 9], [[0.5, -0.25, 0], 9]],
+  intro: [[[0, 0.2, -0.2], 10]],
+  outro: [[[0, 0.9, -0.3], 16]],
+};
+const LIM = { x: 1, yLo: -0.7, yHi: 0.9, zLo: -0.5, zHi: 0.9, back: 6000, roll: (1.5 * Math.PI) / 180 };
 
 function createRoomCam() {
-  const view = { x: 0, y: 0, z: 0 };
-  const a = { kind: "", angle: 0, from: 0, blend: 1, swoop: -1, outro: 0, t: 0, lastIn: -1e9 };
+  const view = { x: 0, y: 0, z: 0, r: 0 };
+  // Fahrt der Musik: von (fx,fy,fz) nach (tx,ty,tz) ab t0 über dur
+  const a = { kind: "", n: 0, fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0, t0: 0, dur: 1, swoop: -1, t: 0, lastIn: -1e9, px: 0, cx: 0, cy: 0, cz: 0 };
   const u = { x: 0, y: 0, z: 0, vx: 0, vy: 0, drag: false, home: 0 };
   let first = true;
 
-  // Eingabe (Pixel): Ziehen nach rechts schaut nach links (die Bühne gleitet mit der Hand)
   function drag(dx, dy, w, now) {
-    const k = 2.4 / Math.max(320, w);
+    const k = 2.6 / Math.max(320, w);
     u.vx = -dx * k;
     u.vy = dy * k;
     u.x = clamp(u.x + u.vx, -LIM.x, LIM.x);
@@ -43,43 +55,55 @@ function createRoomCam() {
     a.lastIn = -1e9;
   }
   const userActive = (now) => u.drag || now - a.lastIn < LIM.back;
+  // neue Fahrt ab der aktuellen Stellung (kein Sprung)
+  function go(to, dur) {
+    [a.fx, a.fy, a.fz] = [a.cx, a.cy, a.cz];
+    [a.tx, a.ty, a.tz] = to;
+    a.t0 = a.t;
+    a.dur = dur;
+  }
 
   // ein Schritt: dt (s), now (ms), px (Zustand der Lichtregie), still = Ruhe/weniger Bewegung
   function update(dt, now, px, still) {
     a.t += dt;
     const kind = px?.kind || "";
-    if (kind !== a.kind) {
-      if (!still && a.kind && BIG.has(kind)) {
-        a.from = a.angle;
-        a.angle = (a.angle + 1 + (((a.t * 7) | 0) % (ANGLES.length - 1))) % ANGLES.length;
-        a.blend = 0;
-      }
+    if (still) {
+      [a.cx, a.cy, a.cz, a.swoop] = [0, 0, 0, -1];
       a.kind = kind;
+    } else {
+      // je Abschnitt eine Fahrt (abwechselnd aus der Liste des Abschnitts)
+      if (kind !== a.kind) {
+        a.kind = kind;
+        const list = MOVES[kind];
+        if (list) {
+          const [to, dur] = list[a.n++ % list.length];
+          go(to, dur);
+        }
+      }
+      const e = ease((a.t - a.t0) / a.dur);
+      a.cx = a.fx + (a.tx - a.fx) * e;
+      a.cy = a.fy + (a.ty - a.fy) * e;
+      a.cz = a.fz + (a.tz - a.fz) * e;
+      // Aufbau: langsam heran (zusätzlich, mit dem Aufbau)
+      a.cz += 0.25 * clamp(px?.build || 0, 0, 1) * (1 - a.cz);
+      if (px?.dropHit && a.swoop < 0) a.swoop = 0;
     }
-    a.blend = Math.min(1, a.blend + dt / 2.2);
-    a.outro = kind === "outro" ? Math.min(1, a.outro + dt / 18) : Math.max(0, a.outro - dt / 3);
-    if (!still && px?.dropHit && a.swoop < 0) a.swoop = 0;
-    if (a.swoop >= 0) a.swoop = a.swoop + dt / 4.5 > 1 ? -1 : a.swoop + dt / 4.5;
-    let x = 0, y = 0, z = 0;
-    if (!still) {
-      const A = ANGLES[a.angle], F = ANGLES[a.from], b = ease(a.blend);
-      x = F[0] + (A[0] - F[0]) * b;
-      y = F[1] + (A[1] - F[1]) * b;
-      z = F[2] + (A[2] - F[2]) * b;
-      // Strophe: langsames Schweben; Aufbau: heran; Outro: Kran nach oben, etwas zurück
-      x += Math.sin(a.t * 0.07) * 0.22;
-      y += Math.sin(a.t * 0.05) * 0.1;
-      z += 0.45 * clamp(px?.build || 0, 0, 1) - 0.25 * a.outro;
-      y += 0.55 * a.outro;
-      if (a.swoop >= 0) {
-        // Schwung: von oben über die Menge nach vorn und hinunter, mit einem Bogen zur Seite
+    let x = a.cx, y = a.cy, z = a.cz;
+    if (a.swoop >= 0) {
+      // Drop: von oben über die Menge nach vorn und hinunter, mit einem Bogen zur Seite (4,5 s)
+      a.swoop += dt / 4.5;
+      if (a.swoop >= 1) {
+        a.swoop = -1;
+        // danach dort bleiben, wo der Schwung endet (die nächste Fahrt beginnt hier)
+        [a.fx, a.fy, a.fz, a.tx, a.ty, a.tz, a.t0, a.dur] = [x + 0.35, y - 0.1, z + 0.35, x + 0.35, y - 0.1, z + 0.35, a.t, 1];
+      } else {
         const s = ease(a.swoop), arc = Math.sin(a.swoop * Math.PI);
-        y += (1 - s) * 0.6 * arc + arc * 0.2;
-        z += arc * 0.55;
-        x += arc * 0.35;
+        y += (1 - s) * 0.9 * Math.min(1, a.swoop * 6) - 0.1 * s;
+        z += 0.35 * s + 0.2 * arc;
+        x += 0.35 * s + 0.25 * arc;
       }
     }
-    // eigene Eingabe mit Schwung; nach 6 s (oder Doppelklick) zurück
+    // eigene Fahrt mit Schwung; nach 6 s (oder Doppelklick) zurück
     if (!u.drag) {
       u.x = clamp(u.x + u.vx, -LIM.x, LIM.x);
       u.y = clamp(u.y + u.vy, LIM.yLo, LIM.yHi);
@@ -94,17 +118,28 @@ function createRoomCam() {
       u.z -= u.z * k;
       if (Math.abs(u.x) + Math.abs(u.y) + Math.abs(u.z) < 1e-3) [u.x, u.y, u.z, u.home] = [0, 0, 0, 0];
     }
-    x = clamp(x + u.x, -1.2, 1.2);
-    y = clamp(y + u.y, -0.7, 1);
-    z = clamp(z + u.z, -0.6, 1.1);
-    // glätten: Führung weich (ein Kameramann), beim Ziehen direkt
-    const k = first ? 1 : 1 - Math.exp(-dt * (u.drag ? 16 : userActive(now) ? 7 : 1.6));
+    x = clamp(x + u.x, -1.1, 1.1);
+    y = clamp(y + u.y, -0.8, 1);
+    z = clamp(z + u.z, -0.5, 1);
+    // glätten: die Musik weich (ihre Fahrten sind schon weich), eigene Eingabe direkt
+    const k = first ? 1 : 1 - Math.exp(-dt * (u.drag ? 14 : userActive(now) ? 7 : 3));
     first = false;
+    const ox = view.x;
     view.x += (x - view.x) * k;
     view.y += (y - view.y) * k;
     view.z += (z - view.z) * k;
+    // Neigung: eine Seitfahrt legt die Kamera ein wenig in die Kurve (höchstens 1,5°); Handkamera: ein Hauch Schweben
+    // in ruhigen Teilen (nicht bei Ruhe/weniger Bewegung, nicht beim Ziehen)
+    const vx = dt > 0 ? (view.x - ox) / dt : 0;
+    let roll = clamp(-vx * 0.06, -LIM.roll, LIM.roll);
+    if (!still && !u.drag) {
+      const calmPart = kind === "verse" || kind === "intro" || kind === "break" || kind === "bridge" || kind === "outro" ? 1 : 0.4;
+      roll += Math.sin(a.t * 0.37) * Math.sin(a.t * 0.23 + 1) * 0.004 * calmPart;
+    }
+    view.r += (clamp(roll, -LIM.roll, LIM.roll) - view.r) * (1 - Math.exp(-dt * 3));
     // (kleinste Reste auf 0: in Ruhe genau das gewohnte Bild)
     if (Math.abs(view.x) + Math.abs(view.y) + Math.abs(view.z) < 2e-3 && !x && !y && !z) view.x = view.y = view.z = 0;
+    if (still && Math.abs(view.r) < 1e-4) view.r = 0;
     return view;
   }
   return { update, drag, wheel, reset, user: u, auto: a, view, setDrag: (v) => (u.drag = v), userActive };
@@ -149,6 +184,7 @@ function bindRoomInput(host, cam, on) {
     id = -1;
     cam.setDrag(false);
     host.classList.remove("m-depth-drag");
+    if (moved) getSelection?.()?.removeAllRanges();
     try { host.releasePointerCapture(e.pointerId); } catch {}
   };
   const wheel = (e) => {
@@ -165,6 +201,9 @@ function bindRoomInput(host, cam, on) {
   host.addEventListener("pointercancel", up);
   host.addEventListener("wheel", wheel, { passive: false });
   host.addEventListener("dblclick", dbl);
+  // (während eine Hand auf dem Hintergrund liegt, beginnt keine Textmarkierung)
+  const sel = (e) => id >= 0 && e.preventDefault();
+  host.addEventListener("selectstart", sel);
   return () => {
     host.removeEventListener("pointerdown", down);
     host.removeEventListener("pointermove", move);
@@ -172,7 +211,8 @@ function bindRoomInput(host, cam, on) {
     host.removeEventListener("pointercancel", up);
     host.removeEventListener("wheel", wheel);
     host.removeEventListener("dblclick", dbl);
+    host.removeEventListener("selectstart", sel);
   };
 }
 
-export { createRoomCam, bindRoomInput, isBackground, ANGLES, LIM };
+export { createRoomCam, bindRoomInput, isBackground, MOVES, LIM };

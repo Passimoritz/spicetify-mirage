@@ -2927,31 +2927,80 @@ async function party3d() {
     T.win.setContentSize(1280, 800);
     await wait(600);
     ok(Number.isFinite((await cam()).v.x), "3d: Kamera nach den Größenwechseln");
+    // Menge deckt in jeder Kamerastellung die ganze Breite (die Bühne meldet über die Messung, wie weit jede Reihe
+    // auf dem Bild reicht und wo ihr oberer Rand steht): ganz seitlich, hoch, tief, nah heran und im Schwung des Drops
+    await T.js(`window.__mirageCov = null; window.__miragePerf = { venue: (d) => { if (d.stats?.rows) window.__mirageCov = d.stats; } }; 1`);
+    const cover = async (what) => {
+      await T.js(`window.__mirageCov = null; 1`);
+      const c = await until(() => T.js(`window.__mirageCov`), 4000, "3d: Messung der Menge (" + what + ")");
+      const rows = c.rows.filter(Boolean);
+      ok(rows.length >= 1, "3d: Menge gezeichnet (" + what + "): " + JSON.stringify(c.rows));
+      for (const [i, [x0, x1, top]] of rows.entries()) {
+        ok(x0 <= c.vw * 0.02 && x1 >= c.vw * 0.98, `3d: Reihe ${i} deckt die Breite (${what}): ${x0}…${x1} von ${c.vw}`);
+        ok(top < c.vh * 0.97, `3d: Reihe ${i} sichtbar (${what}): oberer Rand ${top} von ${c.vh}`);
+      }
+    };
+    const p0 = await free();
+    const hold = async (dx, dy, what) => {
+      // (nach links ziehen: rechts anfangen, damit die Maus im Fenster bleibt)
+      const p2 = dx < 0 ? { x: 1170, y: 400 } : p0;
+      T.wc.sendInputEvent({ type: "mouseMove", x: p2.x, y: p2.y });
+      T.wc.sendInputEvent({ type: "mouseDown", x: p2.x, y: p2.y, button: "left", clickCount: 1 });
+      for (let i = 1; i <= 16; i++) {
+        T.wc.sendInputEvent({ type: "mouseMove", x: p2.x + (dx * i) / 16, y: p2.y + (dy * i) / 16, button: "left", modifiers: ["leftButtonDown"] });
+        await wait(30);
+      }
+      await wait(500);
+      await cover(what);
+      T.wc.sendInputEvent({ type: "mouseUp", x: p2.x + dx, y: p2.y + dy, button: "left", clickCount: 1 });
+      await dbl(p0);
+      await wait(1500);
+    };
+    await cover("Ruhe");
+    await hold(-900, 0, "ganz links");
+    await hold(900, 0, "ganz rechts");
+    await hold(0, 500, "hoch");
+    await hold(0, -500, "tief");
+    await wheel(p0, 10);
+    await wait(700);
+    await cover("nah heran");
+    await dbl(p0);
+    await wait(1500);
+    await T.js(`document.getElementById("mirage-immersive").__depth.auto.swoop = 0; 1`);
+    await wait(900);
+    await cover("Drop-Schwung");
+    await T.js(`delete window.__miragePerf; 1`);
     if (SHOTS) {
       const VEN = [["warehouse", "Lagerhalle"], ["club", "Club"], ["festival", "Festival"], ["beach", "Strand"], ["jazzbar", "Jazz-Bar"], ["desert", "Wüste"]];
       const pick = (process.env.E2E_3D || "").split(",").filter(Boolean);
+      const pose = async (q0, dx, dy, name) => {
+        const q = dx < 0 ? { x: T.win.getContentSize()[0] - 110, y: q0.y } : q0;
+        T.wc.sendInputEvent({ type: "mouseMove", x: q.x, y: q.y });
+        T.wc.sendInputEvent({ type: "mouseDown", x: q.x, y: q.y, button: "left", clickCount: 1 });
+        for (let i = 1; i <= 14; i++) {
+          T.wc.sendInputEvent({ type: "mouseMove", x: q.x + (dx * i) / 14, y: q.y + (dy * i) / 14, button: "left", modifiers: ["leftButtonDown"] });
+          await wait(30);
+        }
+        await shot(name, 500);
+        T.wc.sendInputEvent({ type: "mouseUp", x: q.x + dx, y: q.y + dy, button: "left", clickCount: 1 });
+        await dbl(q0);
+        await wait(1600);
+      };
       for (const [w, h] of [[1600, 900], [820, 620]]) {
         T.win.setContentSize(w, h);
         await wait(700);
         const q = await free();
         for (const [k, l] of pick.length ? VEN.filter(([x]) => pick.includes(x)) : VEN) {
           await venue(l);
-          await shot(`depth-${k}-${w}-rest`);
-          await drag(q, -Math.round(w * 0.3), 12, false);
-          await shot(`depth-${k}-${w}-dragleft`, 250);
-          await up(q, -Math.round(w * 0.3));
-          await drag(q, Math.round(w * 0.3), 24, false);
-          await shot(`depth-${k}-${w}-dragright`, 250);
-          await up(q, Math.round(w * 0.3));
           await dbl(q);
-          await wait(1500);
-          await wheel(q, 7);
-          await shot(`depth-${k}-${w}-zoom`, 900);
-          await dbl(q);
-          await wait(1800);
+          await shot(`depth-${k}-${w}-rest`, 1600);
+          await pose(q, -Math.round(w * 0.45), 0, `depth-${k}-${w}-truckleft`);
+          await pose(q, Math.round(w * 0.45), 0, `depth-${k}-${w}-truckright`);
+          await pose(q, 0, Math.round(h * 0.35), `depth-${k}-${w}-high`);
+          await pose(q, 0, -Math.round(h * 0.3), `depth-${k}-${w}-low`);
           await T.js(`document.getElementById("mirage-immersive").__depth.auto.swoop = 0; 1`);
-          await shot(`depth-${k}-${w}-drop`, 1500);
-          await wait(3500);
+          await shot(`depth-${k}-${w}-drop`, 1300);
+          await wait(3800);
         }
       }
     }
