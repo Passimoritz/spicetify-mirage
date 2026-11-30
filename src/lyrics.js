@@ -257,6 +257,11 @@ async function fetchSpotify(uri, net) {
           if (syl.length) line.syl = syl.map((x) => ({ t: Number(x.startTimeMs), n: Number(x.numChars) }));
           return line;
         }),
+        // 1.35: Spotifys eigene Übersetzungen (je Sprache eine Liste, Zeile für Zeile – so nutzt sie auch die App:
+        // „alternatives.find(language)“). Von Menschen übersetzt, darum vor Google (translateLines)
+        alt: (Array.isArray(L.alternatives) ? L.alternatives : [])
+          .filter((a) => a?.language && Array.isArray(a.lines) && a.lines.length)
+          .map((a) => ({ lang: String(a.language).slice(0, 2).toLowerCase(), lines: a.lines.map((x) => String(typeof x === "string" ? x : x?.words ?? "").trim()) })),
       }
     : null;
 }
@@ -529,6 +534,15 @@ async function translateLines(uri, lyr, target) {
   // Quelle und Zeilenzahl im Schlüssel: ersetzt ein besseres Ergebnis den Text, passen die alten Zeilen nicht mehr
   const key = uri + ":" + target + ":" + (lyr.source || "") + ":" + lyr.lines.length;
   if (trCache.has(key)) return trCache.get(key);
+  // 1.35: Spotify hat eine eigene (menschliche) Übersetzung in dieser Sprache – sie geht vor Google, das Zeile für
+  // Zeile und oft Wort für Wort übersetzt. Nur wenn sie Zeile für Zeile zum gezeigten Text passt.
+  const own = (lyr.alt || []).find((a) => a.lang === target);
+  if (own && own.lines.length === lyr.lines.length) {
+    const out = lyr.lines.map((l, i) => (l.text === "♪" ? "" : own.lines[i] || ""));
+    out.src = "spotify";
+    trCache.set(key, out);
+    return out;
+  }
   const text = lyr.lines.map((l) => (l.text === "♪" ? "" : l.text)).join("\n");
   let out = null;
   try {
