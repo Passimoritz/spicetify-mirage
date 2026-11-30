@@ -9373,6 +9373,12 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
   position: relative;
   top: calc(-0.04em * var(--pec, 1));
 }
+/* gesungen ist auch die Wiederholung voll deckend (das Echo zeigt sich in Größe und Lage, und blass nur, solange es
+   noch kommt) – sonst stand das Wort auf seinem Einsatz nur zu 84 % da (e2e „playful schnell“) */
+#mirage-immersive .m-im-lyrics.is-playful .m-im-line.is-active .m-w.is-p-ech.is-sung {
+  --psop: 1;
+  opacity: 1;
+}
 /* Zurufe am Zeilenende („skrrt“, „yeah“): eine zweite Stimme – kleiner, leiser, leicht gehoben, gekippt und weich.
    Wörter in Klammern (Hintergrundgesang) bekommen denselben weichen Rand */
 #mirage-immersive .m-im-lyrics.is-playful .m-im-words .m-w.is-p-al {
