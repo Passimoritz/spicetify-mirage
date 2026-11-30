@@ -11,8 +11,8 @@ import { createInstFx } from "./instfx.js";
 import { addStops } from "./fxenv.js";
 import { paintMoon, paintPlanet } from "./moon.js";
 import { createDepthFx } from "./depthfx.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rgbaF = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a, 0, 1).toFixed(4)})`;
 // Abfall eines Kegels: wie vorher (Mitte ~35 %), nur glatt statt in zwei geraden Stücken
 const coneFall = (u) => (1 - u) ** 1.6;

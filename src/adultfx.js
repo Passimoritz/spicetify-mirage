@@ -18,8 +18,8 @@
 // in festen Pools, eingefärbte Bilder beim Start eines Effekts gewählt (keine neuen Objekte je Bild). Ist der Modus
 // aus, läuft hier nichts.
 import { adultPlan, adultHits } from "./adultwords.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const TAU = Math.PI * 2;
 const easeOut = (x) => 1 - (1 - x) * (1 - x) * (1 - x);
 const smooth = (x) => x * x * (3 - 2 * x);

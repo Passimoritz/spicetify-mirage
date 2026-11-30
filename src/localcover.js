@@ -1,4 +1,5 @@
 import { rgb2hsl, hsl2rgb, contrast } from "./hsl.js";
+import { clamp } from "./num.js";
 
 /* ---------------------------------------------------------------- Lokale Dateien: gezeichnetes Cover */
 // Hat eine lokale Datei kein Cover (und findet sich keines), zeichnet Mirage eins. Aus Titel und Künstler wird eine
@@ -61,7 +62,6 @@ const MOTIFS = LAYOUTS;
 const MONO = "ui-monospace, 'Cascadia Mono', Consolas, monospace";
 const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // Initialen: Künstler (sonst Titel), höchstens zwei Zeichen; ohne Buchstaben oder Ziffern (nur Emoji) keine
 function initialsOf(artist, title) {

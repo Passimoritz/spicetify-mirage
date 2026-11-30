@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 export const S = window.Spicetify;
 // esbuild setzt die Version aus package.json ein (--define:__MIRAGE_VERSION__)
 // eslint-disable-next-line no-undef
@@ -53,7 +54,6 @@ function guard(name, fn) {
 const remote = { applied: 0, at: 0 };
 
 /* ---------------------------------------------------------------- Helfer */
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
 // letzter Index mit arr[i][key] <= t (arr aufsteigend sortiert)
 function seek(arr, at, key) {

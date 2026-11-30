@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- 3D-Tiefe: Gäste ganz nah vor der Kamera */
 // Die vordersten Gäste der 3D-Tiefe (depthfx.js): Menschen von hinten (leicht schräg), einmal in hoher Auflösung
 // gemalt (512 px hoch) – Kopf mit Ohren und Hals, Schultern mit Kapuzen- oder Jackenkragen, verschiedene Frisuren
@@ -9,7 +10,6 @@
 // Körper: sie gehen im Drop hoch (jede Figur mit eigener Trägheit), wer ein Handy hält, dessen Display leuchtet.
 // Jede Figur wippt im Takt etwas anders (eigene Phase, eigene Stärke, leichtes Wiegen) – nie im Gleichschritt.
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Maße der Vorlagen (Figur, Arm); Kopfmitte der Figur bei (HX, HY)
 const PW = 384, PH = 512, HX = 192, HY = 170, AW = 160, AH = 400;
 // Figuren: Haar/Kopfbedeckung, Kopfdrehung (−1 … 1, schräg von hinten), Kragen, Schulterbreite, Arm (Art, Seite)

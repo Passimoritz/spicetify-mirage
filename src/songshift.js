@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Übergang zwischen zwei Songs */
 // Eine gemeinsame Sprache für den Songwechsel im Immersiv-Modus (~1 s, überall dieselbe Kurve):
 // · das Cover dreht sich zum nächsten (Richtung: weiter oder zurück) · die Farben fließen von der alten zur neuen
@@ -12,7 +13,6 @@ const DUR = 1000;
 // weich an, lang aus: die Bewegung ist über die ganze Dauer zu sehen (die sonst übliche Kurve des Themes ist nach einem
 // Drittel der Zeit fast fertig – der Wechsel wirkte wie ein Schnitt mit Nachzittern)
 const EASE = "cubic-bezier(0.45, 0, 0.15, 1)";
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // die Farben gleiten ebenso weich an und aus
 const easeOut = (x) => {
   const t = clamp(x, 0, 1);

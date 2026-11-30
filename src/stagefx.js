@@ -11,8 +11,8 @@ import { envAR } from "./fxenv.js";
 // Szenarien: neue Bühnenbilder (Konfettikanone, Nordlicht, Skyline, Glitch …) in scenefx.js
 import { createSceneFx } from "./scenefx.js";
 import { FLASH_WAIT } from "./flashcap.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => {
   const t = clamp(x, 0, 1);
   return t * t * (3 - 2 * t);

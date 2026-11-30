@@ -30,8 +30,8 @@ import { CUE_KIND } from "./lyriccolor.js";
 import { categoryOf as conceptCategory } from "./concepts.js";
 import { runSync } from "./idlework.js";
 import { langOf, rhymeGroups, echoSteps, trailingAdlibs, breaths, hookText } from "./lyricplay.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const r2 = (v) => Math.round(v * 100) / 100;
 const median = (arr) => {
   if (!arr.length) return 0;

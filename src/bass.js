@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Tiefe Töne */
 // Eigenes Bass-Signal für den Party-Modus, getrennt von der Kick: die Kick-Hülle (party.js kickEnv) klingt in 0,14 s
 // aus und kennt nur harte, dunkle Einsätze – eine gehaltene Bass-Linie, eine lang ausklingende 808, ein Orgelpedal oder
@@ -14,7 +15,6 @@
 // Ob der Song überhaupt tiefe Töne hat, sagt die Hörprobe (Anteil des Bands < 150 Hz an der Gesamtenergie): akustische
 // Songs ohne Bass, Solo-Violine, A-cappella bekommen kein Bass-Licht, auch wenn ihre lautesten Stellen „dunkel“ sind.
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const pct = (arr, q) => {
   const s = Float32Array.from(arr).filter(Number.isFinite).sort();
   return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : 0;

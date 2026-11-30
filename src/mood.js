@@ -6,8 +6,8 @@
 // +1 aufgedreht) und eine benannte Stimmung (euphorisch, fröhlich, zärtlich, melancholisch …).
 // Rein rechnend, ohne Fenster – darum in den Unit-Tests ladbar (director.js plant damit).
 import { songMap, at, STEP } from "./songmap.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const MOODS = ["euphoric", "happy", "triumphant", "tender", "dreamy", "calm", "melancholic", "sad", "tense", "aggressive", "dark"];
 // Lage jeder Stimmung im Valenz/Erregungs-Raum (Russells Circumplex, grob)
 const PROTO = {

@@ -12,10 +12,10 @@
 import { isCountdown } from "./scenarios.js";
 import { createFlashCap } from "./flashcap.js";
 import { paintMoon } from "./moon.js";
+import { clamp } from "./num.js";
 
 let LEX = {};
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a, 0, 1).toFixed(3)})`;
 const mixW = (c, f) => c.map((v) => v + (255 - v) * f);

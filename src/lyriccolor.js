@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Verspielter Stil: Farben aus der Bedeutung */
 // Feuer warm orange → rot, Kälte eisblau, Geld gold, Liebe rosa, Nacht entsättigtes Violett, Natur grün, Strom/Neon
 // cyan … – leicht zum Cover gemischt (Leitfarbe A) und mit der Farbstimmung des Song-Decks verschoben. Jede Farbe wird
@@ -5,7 +6,6 @@
 // normale Schrift) – gegen den Grund des Immersiv-Modus UND gegen einen vom Cover aufgehellten Grund.
 // Rein rechnend (kein DOM): immersive.js setzt das Ergebnis als --pc-<art> an die Textfläche, sobald sich die
 // Leitfarben ändern. Getestet in tests/unit/lyricstyle.test.js über viele Cover-Paletten.
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // [Farbton, Sättigung, Helligkeit] (HSL, 0 … 360 / 0 … 1), zweite Farbe = Verlauf (nur ohne Karaoke-Füllung)
 export const KINDS = {

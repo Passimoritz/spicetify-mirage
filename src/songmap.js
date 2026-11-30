@@ -1,9 +1,9 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Song-Karte */
 // Aus Spotifys Taktanalyse (oder der Schätzung) entsteht einmal pro Song eine Karte: Energiekurve
 // (Viertelsekunden-Raster), Drops auf den Schlag genau, Instrumente, Tonhöhe und gehaltene Töne.
 // Ohne Fenster und ohne Spotify – darum auch in den Unit-Tests ladbar (party.js und director.js nutzen sie).
 const STEP = 0.25;
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // letzter Index mit arr[i][key] <= t (arr aufsteigend sortiert)
 function seek(arr, at, key) {
   let lo = 0, hi = arr.length - 1, r = -1;

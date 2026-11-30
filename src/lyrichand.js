@@ -14,8 +14,8 @@
 // Rein rechnend (kein DOM): tests/unit/lyrichand.test.js.
 import { RECIPES, allowed } from "./lyricdeck.js";
 import { lyricMoods } from "./mood.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const r2 = (v) => Math.round(v * 100) / 100;
 
 export const HANDS = {

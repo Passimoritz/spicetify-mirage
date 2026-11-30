@@ -24,8 +24,8 @@
 // Vorrang: läuft ein Drop-Bild der Regie (stagefx.js), tritt die Ringwelle des Impacts zurück; Bodenpuls, 808-Schein,
 // Pumpen und der 808-Boden der Regie (show.js) teilen sich eine Helligkeit für den Bühnenboden.
 import { smooth, envAR, slew, vnoise, hash } from "./fxenv.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mixW = (c, f) => [c[0] + (255 - c[0]) * f, c[1] + (255 - c[1]) * f, c[2] + (255 - c[2]) * f];
 const mixC = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
 const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a, 0, 1).toFixed(3)})`;

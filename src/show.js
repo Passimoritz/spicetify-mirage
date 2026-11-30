@@ -11,8 +11,8 @@
 //   Alles liegt hinter dem Publikum (die Location zeichnet die Menge danach).
 import { kin, kinSet } from "./styles.js";
 import { smooth, easeInOut, wipeAt, hash, envAR } from "./fxenv.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const RIG = {
   house: ["wave", "chase"], deephouse: ["wave"], techhouse: ["chase", "cross"], garage: ["wave", "chase"], disco: ["wave", "fan"],
   techno: ["chase", "cross", "point"], edm: ["fan", "cross", "wave"], rave: ["fan", "cross"], trance: ["fan", "wave"], psytrance: ["cross", "wave"],

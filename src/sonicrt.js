@@ -12,8 +12,8 @@
 //     setzen – dann gar nicht.
 //  3. Nichts davon: nichts (die Party reagiert wie bisher).
 import { THR, gridFromSegs, detectFx, createMixer, alignFor, strength } from "./sonic.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // neue Instrumente (zusätzlich zu den zwölf aus den Credits, instrkinds.js)
 const SOUND = ["kick", "sub808", "hats", "crash", "acguitar", "pad", "bells", "organ"];
 // Palette-Art → Art der Anzeige (gleiche Bilder wie bei den Credits, wo es sie schon gibt)

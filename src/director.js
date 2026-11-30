@@ -10,8 +10,8 @@ import { songMap, at, seek, STEP } from "./songmap.js";
 import { songMood, PROTO } from "./mood.js";
 import { pickDropLook, DROP_LOOKS, DROP_PAL } from "./scenarios.js";
 import { wipeDur } from "./fxenv.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const KINDS = ["intro", "verse", "pre", "chorus", "drop", "break", "bridge", "outro"];
 // Look je Teil. I = Helligkeit, speed = Tempo der Bewegung, sat/warm/con/hue = Farbkorrektur (hue = Drehung
 // in eine andere Farbwelt), beams/sparks = Menge an Strahlen und Funken, flash = erlaubte Farbflächen

@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Klang-Detektoren: Instrumente und Soundeffekte */
 // Rein rechnend, ohne Spotify, Fenster und Zeichnen – darum einzeln testbar (tests/unit/sonic.test.js) und im
 // Testlabor auf echten Hörproben messbar. Zwei Quellen, ein Raster:
@@ -49,7 +50,6 @@
 //   whoosh     rauschiges An- und Abschwellen in 0,4–1,5 s ohne harten Einsatz
 //   rewind     Scratch oder schneller Anstieg, direkt danach Stille
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const INST = ["kick", "sub808", "hats", "crash", "distguitar", "acguitar", "piano", "strings", "pad", "organ", "bells"];
 const FX = ["riser", "sweep", "downlift", "impact", "subdrop", "orchhit", "stop", "tapestop", "revcym", "stutter", "filter", "pump", "cheer", "siren", "scratch", "airhorn", "zap", "whoosh", "rewind"];
 // Schwelle der Sicherheit je Art (darunter: nichts). Schwelle über 1 = aus, weil das Testlabor Runde 11 keine sichere

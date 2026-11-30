@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Weitere Visualizer-Stile (1.27) */
 // Zwei Stile, die drawViz() in immersive.js aufruft – mit denselben Daten wie alle anderen Stile: geglättetes
 // Spektrum (vals), Schlag (b), Lichtregie (mood: Drop, Refrain-Einsatz, Energie), Bewegungsuhr (tt) und die drei
@@ -9,7 +10,6 @@
 //              weich wieder zusammen; dazwischen ruht es
 // Alles zeitbasiert (dt): gleich weich bei 30, 60 oder 144 Bildern/s.
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const mix = (a, c, f) => [0, 1, 2].map((k) => Math.round(a[k] + (c[k] - a[k]) * f));
 const WHITE = [255, 255, 255];

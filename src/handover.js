@@ -1,8 +1,8 @@
 /* ---------------------------------------------------------------- DJ-Übergabe: Hilfen ohne Zustand */
 // Rein rechnend (ohne Spotify, ohne DOM) – party.js nutzt sie, tests/unit/handover.test.js prüft sie.
 import { rgb2hsl, hsl2rgb } from "./hsl.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Lichtfarben des nächsten Songs, so kräftig wie im Party-Modus (wie vivid() in immersive.js, ohne Melodie und Tonart)
 const TINT = { cool: 205, warm: 28, hot: 4, pink: 325, gold: 44, jungle: 130 };
 const toward = (h, target, f) => (h + ((((target - h) % 360) + 540) % 360 - 180) * f + 360) % 360;

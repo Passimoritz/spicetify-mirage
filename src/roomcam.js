@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Party in 3D-Tiefe: Kamera */
 // Eine gedachte Kamera vor der Party-Bühne. venue.js zeichnet seine Ebenen (Himmel, Dekor fern/mitte/nah, Bühne,
 // Strahlen, Nebel, jede Reihe der Menge, Vordergrund) je nach Tiefe verschoben, vergrößert und gekippt. Ohne Fenster
@@ -15,7 +16,6 @@
 // nach 6 s übernimmt wieder die Musik. Kamera-Art (Einstellung party3dCam): „auto“ wie beschrieben, „calm“ nur
 // langsame, ruhige Fahrten, „off“ keine Fahrten der Musik. Ruhe/weniger Bewegung: wie „off“.
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // weich an- und auslaufen (ohne Ruck: erste und zweite Ableitung an den Enden 0)
 const ease = (x) => { const t = clamp(x, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
 const DEG = Math.PI / 180;

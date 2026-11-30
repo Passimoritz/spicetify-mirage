@@ -1,10 +1,10 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Hüllen, Rauschen und Takt für die Bühnenbilder */
 // Gemeinsame kleine Bausteine für show.js, instfx.js, stagefx.js und venue.js (laufen auch im Hintergrund-Thread):
 // · eine Hülle für alle Effekte: nie ein harter Einsatz (mindestens 80 ms Anstieg), weiches Ausklingen
 // · ruhiges, festes Rauschen statt Math.random je Bild (dasselbe Bild bei derselben Zeit, kein Flimmern)
 // · glatte Kurven (Ein-/Ausgleiten) und Verläufe mit vielen Stufen (keine Ringe oder Kanten im Licht)
 // · die Bildrate als ganzzahliger Teiler der Bildschirmrate (gleichmäßige Abstände statt Ruckeln)
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => {
   const t = clamp(x, 0, 1);
   return t * t * (3 - 2 * t);

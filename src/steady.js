@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Sprünge im Song glätten */
 // Spulen, Scrubben, Songwechsel und Ansichtswechsel setzen die Songzeit hart um. Alles, was rein aus der
 // Songzeit berechnet wird (Bewegungsuhr der Regie, Schlag-Uhr, Look des Teils), sprang dann im selben Bild:
@@ -5,7 +6,6 @@
 // wie Ruckeln, auch wenn kein Bild verloren ging. Hier werden die Sprünge zu weichen Übergängen.
 // Ohne Spotify und ohne Fenster: einzeln testbar (tests/unit/steady.test.js).
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const ease = (x) => x * x * (3 - 2 * x);
 // was je Bild noch normales Weiterlaufen ist: höchstens maxRate × Zeit, dazu etwas Spiel für Zittern
 const plausible = (d, dt, maxRate, slack) => Number.isFinite(d) && d >= -slack && d <= dt * maxRate + slack;

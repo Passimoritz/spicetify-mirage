@@ -2,6 +2,7 @@
 // Reine Daten und reine Funktionen (ohne Spotify, ohne Fenster) – so laufen sie auch in den Unit-Tests.
 // Die Verwandtschaft (Ort, Publikum, Effekte) steht in styles.js, die Lichtsprache der Grund-Profile in party.js.
 import { GENRE_MAP } from "./genre-map.js";
+import { clamp } from "./num.js";
 
 // Lichtsprache der weiteren Spielarten: nur, worin sie sich von ihrem Verwandten (styles.js) unterscheiden
 const LOOKS = {
@@ -730,7 +731,6 @@ const APPLE = [
   ["chill", /soul|singer|songwriter|jazz|classical|ambient|soundtrack|folk|acoustic|new age|easy listening|lo-?fi|blues|country|piano|instrumental/],
   ["pop", /pop|schlager|disco|funk|latin|world|weltweit|mundo|monde|wereld|reggae/],
 ];
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // Profil aus allen Hinweisen: Apple-Genre des Songs (3 Punkte), Deezer-Album-Genre (2, ein bloßes „Pop“ 1),
 // Spotify-Genres des Künstlers (2 für das erste, 1 für weitere), Künstler-/Titelwörter („Orchestra“, „Extended Mix“: 1,5)

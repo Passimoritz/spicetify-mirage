@@ -1,6 +1,6 @@
+import { clamp } from "./num.js";
 // Reine Farbrechnung ohne DOM und ohne Nachbarn: config.js braucht sie für helle Schemata,
 // color.js für die Coverfarben – ein eigenes Modul, damit sich beide nicht gegenseitig laden.
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 const rgb2hsl = ([r, g, b]) => {
   r /= 255; g /= 255; b /= 255;

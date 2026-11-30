@@ -9,8 +9,8 @@
 // des Bilds mehr als dreimal pro Sekunde kräftig hell und dunkel wird. Einzig das Wetterleuchten des Gewitters darf
 // hart sein – nur mit Blitzen an und durch die gemeinsame Blitz-Schranke (höchstens 3/s).
 import { FLASH_AT, FLASH_WAIT } from "./flashcap.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => {
   const t = clamp(x, 0, 1);
   return t * t * (3 - 2 * t);
@@ -1098,4 +1098,4 @@ function createSceneFx(glowSprite, flashCap) {
   return { draw, has: (f) => !!L[f] };
 }
 
-export { createSceneFx, VC as SCENE_COLORS };
+export { createSceneFx };

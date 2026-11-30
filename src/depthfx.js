@@ -9,8 +9,8 @@
 // gewohnte flache Bühne. Keine Speicheranforderung je Bild: Bilder und Teilchen liegen bereit.
 
 import { createPeople, FIGS } from "./people.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Vordergrund je Ort: [Art, Seite (−1 links, 1 rechts), Höhe (Anteil der Bildhöhe), Tiefe]
 const NEAR = {
   club: [["speaker", -1, 0.56, 1.7], ["speaker", 1, 0.56, 1.7], ["heads", 1, 0.46, 1.45]],

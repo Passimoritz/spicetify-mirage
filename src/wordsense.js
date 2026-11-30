@@ -12,8 +12,8 @@
 //    brauchen mehr Rückhalt als eindeutige („fireworks“, „tequila“)
 // Rein rechnend und deterministisch (testbar); läuft einmal je Song, nicht je Bild.
 import { lineMood } from "./mood.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const TOKEN = /[\p{L}\p{M}\p{N}'’]+/gu;
 const low = (s) => String(s || "").normalize("NFC").toLocaleLowerCase();
 // Satzzeichen trennen Teilsätze: eine Verneinung wirkt nicht über ein Komma hinweg („no, no – fire!“)

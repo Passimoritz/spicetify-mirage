@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Verspielter Stil: Regiebuch je Song */
 // Daten statt hundert CSS-Blöcken. Jede Inszenierung („Rezept“) beschreibt nur, wo ein Wort (oder ein Buchstabe)
 // WARTET, bevor es gesungen wird: Versatz, Drehung, Größe, Deckkraft, 3D-Kippen, Neigung, Drehpunkt. Gelandet wird
@@ -10,7 +11,6 @@
 // Wortbild-Spielarten) – so sieht jeder Song anders aus, und im Song teilen sich die Refrain-Zeilen ein Motiv.
 // Rein rechnend (kein DOM): getestet in tests/unit/lyricstyle.test.js.
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const r2 = (v) => Math.round(v * 100) / 100;
 // fester Zufall aus einem Text (0 … 1)
 export function hash01(s) {
@@ -355,7 +355,6 @@ const PT = {
   smoke: { w: 0.3, h: 0.3, br: "50%", c: "200 200 220", x: "0.2em", y: "-0.7em", s: 0.4, d: 2.2 },
   note: { w: 0.09, h: 0.09, br: "50%", c: "255 255 255", x: "0.3em", y: "-0.6em", s: 0.5, d: 1.2 },
 };
-export const PARTICLES = PT;
 const V = (n, d, q, pt) => ({ n, d, q: q || {}, pt });
 export const FX_VARIANTS = {
   flame: [V(), V("m-q-skew", 0.8, { k: "-5deg" }, "ember"), V("m-q-pulse", 0.7, { s: 1.1 }, "ember"), V("m-q-stretch", 0.9, { s: 0.94 })],

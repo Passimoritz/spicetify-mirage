@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Instrumente am Klang (Wahlfunktion) */
 // Ohne Credits weiß Mirage nicht, welche Instrumente spielen. Auf Wunsch (Einstellung „instrSound“, aus)
 // rät es zwei davon aus Spotifys Analyse – nur diese zwei, weil sie dort ein eigenes, recht eindeutiges Muster
@@ -13,7 +14,6 @@ const STEP = 0.25;
 const WIN = 6; // Sekunden: kürzer zählt nicht
 const HEARD = ["piano", "guitar"];
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 function pct(arr, q) {
   const s = Float32Array.from(arr).sort();
   return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : 0;

@@ -14,6 +14,7 @@
 // Objekte und kein Messen: Zahlen werden gerundet und nur bei Änderung geschrieben. immersive.js ruft frame() einmal
 // je Party-Bild (partyExtras) und off(), wenn Party endet. Getestet: tests/unit/genrelight.test.js.
 import { baseOf } from "./styles.js";
+import { clamp } from "./num.js";
 
 // Genre-Schlüssel (genres.js) → Lichtsprache; Verwandte (styles.js KIN) erben über baseOf
 const LANG = {
@@ -41,7 +42,6 @@ export function seaColor(pal, scene) {
 }
 
 const q2 = (v) => Math.round(v * 50) / 50;
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // host(): das Immersiv-Element; takeFlash(): Freigabe aus dem Blitz-Budget (party.takeFlash)
 export function createGenreLight({ host, takeFlash }) {

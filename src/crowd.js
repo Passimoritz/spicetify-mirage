@@ -5,8 +5,8 @@
 // WIE VIEL vom Teil des Songs: im Intro und im Break wiegen sie sich, in der Strophe grooven sie ohne zu springen,
 // im Aufbau klatschen sie mit und gehen in die Knie, im Refrain springt auch ein Pop-Publikum, beim Drop alle.
 import { kin } from "./styles.js";
+import { clamp } from "./num.js";
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Grundbewegung je Stil (alle weiteren Spielarten über ihren Verwandten, styles.js)
 const MOVES = {
   rave: "jump", trance: "wave", hardstyle: "jump", dnb: "jump", techno: "pump", house: "bounce",

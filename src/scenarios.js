@@ -1,3 +1,4 @@
+import { clamp } from "./num.js";
 /* ---------------------------------------------------------------- Szenarien (Party-Modus) */
 // Zwei Quellen lassen die Bühne reagieren – nicht nur das Wortbild über dem Cover (words.js):
 //  1. Wörter im Liedtext: singt jemand „fire“, zünden die Flammen am Bühnenrand; „rain“ legt einen blauen
@@ -19,7 +20,6 @@
 //     a cappella, Ruf-und-Antwort, erster Schlag, Outro – und je Höhepunkt ein Drop-Bild aus der Palette des Stils.
 // Hier steht nur die Entscheidung (rein rechnend, testbar); gezeichnet wird in stagefx.js / scenefx.js.
 
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // Familien der Bühnen-Antwort. cd = Abklingzeit (s) dieser Familie · dur = Dauer (s) · lite = auch bei „Leicht“
 // · la = günstige Schwester bei „Leicht“ ([Familie, Farbe?, Herkunft?]) · flash = blitzt (nur mit Blitzen an und
