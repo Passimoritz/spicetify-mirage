@@ -4407,6 +4407,9 @@ async function autoWindow(part, w, h) {
       sel: sel?.dataset.mode || "", tabs: im.querySelectorAll('.m-im-tablist [role="tab"]').length, list: im.querySelector(".m-im-tablist")?.getAttribute("role"),
       indOff: sel && ind ? Math.round(Math.abs(ind.getBoundingClientRect().left - sel.getBoundingClientRect().left)) : -1, title: __sp.now().title, i: __sp.now().i };
   })()`);
+  // der Balken gleitet zum gewählten Reiter – auf langsamen Rechnern (CI) dauert das länger als eine feste Pause:
+  // bis zu 3 s × SLOW warten, dass er ankommt, sonst den letzten Stand zurückgeben (der Fall meldet dann die Abweichung)
+  W.landed = () => until(async () => { const x = await W.im(); return x.indOff >= 0 && x.indOff <= 2 && x; }, 3000, "auto-view: Balken angekommen").catch(() => W.im());
   W.mode = (m, ms, what) => until(async () => { const s = await W.im(); return s && s.mode === m && s.sel === m && s; }, ms, what);
   return W;
 }
@@ -4426,8 +4429,7 @@ async function autoView() {
     let s = await W.mode("lyrics", 6000, "auto-view: zeitgenauer Liedtext → Ansicht Liedtext");
     ok(s.auto === "true" && s.av && /Liedtext/.test(s.label), "auto-view: „Auto“ ist an und nennt die Ansicht: " + JSON.stringify(s));
     ok(s.tabs === 6 && s.list === "tablist", "auto-view: sechs Reiter in der Reiterliste, „Auto“ gehört nicht dazu: " + JSON.stringify(s));
-    await wait(900);
-    s = await W.im();
+    s = await W.landed();
     ok(s.indOff >= 0 && s.indOff <= 2, "auto-view: der Balken sitzt auf dem gewählten Reiter: " + s.indOff + " px");
     await shot("auto-tabs-1000x700");
     // nächste Songs mit Text: bleibt; Song 3 hat keinen Text → Visualizer
@@ -4440,8 +4442,8 @@ async function autoView() {
     await W.js(`Spicetify.Player.next(); 1`);
     s = await W.mode("viz", 8000, "auto-view: Song ohne Liedtext → Visualizer");
     ok(s.i === 3 && s.auto === "true", "auto-view: der Song ohne Text ist Song 3: " + JSON.stringify(s));
-    await wait(900);
-    ok((await W.im()).indOff <= 2, "auto-view: Balken auf „Visualizer“");
+    s = await W.landed();
+    ok(s.indOff >= 0 && s.indOff <= 2, "auto-view: Balken auf „Visualizer“: " + s.indOff);
     // wieder ein Song mit Text: der Visualizer passt noch – erst beim zweiten in Folge zurück zum Liedtext
     await W.js(`Spicetify.Player.next(); 1`);
     await wait(2500);
@@ -4496,8 +4498,8 @@ async function autoView() {
     await W.mode("mix", 8000, "auto-view: breites Fenster mit Analyse → Mix");
     await shot("auto-tabs-1600x900");
     W.win.setContentSize(820, 620);
-    await wait(900);
-    s = await W.im();
+    await wait(300);
+    s = await W.landed();
     ok(s.indOff <= 2, "auto-view: Balken stimmt auch im kleinen Fenster: " + s.indOff);
     await shot("auto-tabs-820x620");
     ok(!W.errors.length, "auto-view: Fehler in der Konsole:\n  " + W.errors.slice(0, 5).join("\n  "));

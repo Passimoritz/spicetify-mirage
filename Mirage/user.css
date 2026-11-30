@@ -520,13 +520,12 @@ button[class*="chip--"][aria-checked="true"] {
 }
 
 /* Fortschrittsbalken: Lichtfaden mit Kometenkopf */
-/* Leitfarben gleiten (Anmeldung als Farbe: siehe @property --m-a) – nur auf wenigen kleinen Flächen.
-   Der Übergang sitzt an der Spur: Füllung und Griff darin erben die gleitende Farbe, Spotifys eigene
-   Übergänge an Füllung und Griff bleiben unberührt */
+/* 1.35: kein Übergang mehr auf den angemeldeten Leitfarben (transition: --m-a/--m-b/--m-c) – dieses Muster ließ den
+   Renderer bei Größenwechseln des Fensters abstürzen (tests/unit/regprop.test.js). Der schmale Faden wechselt die
+   Farbe beim Songwechsel in einem Schritt. */
 .x-progressBar-progressBarBg {
   border-radius: 99px !important;
   background: rgba(255, 255, 255, 0.1) !important;
-  transition: --m-a 0.9s var(--m-ease), --m-b 0.9s var(--m-ease), --m-c 0.9s var(--m-ease);
 }
 .playback-bar .x-progressBar-progressBarBg {
   height: 5px !important;
@@ -3607,7 +3606,7 @@ html[data-m-page="artist"] h2 {
     transform 0.2s var(--m-ease),
     box-shadow 0.2s var(--m-ease),
     filter 0.2s var(--m-ease),
-    --m-a 0.9s var(--m-ease) !important;
+    background-color 0.9s var(--m-ease) !important;
 }
 [data-encore-id="buttonPrimary"]:hover > span:first-child {
   filter: brightness(1.07);
@@ -3711,11 +3710,10 @@ html.mirage-calm [data-encore-id="buttonPrimary"] > span:first-child {
    (unlesbar). color-scheme sagt dem System, wie die Seite aussieht; die festen
    Farben darunter gelten für jede Auswahlliste in Spotify, egal unter welchem Namen.
    ========================================================================== */
-/* Leitfarben als echte Farben anmelden: dann können sie gleiten statt beim Songwechsel zu springen (color.js
-   schreibt sie einmal je Song). Gleiten tun sie nur, wo es eine eigene Übergangsregel gibt – Play-Knöpfe,
-   Fortschrittsbalken, Leuchten des Play-Knopfs in der Leiste (siehe „Leitfarben gleiten“). Überall sonst
-   wechseln sie wie bisher in einem Schritt: ein Übergang am ganzen Dokument kostete bei jedem Bild eine
-   Neuberechnung aller Elemente. Die -rgb-Tripel (für rgba(var(--m-a-rgb), x)) sind keine Farben und springen
+/* Leitfarben als echte Farben angemeldet (color.js schreibt sie einmal je Song). Seit 1.35 gleiten sie nirgends
+   mehr selbst (transition auf angemeldeten Variablen ließ den Renderer bei Größenwechseln abstürzen,
+   tests/unit/regprop.test.js); wo ein weicher Wechsel zählt, gleitet die fertige Farbe (Play-Knöpfe:
+   background-color). Ein Übergang am ganzen Dokument kostete ohnehin bei jedem Bild eine Neuberechnung aller Elemente. Die -rgb-Tripel (für rgba(var(--m-a-rgb), x)) sind keine Farben und springen
    weiter; wo es zählt, nehmen die Regeln darum color-mix() mit der Farbe selbst. */
 @property --m-a {
   syntax: "<color>";

@@ -19,13 +19,14 @@ assert.ok(reg.size >= 3, "angemeldete Variablen gefunden: " + [...reg]);
 // Regeln mit Selektor und Block (verschachtelte @media-Blöcke: der innere Selektor zählt)
 const bad = [];
 for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  // (seit 1.35 im ganzen Stylesheet: dasselbe Muster saß auch an Spotifys Fortschrittsbalken und Play-Knöpfen –
+  // Größenwechsel des Fensters gibt es dort genauso)
   const sel = m[1].trim(), body = m[2];
-  if (!/#mirage-immersive/.test(sel)) continue;
   for (const d of body.matchAll(/(?:^|;)\s*transition(?:-property)?\s*:([^;]*)/g)) {
     for (const p of reg) if (new RegExp(`(^|[\\s,])${p}(?![\\w-])`).test(d[1])) bad.push(`${sel.replace(/\s+/g, " ")}: transition ${p}`);
   }
 }
-assert.deepStrictEqual(bad, [], "Übergang auf angemeldeter Variable im Immersiv-Modus:\n  " + bad.join("\n  "));
+assert.deepStrictEqual(bad, [], "Übergang auf angemeldeter Variable:\n  " + bad.join("\n  "));
 
 // die beiden Stellen von damals: die Farbfläche gleitet als background-color, der Schein der Leiste ohne Übergang
 const flash = css.match(/#mirage-immersive \.m-im-flash \{([^}]*)\}/)[1];
@@ -34,4 +35,4 @@ assert.match(flash, /background-color:\s*var\(--m-fc/, "Farbfläche: Farbe aus -
 assert.ok(!reg.has("--m-fc"), "--m-fc ist nicht mehr angemeldet (braucht es ohne Übergang nicht)");
 assert.ok(!/\.m-sparse \.m-im-bar\s*\{[^}]*transition/.test(css), "ruhige Cover-Ansicht: kein Übergang am Schein der Leiste");
 
-console.log("regprop: ok –", reg.size, "angemeldete Variablen, keine gleitet im Immersiv-Modus");
+console.log("regprop: ok –", reg.size, "angemeldete Variablen, keine gleitet");
