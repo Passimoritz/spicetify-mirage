@@ -10834,8 +10834,8 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
     --adn: m-adx-dark;
     --add: 1.4s;
   }
-  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-censor {
-    --adn: m-adx-censor;
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-curse {
+    --adn: m-adx-curse;
     --add: 1.5s;
   }
   /* Schuss: eine feine Lichtspur fährt einmal durchs Wort */
@@ -10867,24 +10867,10 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
     opacity: 0;
     animation: m-adx-streak 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
   }
-  /* Fluchwort: dünne Linie in der Farbe des Worts unter dem Unschärfe-Zensor */
-  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-censor::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 52%;
-    height: 1px;
-    background: linear-gradient(90deg, rgb(var(--pkc, 255 255 255) / 0), rgb(var(--pkc, 255 255 255) / 0.85), rgb(var(--pkc, 255 255 255) / 0));
-    transform-origin: center;
-    pointer-events: none;
-    opacity: 0;
-    animation: m-adx-streak 1.4s ease-in-out both;
-  }
 }
-/* ruhig oder weniger Bewegung: der Zensor bleibt – als ruhige Unschärfe ohne Bewegung */
-html:is(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-censor {
-  filter: blur(0.08em);
+/* Fluchwort (1.35, Wunsch: nicht zensieren): steht unzensiert und glüht heiß auf – ruhig oder ohne Blitze nur die Farbe */
+html:is(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-curse {
+  filter: drop-shadow(0 0 0.18em rgb(255 40 50 / 0.6));
 }
 @keyframes m-adx-recoil {
   0%,
@@ -10997,23 +10983,26 @@ html:is(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful
     filter: drop-shadow(0 0 0.2em rgb(200 20 30 / 0.7));
   }
 }
-@keyframes m-adx-censor {
+/* Fluchwort: kurzer heißer Stoß – Wort leicht nach vorn, weiß-rotes Glühen, kurzes Nachzittern, dann ruhig */
+@keyframes m-adx-curse {
   0%,
   100% {
     transform: none;
     filter: none;
   }
-  12% {
-    transform: translateX(0.02em);
-    filter: blur(0.1em);
+  10% {
+    transform: translateY(-0.03em) scale(1.06);
+    filter: drop-shadow(0 0 0.12em rgb(255 255 255 / 0.9)) drop-shadow(0 0 0.32em rgb(255 40 50 / 0.85));
   }
-  20% {
-    transform: translateX(-0.015em);
-    filter: blur(0.13em);
+  22% {
+    transform: translateX(0.02em) scale(1.03);
   }
-  70% {
+  32% {
+    transform: translateX(-0.015em) scale(1.02);
+  }
+  60% {
     transform: none;
-    filter: blur(0.11em);
+    filter: drop-shadow(0 0 0.22em rgb(255 40 50 / 0.55));
   }
 }
 @keyframes m-adx-streak {

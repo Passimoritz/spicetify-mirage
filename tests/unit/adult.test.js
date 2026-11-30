@@ -55,7 +55,27 @@ one("we got drunk", "drink");
 one("cash rain", "money");
 assert.deepStrictEqual(cats("racks on racks"), ["money", "money"]);
 one("devil in a red dress", "devil");
-one("what the fuck", "censor");
+one("what the fuck", "curse");
+// 1.35 (Wunsch: nicht zensieren, auch Zensiertes erkennen): Masken gegen die Wörterbücher, Fluch und Sex gehen vor
+one("what the f**k", "curse");
+one("f*ck it", "curse");
+one("you b***h", "curse");
+one("sh!t", "curse");
+one("motherf***er", "curse");
+one("****", "curse");
+one("[censored]", "curse");
+one("s*x on the beach", "sex");
+one("p***y", "sex");
+none("$100 bills");
+none("#blessed");
+// explizit: Einzelwörter und Wendungen (Treffer auf dem Verb)
+assert.deepStrictEqual(adultHits("suck my cock", ["en"], "en").map((h) => h.c + ":" + h.raw), ["sex:suck", "sex:cock"]);
+for (const t of ["ride it", "bend over", "lick it", "give me head", "fuck me all night", "nice booty", "she twerking"]) assert.ok(cats(t).includes("sex"), t);
+// Beleidigung bleibt Fluch, Einladung ist Sex
+one("fuck you", "curse");
+one("Fick mich", "sex", ["en", "de"], "de");
+one("du Arschloch", "curse", ["en", "de"], "de");
+assert.ok(cats("lutsch meinen Schwanz", ["en", "de"], "de").every((c) => c === "sex"));
 // englische Endungen
 one("bombs", "boom");
 one("kissed", "kiss");

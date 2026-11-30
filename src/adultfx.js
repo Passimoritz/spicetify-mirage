@@ -30,10 +30,10 @@ const hash = (a, b) => {
 };
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
-// Dauer je Art (s nach dem Wort); Fluchwörter und Blut: kein Bild (nur Liedtext bzw. gar nichts)
-const DUR = { gun: 1.2, rapid: 1.7, boom: 2.4, knife: 1, fight: 0.9, police: 3.4, death: 3, sex: 3.2, kiss: 2.6, smoke: 4.2, drink: 2.4, money: 3.4, devil: 3 };
+// Dauer je Art (s nach dem Wort); Blut: kein Bild. Fluchwörter: ein kurzer, heißer Lichtstoß (keine Zensur)
+const DUR = { gun: 1.2, rapid: 1.7, boom: 2.4, knife: 1, fight: 0.9, curse: 0.8, police: 3.4, death: 3, sex: 3.2, kiss: 2.6, smoke: 4.2, drink: 2.4, money: 3.4, devil: 3 };
 // Bewegung des Worts im verspielten Liedtext (user.css: is-adx-<art>)
-const WORD = { gun: "gun", rapid: "rapid", boom: "boom", knife: "slash", fight: "punch", police: "siren", death: "dark", sex: "heat", kiss: "heat", censor: "censor", smoke: "haze", drink: "fizz", money: "gold", devil: "dark" };
+const WORD = { gun: "gun", rapid: "rapid", boom: "boom", knife: "slash", fight: "punch", police: "siren", death: "dark", sex: "heat", kiss: "heat", curse: "curse", smoke: "haze", drink: "fizz", money: "gold", devil: "dark" };
 // starke Bilder: nur eins zugleich (ein neues blendet das alte rasch aus)
 const STRONG = new Set(["gun", "rapid", "boom", "police", "death", "devil", "sex", "knife", "fight"]);
 const RED = [255, 30, 50], BLUE = [40, 90, 255], GOLD = [255, 196, 80], AMBER = [255, 160, 60], MAGENTA = [235, 20, 110], WARM = [255, 214, 160];
@@ -403,6 +403,10 @@ function createAdultFx({ host } = {}) {
       case "fight":
         f.g1 = tinted("glow", mix(P(0), WARM, 0.4));
         break;
+      case "curse":
+        // heiß: rot-weißer Kern statt der Bühnenfarbe
+        f.g1 = tinted("glow", mix(RED, WARM, 0.35));
+        break;
     }
     seedParticles(f, st);
     live = true;
@@ -728,12 +732,12 @@ function createAdultFx({ host } = {}) {
         ctx.drawImage(f.g1, hx - r, hy - r, r * 2, r * 2);
         return;
       }
-      case "fight": {
-        // Aufprall: ein kurzer Lichtpuls mit feinem Ring, kleiner Kamera-Stoß
+      case "fight": case "curse": {
+        // Aufprall (Kampf) bzw. Fluch: ein kurzer Lichtpuls mit feinem Ring, kleiner Kamera-Stoß
         if (t < 0) return;
         if (!(f.fired & 1)) {
           f.fired |= 1;
-          kick(4, now);
+          kick(f.c === "curse" ? 3 : 4, now);
         }
         const q = clamp(t / 0.5, 0, 1), r = f.s * (0.06 + 0.16 * easeOut(q));
         ctx.globalAlpha = (1 - q) * 0.7;

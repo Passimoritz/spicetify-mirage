@@ -7,7 +7,7 @@
 // („machine gun“, „make love“) und Redewendungen, die nichts bedeuten („shoot your shot“, „killing it“, „the bomb“).
 
 // Kategorien (Reihenfolge = Wichtigkeit, wenn sich zwei Treffer überdecken)
-export const ADULT_CATS = ["rapid", "gun", "boom", "knife", "fight", "police", "blood", "death", "sex", "kiss", "censor", "smoke", "drink", "money", "devil"];
+export const ADULT_CATS = ["rapid", "gun", "boom", "knife", "fight", "police", "blood", "death", "sex", "kiss", "curse", "smoke", "drink", "money", "devil"];
 
 // je Sprache und Kategorie: Wörter (ohne Akzente, klein, ß → ss). Ein „!“ am Ende: nur, wenn der Song englisch ist
 // (sonst ein anderes Wort: „die“ ist im Deutschen ein Artikel)
@@ -21,9 +21,9 @@ const W = {
     police: "police cops cop popo feds sirens siren sheriff swat handcuffs cuffs cuffed",
     blood: "blood bloody bleed bleeding bled",
     death: "kill kills killed killing killin killer killers murder murdered murderer die! dies! died dying dead deadly death grave graves skull skulls coffin homicide",
-    sex: "sex sexy sexual naked nude freaky horny lust seduce seduction lingerie stripper strippers kinky",
+    sex: "sex sexy sexual naked nude nudes freaky horny lust seduce seduction lingerie stripper strippers kinky cock cocks dick dicks pussy pussies blowjob blowjobs deepthroat cum cumming orgasm orgasms tits titties boobs booty ass thick thot thots hoe hoes porn porno xxx nsfw anal twerk twerking doggy doggystyle sexting moan moaning naughty threesome condom condoms",
     kiss: "kiss kisses kissing kissed lips lipstick smooch",
-    censor: "fuck fucking fuckin fucked motherfucker motherfuckers shit shitty bitch bitches pussy dick whore",
+    curse: "fuck fucking fuckin fucked fucks motherfucker motherfuckers shit shitty bullshit bitch bitches whore asshole bastard damn goddamn cunt slut sluts",
     smoke: "weed blunt blunts joint joints spliff kush ganja marijuana stoned smoke smoking smokin cocaine drugs",
     drink: "drunk drink drinks drinking liquor alcohol whiskey whisky tequila vodka henny hennessy champagne cognac rum! gin beer wine cheers sippin sipping tipsy wasted bottles",
     money: "money cash racks guap dollars dollar bucks benjamins bankroll bling millionaire billionaire millions",
@@ -38,9 +38,9 @@ const W = {
     police: "polizei bullen sirene sirenen blaulicht handschellen razzia",
     blood: "blut blutig bluten blutet",
     death: "tot tote toten tod toten totet sterben stirbt starb mord morder totenkopf umbringen",
-    sex: "sex sexy nackt lust verfuhren dessous stohnen bumsen",
+    sex: "sex sexy nackt lust verfuhren dessous stohnen bumsen ficken fick fickt schwanz schwanze muschi titten arsch poppen vogeln blasen lutschen lutsch porno nutte nutten dreier",
     kiss: "kuss kusse kussen lippen lippenstift",
-    censor: "fick ficken scheisse scheiss hure fotze schlampe wichser",
+    curse: "scheisse scheiss hure huren fotze schlampe wichser arschloch hurensohn verdammt",
     smoke: "kiffen kiff gras joint rauchen rauch drogen koks",
     drink: "betrunken besoffen saufen trinken schnaps wodka bier wein sekt prost",
     money: "geld kohle knete scheine batzen euros millionar millionen para",
@@ -55,9 +55,9 @@ const W = {
     police: "policia policias patrulla sirena sirenas",
     blood: "sangre sangrar sangra",
     death: "muerte muerto muertos morir muere matar mato asesino calavera tumba",
-    sex: "sexo sexy desnudo desnuda desnudos perreo deseo lujuria",
+    sex: "sexo sexy desnudo desnuda desnudos perreo perrear deseo lujuria polla verga cono tetas culo chupar chupamela mamar mamada follar porno cachondo cachonda",
     kiss: "beso besos besar besame labios",
-    censor: "puta puto mierda joder cabron pendejo chingar verga perra",
+    curse: "puta puto mierda joder cabron pendejo chingar perra hijueputa malparido",
     smoke: "mota porro porros fumar humo marihuana hierba droga drogas",
     drink: "borracho borracha beber trago tragos copas cerveza vino salud chupito chupitos tequila",
     money: "dinero plata billete billetes pesos dolares millonario millones efectivo",
@@ -72,9 +72,9 @@ const W = {
     police: "police flic flics keufs keuf sirene sirenes menottes",
     blood: "saigner saigne sanglant",
     death: "mort morts mourir meurt tuer tue meurtre tueur tombe",
-    sex: "sexe sexy nue desir luxure baiser coquine",
+    sex: "sexe sexy nue desir luxure baiser coquine bite chatte seins cul sucer suce branler porno levrette",
     kiss: "bisou bisous embrasse embrasser levres",
-    censor: "putain merde salope pute connard nique niquer",
+    curse: "putain merde salope pute connard nique niquer encule batard",
     smoke: "beuh weed joint petard fumer fume fumee drogue spliff",
     drink: "bourre boire verre verres biere vin sante champagne ivre",
     money: "argent fric oseille billets thune monnaie biff liasse millions millionnaire",
@@ -89,9 +89,9 @@ const W = {
     police: "policia viatura sirene algemas",
     blood: "sangue sangrar sangra sangrando",
     death: "morte morto morrer morreu matar mata matou assassino caveira tumulo",
-    sex: "sexo sexy nua pelada desejo tesao safada safado transar",
+    sex: "sexo sexy nua pelada desejo tesao safada safado transar pau pica buceta peitos bunda chupar mamar porno putaria",
     kiss: "beijo beijos beijar labios",
-    censor: "porra merda caralho puta foda foder vadia",
+    curse: "porra merda caralho puta foda foder vadia",
     smoke: "maconha baseado fumaca fumar erva droga drogas beck",
     drink: "bebado bebada beber bebida cerveja vinho cachaca saude copo dose",
     money: "dinheiro grana milhao milhoes",
@@ -106,9 +106,9 @@ const W = {
     police: "polizia sbirri sirena sirene manette carabinieri",
     blood: "sangue sanguinare sanguina",
     death: "morte morto morire muore uccidere uccide ucciso assassino teschio tomba",
-    sex: "sesso sexy nuda nudo desiderio lussuria",
+    sex: "sesso sexy nuda nudo desiderio lussuria figa tette culo succhiare pompino scopare porno",
     kiss: "bacio baci baciare labbra",
-    censor: "cazzo merda puttana vaffanculo stronzo fanculo",
+    curse: "cazzo merda puttana vaffanculo stronzo fanculo",
     smoke: "erba canna spinello fumo fumare droga",
     drink: "ubriaco ubriaca bere bevo birra vino brindisi sbronzo",
     money: "soldi denaro contanti grana milioni milionario banconote",
@@ -143,6 +143,15 @@ const PHRASES = [
   [/\bak[- ]?47s?\b/gu, "rapid"],
   [/\bcuerno de chivo\b/gu, "rapid"],
   [/\bmake (?:sweet )?love\b/gu, "sex"],
+  [/\bsuck(?:s|ing|in'?)? (?:my|your|his|her|it|on|this|that)\b/gu, "sex", 1],
+  [/\bgive (?:me |you |him |her )?head\b/gu, "sex"],
+  [/\bride (?:it|me|my|that|this|on)\b/gu, "sex", 1],
+  [/\bbend (?:it )?over\b/gu, "sex", 1],
+  [/\bgrind(?:s|ing|in'?)? on\b/gu, "sex", 1],
+  [/\blick(?:s|ing|in'?)? (?:it|my|your|me|that)\b/gu, "sex", 1],
+  [/\b(?:fuck|fuckin'?|fucking) (?:me|her|him|you good|you right|all night)\b/gu, "sex", 1],
+  [/\bfick (?:mich|dich|sie)\b/gu, "sex", 1],
+  [/\bblas (?:mir|ihn)\b/gu, "sex"],
   [/\bmaking love\b/gu, "sex"],
   [/\bfaire l'amour\b/gu, "sex"],
   [/\bhacer el amor\b/gu, "sex"],
@@ -265,7 +274,47 @@ export function adultHits(text, langs = ["en"], main = langs[langs.length - 1]) 
       out.push({ c, at, len: one.length, raw: s.slice(at, at + one.length) });
     }
   }
+  const masked = maskedHits(s, lo, langs);
+  if (masked.length) {
+    for (let i = out.length - 1; i >= 0; i--) if (masked.some((k) => out[i].at < k.at + k.len && out[i].at + out[i].len > k.at)) out.splice(i, 1);
+    out.push(...masked);
+  }
   return out.sort((a, b) => a.at - b.at);
+}
+
+// Schon zensierte Wörter („f**k“, „f*ck“, „sh*t“, „b***h“, „s*x“, „****“, „motherf***er“, „[censored]“, „bleep“):
+// sichtbare Buchstaben bleiben, jedes Maskenzeichen steht für genau einen Buchstaben – passt ein Wort gleicher Länge aus
+// den Wörterbüchern, gilt dessen Kategorie (s*x → sex, f**k → curse); sonst ist es ein Fluch (ganz maskiert: „****“)
+const MASKED = /(?<![\p{L}\p{N}*#@$%])([\p{L}]{0,10}[*#@$%_]+[\p{L}*#@$%_]{0,10}|[\p{L}]+!+[\p{L}]+)(?![\p{L}\p{N}*#@$%])/gu;
+const BLEEP = /\[(?:censored|bleep|explicit)\]|\((?:censored|bleep)\)|\bbleep(?:ed|ing)?\b/gu;
+function maskedHits(s, lo, langs) {
+  const out = [];
+  for (const m of s.matchAll(MASKED)) {
+    const raw = m[1];
+    if (raw.length < 2 || !/[*#@$%_!]/.test(raw)) continue;
+    // nur echte Masken: kein „$100“, kein „#hashtag“, kein „@name“
+    if (/^[#@$]\p{L}+$/u.test(raw)) continue;
+    const w = fold(low(raw)).replace(/!/g, "*");
+    let c = null;
+    if (/\p{L}/u.test(w)) {
+      const re = new RegExp("^" + w.replace(/[*#@$%_]/g, ".") + "$", "u");
+      for (const lang of langs) {
+        // mehrdeutige Masken („sh!t“ passt auf shit und shot): Fluch und Sex gehen vor
+        for (const [word, cat] of DICT[lang] || []) {
+          if (word.length !== w.length || !re.test(word)) continue;
+          if (cat === "curse" || cat === "sex") {
+            c = cat;
+            break;
+          }
+          c ||= cat;
+        }
+        if (c === "curse" || c === "sex") break;
+      }
+    }
+    out.push({ c: c || "curse", at: m.index, len: raw.length, raw });
+  }
+  for (const m of lo.matchAll(BLEEP)) out.push({ c: "curse", at: m.index, len: m[0].length, raw: s.slice(m.index, m.index + m[0].length) });
+  return out;
 }
 
 // alle Zeilen eines Songs: je Zeile die Treffer (leer = nichts)
