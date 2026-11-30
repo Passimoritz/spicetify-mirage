@@ -3089,7 +3089,9 @@ async function playfulLyrics() {
       ok(on.cues > 0 && on.pl > 0 && on.exits > 0, "playful umschalten: vorher bewegt " + JSON.stringify(on));
       const t0 = Date.now();
       const flash = await setKey("noFlash", true);
-      const still = await until(async () => { const x = await live(); return !x.letters && !x.cues && !x.pl && !x.exits && x; }, 3000, "playful: „Keine Blitze“ stellt den Stil nicht sofort still");
+      let lastLive = null;
+      const still = await until(async () => { const x = (lastLive = await live()); return !x.letters && !x.cues && !x.pl && !x.exits && x; }, 3000, "playful: „Keine Blitze“ stellt den Stil nicht sofort still")
+        .catch((e) => { throw new Error(e.message + " – zuletzt: " + JSON.stringify(lastLive)); });
       const dt = Date.now() - t0;
       ok(still.keep === 1, "playful: „Keine Blitze“ lädt den Liedtext neu statt ihn neu zu malen");
       await setKey("noFlash", flash);
