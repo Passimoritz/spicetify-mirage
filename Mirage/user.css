@@ -6352,6 +6352,40 @@ html:not(.mirage-playing) #mirage-immersive .m-jam-p {
   transform: none;
   line-height: 1.25;
 }
+/* === 1.35 Party ohne Liedtext, verspielt (Issue #4) === */
+/* Ohne Liedtext bleibt unter dem Cover viel leerer Raum, der Titelblock war so klein wie neben einem Text. Mit dem
+   verspielten Stil wird er zur Hauptsache: größerer Titel (bis zwei Zeilen), Interpret und Knöpfe größer, deutlicher
+   sichtbar. Er pulst und pendelt schon mit dem Cover (scale/rotate, immersive.js) – kein eigener Effekt nötig. */
+#mirage-immersive[data-mode="party"].is-nolyr.m-play .m-im-meta {
+  width: min(900px, 86vw);
+  margin-top: 4vh;
+}
+#mirage-immersive[data-mode="party"].is-nolyr.m-play .m-im-meta > * {
+  opacity: 0.9;
+}
+#mirage-immersive[data-mode="party"].is-nolyr.m-play .m-im-title {
+  font-size: clamp(30px, 3.6vw, 60px);
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  -webkit-line-clamp: 2;
+  text-shadow: 0 0 28px rgba(var(--m-a-rgb), 0.55);
+}
+#mirage-immersive[data-mode="party"].is-nolyr.m-play .m-im-artist {
+  font-size: clamp(16px, 1.5vw, 24px);
+}
+#mirage-immersive[data-mode="party"].is-nolyr.m-play .m-im-kicker {
+  font-size: clamp(11px, 0.85vw, 14px);
+}
+#mirage-immersive[data-mode="party"].is-nolyr.m-play .m-im-controls {
+  zoom: 1.3;
+}
+/* kleine Fenster: die Knöpfe nur wenig größer, sonst rücken sie ins Publikum */
+@media (max-width: 1000px), (max-height: 700px) {
+  #mirage-immersive[data-mode="party"].is-nolyr.m-play .m-im-controls {
+    zoom: 1.1;
+  }
+}
+/* === end === */
 /* Ruhe-Modus: der Titelblock rückt um --m-idle-shift nach unten, die Liedtext-Fläche sonst nur halb so weit. Ohne
    Liedtext steht sie UNTER dem Titel – sie muss mitwandern, sonst schiebt sich der Titel über „Lädt …“ */
 #mirage-immersive[data-mode="party"].is-nolyr.is-idle .m-im-lyrics {

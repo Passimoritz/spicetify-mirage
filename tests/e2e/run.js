@@ -4039,6 +4039,54 @@ async function partyUnsynced() {
   }
 }
 CASES.push(["party-unsynced", partyUnsynced]);
+// [1.35, Issue #4] Party ohne Liedtext mit verspieltem Stil: der Titelblock wird groß (Titel, Interpret, Knöpfe),
+// ohne sich zu überlappen oder aus dem Fenster zu ragen; ohne verspielten Stil bleibt er wie bisher.
+async function partyNolyrPlay() {
+  if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  await toMode("party");
+  await T.js(`__sp.resetArtists(); 1`);
+  // Song 3 hat keinen Liedtext (fake-spotify.js noLyrics)
+  for (let k = 0; k < 8 && (await T.js(`__sp.now().i`)) !== 3; k++) {
+    await T.js(`Spicetify.Player.next(); 1`);
+    await wait(400);
+  }
+  await until(() => T.js(`__sp.now().i === 3`), 3000, "nolyr: Song 3");
+  await until(() => T.js(`document.getElementById("mirage-immersive").classList.contains("is-nolyr")`), 8000, "nolyr: Layout ohne Liedtext");
+  const playOn = () => T.js(`document.getElementById("mirage-immersive").classList.contains("m-play")`);
+  const setPlay = async (on) => {
+    if ((await playOn()) === on) return;
+    await T.js(`__menu.brightness(); 1`);
+    await until(() => T.js(`!!document.querySelector('.mirage-settings input[data-key="lyrPlayful"]')`), 3000, "nolyr: Schalter verspielt");
+    await T.js(`document.querySelector('.mirage-settings input[data-key="lyrPlayful"]').click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
+    // (der Schalter lädt den Liedtext neu – erst dann steht die Klasse)
+    await until(async () => (await playOn()) === on, 4000, "nolyr: verspielt " + on);
+  };
+  const m = () => T.js(`(async () => {
+    await new Promise((r) => setTimeout(r, 1200)); // Übergänge abwarten
+    const im = document.getElementById("mirage-immersive"), r = (s) => im.querySelector(s).getBoundingClientRect();
+    const ti = r(".m-im-title"), ar = r(".m-im-artist"), co = r(".m-im-controls"), cv = r(".m-im-cover-wrap");
+    const over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+    return { font: parseFloat(getComputedStyle(im.querySelector(".m-im-title")).fontSize), ctl: Math.round(co.height),
+      inWin: [ti, ar, co].every((x) => x.left >= -1 && x.right <= innerWidth + 1 && x.top >= -1 && x.bottom <= innerHeight + 1),
+      hits: [over(ti, co), over(ar, co), over(ti, cv), over(co, cv)].map(Number).join("") };
+  })()`);
+  const sizes = [[1600, 900], [820, 620]];
+  try {
+    for (const [w, h] of sizes) {
+      T.win.setContentSize(w, h);
+      await setPlay(false);
+      const off = await m();
+      await setPlay(true);
+      const on = await m();
+      ok(on.font >= off.font * 1.35 && on.ctl > off.ctl, `nolyr ${w}×${h}: verspielt ist der Titelblock größer: ${JSON.stringify([off, on])}`);
+      ok(on.inWin && on.hits === "0000", `nolyr ${w}×${h}: groß, aber im Fenster und ohne Überlappung: ${JSON.stringify(on)}`);
+      if (SHOTS) (fs.mkdirSync(SHOTS, { recursive: true }), await T.shot(path.join(SHOTS, `party-nolyr-play-${w}x${h}.png`)));
+    }
+  } finally {
+    if (!T.gone) T.win.setContentSize(1280, 800);
+  }
+}
+CASES.push(["party-nolyr-play", partyNolyrPlay]);
 
 // Hintergrundgesang „(hey)“ unter der Zeile: bleibt in EINER Zeile (Karaoke-Wörter dürfen ihre Breite nicht
 // kleinrechnen – negative waagrechte Ränder ließen „)“ in eine eigene Zeile brechen) – in Party, Liedtext,

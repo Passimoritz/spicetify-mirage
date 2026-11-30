@@ -1793,6 +1793,8 @@ Probe-FX: ${pfx}`;
     // zeitgenauer Text, darf der Wächter wie sonst einmal zurück.
     const hide = el.dataset.mode === "party" && !cfg.partyUnsynced && hasText(got) && !got.synced;
     el.classList.toggle("is-lyrhide", hide);
+    // Issue #4: verspielter Stil an – ohne Liedtext wird der Titelblock in Party groß (user.css „m-play“)
+    el.classList.toggle("m-play", !!cfg.lyrPlayful);
     setNoLyr(lyrGate.next(uri, hide ? null : got, el.classList.contains("is-nolyr")));
   }
   // Ansicht gewechselt (oder Einstellung umgelegt): ausgeblendeter Text ohne Takt gilt nur in Party
@@ -2046,6 +2048,7 @@ Probe-FX: ${pfx}`;
   // einzelnen Wörtern neu aufgebaut (derselbe Text, kein neues Laden). → neuer Zustand
   function togglePlayful() {
     cfg.lyrPlayful = !cfg.lyrPlayful;
+    el?.classList.toggle("m-play", cfg.lyrPlayful);
     // 1.35: von Hand eingeschaltet bei einem Song, den „nur wo er glänzt“ ausließe: der Wunsch geht vor (ab jetzt jeder Song)
     if (cfg.lyrPlayful && lyr?.synced && !playWanted()) cfg.lyrPlayWhen = "always";
     save();
