@@ -375,7 +375,8 @@
         if (m) {
           if (SPECIAL.fast.uri.endsWith(m[1])) return { lyrics: { syncType: "LINE_SYNCED", lines: fastLines(), language: "en" } };
           // Song mit Zeilen, die ein Test vorher setzt (window.__e2eLyrics: [{ startTimeMs, words }])
-          if (SPECIAL.words.uri.endsWith(m[1])) return { lyrics: { syncType: "LINE_SYNCED", lines: window.__e2eLyrics || [], language: "en" } };
+          // (window.__e2eUnsynced: derselbe Text ohne Zeitangaben – wie bei Spotify „UNSYNCED“, alle startTimeMs „0“)
+          if (SPECIAL.words.uri.endsWith(m[1])) return { lyrics: window.__e2eUnsynced ? { syncType: "UNSYNCED", lines: (window.__e2eLyrics || []).map((l) => ({ ...l, startTimeMs: "0" })), language: "en" } : { syncType: "LINE_SYNCED", lines: window.__e2eLyrics || [], language: "en" } };
           const i = tracks.findIndex((x) => x.uri.endsWith(m[1]));
           if (i < 0 || noLyrics(i)) throw new Error("404");
           return { lyrics: { syncType: "LINE_SYNCED", lines: lyricLines(i), language: "en" } };

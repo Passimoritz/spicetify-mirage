@@ -1053,6 +1053,7 @@ function render(box) {
       toggle("partyDJ", () => {}),
       toggle("partyHype", () => immersive.reloadLyrics()),
       toggle("partyWords", () => immersive.reloadLyrics()),
+      toggle("partyUnsynced", () => immersive.reloadLyrics()),
       field(t("partyExplicit"), t("partyExplicitHint"), seg(["on", "soft", "off"].map((k) => [k, t("partyExplicit_" + k)]), cfg.partyExplicit || "on", (k) => {
         cfg.partyExplicit = k;
         save();

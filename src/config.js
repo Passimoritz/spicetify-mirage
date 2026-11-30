@@ -149,6 +149,8 @@ const DEFAULTS = {
   partyHype: true,
   // Wortbilder: gesungene Begriffe bekommen ein passendes Bild (Flammen bei „fire“, Regen bei „Regen“ …)
   partyWords: true,
+  // 1.35: Liedtext ohne Zeitangaben (läuft nicht im Takt mit) auch in Party zeigen – Standard aus (immersive.js noLyrFor)
+  partyUnsynced: false,
   // Derbe Wörter im Liedtext (sex, bitch, Scheiße …): nie als Text, nur Licht – "on" | "soft" (nur Farbe) | "off"
   partyExplicit: "on",
   // Show-Momente: Bodennebel, Drohnen-Lichtshow, Hände hoch im Refrain, Blitzlicht-Gewitter

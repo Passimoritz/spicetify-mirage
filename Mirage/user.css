@@ -6336,6 +6336,13 @@ html:not(.mirage-playing) #mirage-immersive .m-jam-p {
    ragte aus der Liedtext-Fläche (overflow: hidden) und wurde abgeschnitten. Etwas Abstand zu den Knöpfen darüber. */
 /* ohne Zeilen gibt es nichts zu rollen: eine übrig gebliebene Rollposition des vorigen Texts darf „Lädt …“ nicht
    aus der Zeile schieben */
+/* === 1.35 Liedtext ohne Takt in Party === */
+/* Text ohne Zeitangaben ist in Party ausgeblendet (cfg.partyUnsynced aus): Layout wie ohne Liedtext (immersive.js
+   noLyrFor), die Zeilen selbst bleiben unsichtbar – nur die schmale Zeile für „Lädt …“ des nächsten Songs bleibt */
+#mirage-immersive[data-mode="party"].is-lyrhide .m-im-lyrics-inner {
+  visibility: hidden;
+}
+/* === end === */
 #mirage-immersive[data-mode="party"].is-nolyr .m-im-lyrics-inner {
   width: 100%;
   transform: none !important;

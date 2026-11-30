@@ -4001,6 +4001,42 @@ async function partyLoadingNote() {
   }
 }
 CASES.push(["party-loading-note", partyLoadingNote]);
+// [1.35] Liedtext ohne Zeitangaben läuft nicht mit der Musik: in Party standardmäßig ausgeblendet (Layout wie ohne
+// Liedtext), in der Liedtext-Ansicht weiter zu lesen; die Einstellung „Liedtext ohne Takt in Party zeigen“ holt ihn zurück.
+async function partyUnsynced() {
+  if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  const st = () => T.js(`(() => {
+    const im = document.getElementById("mirage-immersive"), box = im.querySelector(".m-im-lyrics"), inner = box.querySelector(".m-im-lyrics-inner");
+    return { mode: im.dataset.mode, unsynced: box.classList.contains("is-unsynced"), hide: im.classList.contains("is-lyrhide"), nolyr: im.classList.contains("is-nolyr"),
+      shown: getComputedStyle(inner).visibility !== "hidden" && inner.querySelectorAll(".m-im-line").length > 0 };
+  })()`);
+  const lines = Array.from({ length: 12 }, (_, i) => ({ startTimeMs: String(4000 + i * 3000), words: ["Walking down the empty road", "Lights are fading one by one", "Hold on to the night"][i % 3] }));
+  try {
+    await toMode("lyrics");
+    await T.js(`window.__e2eLyrics = ${JSON.stringify(lines)}; window.__e2eUnsynced = true; __sp.playSpecial("words"); 1`);
+    let s = await until(async () => { const x = await st(); return x.unsynced && x; }, 6000, "unsynced: Text ohne Takt geladen");
+    ok(s.shown && !s.hide, "unsynced: in der Liedtext-Ansicht zu lesen: " + JSON.stringify(s));
+    await toMode("party");
+    s = await until(async () => { const x = await st(); return x.hide && x.nolyr && x; }, 3000, "unsynced: in Party ausgeblendet").catch(st);
+    ok(s.hide && s.nolyr && !s.shown, "unsynced: Party zeigt den Text ohne Takt nicht (Layout ohne Liedtext): " + JSON.stringify(s));
+    // Einstellung an: wieder sichtbar
+    await T.js(`__menu.brightness(); 1`);
+    await until(() => T.js(`!!document.querySelector('.mirage-settings input[data-key="partyUnsynced"]')`), 3000, "unsynced: Schalter in den Einstellungen");
+    await T.js(`document.querySelector('.mirage-settings input[data-key="partyUnsynced"]').click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
+    s = await until(async () => { const x = await st(); return x.unsynced && !x.hide && x.shown && x; }, 6000, "unsynced: mit Einstellung in Party sichtbar").catch(st);
+    ok(!s.hide && s.shown, "unsynced: mit der Einstellung zeigt Party den Text: " + JSON.stringify(s));
+    // zurück auf aus (Standard) – und ein Song MIT Takt bleibt in Party sichtbar
+    await T.js(`__menu.brightness(); 1`);
+    await until(() => T.js(`!!document.querySelector('.mirage-settings input[data-key="partyUnsynced"]')`), 3000, "unsynced: Schalter");
+    await T.js(`document.querySelector('.mirage-settings input[data-key="partyUnsynced"]').click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
+    await T.js(`window.__e2eUnsynced = false; __sp.playSpecial("fast"); 1`);
+    s = await until(async () => { const x = await st(); return !x.unsynced && x.shown && x; }, 8000, "unsynced: Song mit Takt in Party sichtbar").catch(st);
+    ok(!s.hide && s.shown, "unsynced: Text mit Takt bleibt in Party: " + JSON.stringify(s));
+  } finally {
+    await T.js(`window.__e2eUnsynced = false; 1`).catch(() => {});
+  }
+}
+CASES.push(["party-unsynced", partyUnsynced]);
 
 // Hintergrundgesang „(hey)“ unter der Zeile: bleibt in EINER Zeile (Karaoke-Wörter dürfen ihre Breite nicht
 // kleinrechnen – negative waagrechte Ränder ließen „)“ in eine eigene Zeile brechen) – in Party, Liedtext,

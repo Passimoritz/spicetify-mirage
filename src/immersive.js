@@ -993,6 +993,7 @@ Probe-FX: ${pfx}`;
       avSync();
       placeIndicator();
       updateKicker();
+      recheckUnsynced();
       if (LYR.has(mode)) loadLyrics();
       if (mode === "mix") party.prepare(currentItem());
       // aufgeschobene Wort-Effekte jetzt vorbereiten (sie werden in Party gebraucht)
@@ -1786,7 +1787,21 @@ Probe-FX: ${pfx}`;
   }
   // Layout mit/ohne Liedtext über den Wächter (je Song höchstens ein Wechsel, lyrlayout.js)
   function noLyrFor(uri, got) {
-    if (el) setNoLyr(lyrGate.next(uri, got, el.classList.contains("is-nolyr")));
+    if (!el) return;
+    // 1.35: Text ohne Zeitangaben läuft in Party nicht mit der Musik – dort standardmäßig ausgeblendet (Layout wie
+    // ohne Liedtext), Einstellung „Liedtext ohne Takt in Party zeigen“ (cfg.partyUnsynced). Kommt später doch ein
+    // zeitgenauer Text, darf der Wächter wie sonst einmal zurück.
+    const hide = el.dataset.mode === "party" && !cfg.partyUnsynced && hasText(got) && !got.synced;
+    el.classList.toggle("is-lyrhide", hide);
+    setNoLyr(lyrGate.next(uri, hide ? null : got, el.classList.contains("is-nolyr")));
+  }
+  // Ansicht gewechselt (oder Einstellung umgelegt): ausgeblendeter Text ohne Takt gilt nur in Party
+  function recheckUnsynced() {
+    if (!el || !lyr || !lyrUri) return;
+    const hide = el.dataset.mode === "party" && !cfg.partyUnsynced && hasText(lyr) && !lyr.synced;
+    if (hide === el.classList.contains("is-lyrhide")) return;
+    lyrGate.reset();
+    noLyrFor(lyrUri, lyr);
   }
   // [playful] Verspielter Stil: Klassen und Variablen einmal je Song (und noch einmal, wenn die Analyse nachkommt) –
   // im Leerlauf, weil das Wörterbuch beim ersten Mal aufgebaut wird. Danach gleitet der Text an seine neue Lage.
