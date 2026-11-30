@@ -46,7 +46,9 @@ const far = P.rhymeGroups(["one night", "a", "b", "c", "d", "e", "the light"].ma
 assert.ok(!far[0] && !far[6], "sechs Zeilen auseinander: kein sichtbarer Reim");
 // Deutsch und Spanisch im selben Block
 const de = P.rhymeGroups(["Du bist mein Herz", "Und mein Schmerz", "Die ganze Nacht", "Hab ich gelacht"].map((t) => ({ texts: sp(t), set: "v" })), "de");
-assert.deepEqual(de.map((x) => x && x.c), [0, 0, null, null], "„Nacht“/„gelacht“ ist ein reicher Reim (Schlüssel „acht“ vs. „acht“) " + JSON.stringify(de.map((x) => x && P.rhymeKey(["Herz", "Schmerz", "Nacht", "gelacht"][de.indexOf(x)], "de"))));
+// (Herz/Schmerz eine Farbe, Nacht/gelacht – Schlüssel „acht“ – die zweite; streng verglichen: das lockere deepEqual
+// ließ unter Node 24 eine falsche Erwartung durch, CI unter einer anderen Node-Version nicht)
+assert.deepStrictEqual(de.map((x) => x && x.c), [0, 0, 1, 1], "Herz/Schmerz und Nacht/gelacht: " + JSON.stringify(de));
 
 // ---- Echo
 assert.deepEqual(P.echoSteps(sp("baby baby baby come back")), [0, 1, 2, 0, 0]);

@@ -2415,7 +2415,7 @@ Probe-FX: ${pfx}`;
     // 1.33: in der Party auch im normalen Stil (dort ist die Fläche niedrig: eine zweireihige Zeile lief sonst hinein)
     const party = el.dataset.mode === "party";
     if ((party || q.lyrics.classList.contains("is-playful")) && lyrGeo.hh[i]) {
-      const half = (lyrGeo.hh[i] * (party ? 1.12 : 1.05)) / 2 + lyrGeo.hh[i] * 0.08 + 6;
+      const half = (lyrGeo.hh[i] * (party ? 1.12 : 1.05)) / 2 + lyrGeo.hh[i] * 0.08 + 10;
       const top = lyrGeo.h * (party ? 0.18 : 0.16) + half, bot = lyrGeo.h * (party ? 0.82 : 0.8) - half;
       c = top <= bot ? Math.min(bot, Math.max(top, c)) : (top + bot) / 2;
     }
@@ -2439,10 +2439,10 @@ Probe-FX: ${pfx}`;
       return true;
     }
     ln.__fit = key;
-    // dieselbe Reserve wie die Ausrichtung (lyrScrollY): Vergrößerung beim Singen, 8 % je Seite für Akzente, 6 px –
+    // dieselbe Reserve wie die Ausrichtung (lyrScrollY): Vergrößerung beim Singen, 8 % je Seite für Akzente, 10 px –
     // sonst blieben Zeilen knapp unter der alten Grenze (62 %) ungekürzt, ließen sich aber nicht mehr mit Reserve
     // platzieren und ragten bei einem Akzent ein paar Pixel in den Rand (CI: „party bubble/stamp, Ausblend-Rand“)
-    const band = q.lyrics.clientHeight * 0.64 - 12, oh = ln.offsetHeight, h = oh * (party ? 1.12 : 1.05) + oh * 0.16;
+    const band = q.lyrics.clientHeight * 0.64 - 20, oh = ln.offsetHeight, h = oh * (party ? 1.12 : 1.05) + oh * 0.16;
     if (!(band > 40) || h <= band) return false;
     ln.style.setProperty("--pfit", Math.max(0.5, band / h).toFixed(3));
     return true;

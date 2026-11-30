@@ -6226,7 +6226,7 @@ async function adultMode() {
   const shotDir = SHOTS ? path.join(SHOTS) : "";
   if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
   if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
-  await T.js(`window.__e2eLyrics = ${JSON.stringify(lines.map(([t, w]) => ({ startTimeMs: String(t), words: w })))}; __sp.playSpecial("words"); 1`);
+  await T.js(`window.__e2eAdultLyrics = ${JSON.stringify(lines.map(([t, w]) => ({ startTimeMs: String(t), words: w })))}; __sp.playSpecial("adult"); 1`);
   const lineSel = `${IM} .m-im-lyrics > .m-im-lyrics-inner:not(.m-im-lyrics-ghost) > .m-im-line`;
   await until(() => T.js(`document.querySelectorAll("${lineSel}").length === ${lines.length}`), 10000, "adult: Liedtext des Test-Songs");
   await toMode("party");
@@ -6361,7 +6361,7 @@ async function adultMode() {
     await T.js(`document.querySelector(".mirage-adult-modal")?.remove(); document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`).catch(() => {});
     await wait(300);
     await T.js(`(() => { const c = document.querySelector('.mirage-settings input[data-key="adultMode"]'); if (c?.checked) c.click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); return 1; })()`).catch(() => {});
-    await T.js(`delete window.__e2eLyrics; Spicetify.Player.play(); 1`).catch(() => {});
+    await T.js(`delete window.__e2eAdultLyrics; Spicetify.Player.play(); 1`).catch(() => {});
     T.win.setContentSize(1280, 800);
     await wait(300);
   }
