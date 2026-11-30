@@ -10745,6 +10745,331 @@ html.mirage-lite #mirage-immersive .m-im-lyrics.is-playful {
   margin-top: 0.8vh;
 }
 /* === end i-playful === */
+/* === 1.35 adult mode === */
+/* Erwachsenen-Modus (cfg.adultMode, adultfx.js): das gesungene Wort im verspielten Liedtext antwortet für ~1,5 s – fein
+   und hochwertig, die Zeile bleibt lesbar: Rückstoß (höchstens 0,06 em), Schein, Hitzeflimmern, Goldglanz, eleganter
+   Unschärfe-Zensor bei Fluchwörtern. Kein Element ändert Breite, Ränder oder Abstände des Worts (der Wortabstand bleibt
+   auf den Pixel gleich – e2e „adult-mode“). Bewegt wird nur transform/opacity/filter, nur ohne „Ruhig“, „Keine
+   Blitze“ und „weniger Bewegung“; die Farbe wechselt immer. */
+/* (Bezug für die Lichtspur im Wort; position ändert weder Breite noch Abstand) */
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx {
+  position: relative;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w:is(.is-adx-gun, .is-adx-rapid, .is-adx-boom) {
+  --pkc: 255 226 186;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w:is(.is-adx-slash, .is-adx-punch) {
+  --pkc: 255 120 120;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-dark {
+  --pkc: 225 60 60;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-heat {
+  --pkc: 255 105 170;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-gold {
+  --pkc: 255 210 110;
+}
+#mirage-immersive .m-im-lyrics.is-playful .m-w:is(.is-adx-haze, .is-adx-fizz) {
+  --pkc: 255 220 170;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-im-line .m-w.is-adx.is-sung {
+    --pq: var(--adn, none) var(--add, 0.9s) cubic-bezier(0.2, 0.8, 0.3, 1) 0ms 1;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-gun {
+    --adn: m-adx-recoil;
+    --add: 0.7s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-rapid {
+    --adn: m-adx-rattle;
+    --add: 0.8s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-boom {
+    --adn: m-adx-boom;
+    --add: 0.9s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-slash {
+    --adn: m-adx-slash;
+    --add: 0.6s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-punch {
+    --adn: m-adx-punch;
+    --add: 0.55s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w:is(.is-adx-heat, .is-adx-haze) {
+    --adn: m-adx-heat;
+    --add: 1.5s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w:is(.is-adx-gold, .is-adx-fizz, .is-adx-siren) {
+    --adn: m-adx-glow;
+    --add: 1.2s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-dark {
+    --adn: m-adx-dark;
+    --add: 1.4s;
+  }
+  #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-censor {
+    --adn: m-adx-censor;
+    --add: 1.5s;
+  }
+  /* Schuss: eine feine Lichtspur fährt einmal durchs Wort */
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-w:is(.is-adx-gun, .is-adx-rapid)::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: linear-gradient(90deg, rgb(255 230 190 / 0), rgb(255 245 225 / 0.9) 75%, rgb(255 255 255 / 0));
+    transform-origin: left center;
+    pointer-events: none;
+    opacity: 0;
+    animation: m-adx-streak 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+  /* Messer: ein feiner heller Schnitt schräg durchs Wort */
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-slash::after {
+    content: "";
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 50%;
+    height: 1px;
+    background: linear-gradient(90deg, rgb(255 255 255 / 0), #fff 50%, rgb(255 255 255 / 0));
+    rotate: -12deg;
+    transform-origin: left center;
+    pointer-events: none;
+    opacity: 0;
+    animation: m-adx-streak 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+  /* Fluchwort: dünne Linie in der Farbe des Worts unter dem Unschärfe-Zensor */
+  html:not(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-censor::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 52%;
+    height: 1px;
+    background: linear-gradient(90deg, rgb(var(--pkc, 255 255 255) / 0), rgb(var(--pkc, 255 255 255) / 0.85), rgb(var(--pkc, 255 255 255) / 0));
+    transform-origin: center;
+    pointer-events: none;
+    opacity: 0;
+    animation: m-adx-streak 1.4s ease-in-out both;
+  }
+}
+/* ruhig oder weniger Bewegung: der Zensor bleibt – als ruhige Unschärfe ohne Bewegung */
+html:is(.mirage-calm, .mirage-noflash) #mirage-immersive .m-im-lyrics.is-playful .m-w.is-adx-censor {
+  filter: blur(0.08em);
+}
+@keyframes m-adx-recoil {
+  0%,
+  100% {
+    transform: none;
+  }
+  8% {
+    transform: translateX(-0.06em) rotate(-2deg);
+  }
+  26% {
+    transform: translateX(0.015em) rotate(0.5deg);
+  }
+  44% {
+    transform: none;
+  }
+}
+@keyframes m-adx-rattle {
+  0%,
+  100% {
+    transform: none;
+  }
+  12%,
+  36%,
+  60% {
+    transform: translateX(-0.03em);
+  }
+  24%,
+  48%,
+  72% {
+    transform: translateX(0.02em);
+  }
+}
+@keyframes m-adx-boom {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  10% {
+    transform: scale(1.05);
+    filter: brightness(1.35);
+  }
+  40% {
+    transform: scale(0.99);
+    filter: none;
+  }
+}
+@keyframes m-adx-slash {
+  0%,
+  100% {
+    transform: none;
+  }
+  14% {
+    transform: skewX(-7deg) translateX(0.03em);
+  }
+  40% {
+    transform: none;
+  }
+}
+@keyframes m-adx-punch {
+  0%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: translateY(0.04em) scale(0.97);
+  }
+  40% {
+    transform: none;
+  }
+}
+@keyframes m-adx-heat {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  25% {
+    transform: skewX(-1.5deg);
+    filter: blur(0.025em) drop-shadow(0 0 0.18em rgb(var(--pkc, 255 120 180) / 0.75));
+  }
+  50% {
+    transform: skewX(1.5deg);
+    filter: blur(0.015em) drop-shadow(0 0 0.24em rgb(var(--pkc, 255 120 180) / 0.8));
+  }
+  75% {
+    transform: skewX(-0.8deg);
+    filter: drop-shadow(0 0 0.14em rgb(var(--pkc, 255 120 180) / 0.5));
+  }
+}
+@keyframes m-adx-glow {
+  0%,
+  100% {
+    filter: none;
+  }
+  25%,
+  55% {
+    filter: brightness(1.25) drop-shadow(0 0 0.2em rgb(var(--pkc, 255 210 110) / 0.75));
+  }
+}
+@keyframes m-adx-dark {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  20%,
+  60% {
+    transform: translateY(0.03em);
+    filter: drop-shadow(0 0 0.2em rgb(200 20 30 / 0.7));
+  }
+}
+@keyframes m-adx-censor {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  12% {
+    transform: translateX(0.02em);
+    filter: blur(0.1em);
+  }
+  20% {
+    transform: translateX(-0.015em);
+    filter: blur(0.13em);
+  }
+  70% {
+    transform: none;
+    filter: blur(0.11em);
+  }
+}
+@keyframes m-adx-streak {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  20% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+/* Rückfrage vor dem Einschalten (adultui.js): eigenes Fenster über allem – über der Immersiv-Ebene (9998) und dem
+   darüber gehobenen Einstellungs-Dialog (10000) */
+.mirage-adult-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.62);
+}
+.mirage-adult-modal .m-adult-card {
+  width: min(440px, 100%);
+  padding: 22px 22px 18px;
+  border-radius: 16px;
+  color: #f4f1f6;
+  background: #17141b;
+  border: 1px solid rgb(255 70 120 / 0.45);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+}
+.mirage-adult-modal h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.mirage-adult-modal p {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #d9d3de;
+}
+.mirage-adult-modal .m-adult-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.mirage-adult-modal .m-adult-btn {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  background: rgb(255 255 255 / 0.06);
+  color: #f4f1f6;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mirage-adult-modal .m-adult-btn:is(:hover, :focus-visible) {
+  background: rgb(255 255 255 / 0.14);
+  outline: 2px solid rgb(255 255 255 / 0.7);
+  outline-offset: 2px;
+}
+.mirage-adult-modal .m-adult-btn.is-danger {
+  border-color: rgb(255 70 120 / 0.8);
+  background: rgb(200 20 80 / 0.85);
+  color: #fff;
+}
+.mirage-adult-modal .m-adult-btn.is-danger:is(:hover, :focus-visible) {
+  background: rgb(225 30 95);
+}
+/* === end === */
 
 /* === 1.35 Liedtext: Handschrift nach Genre, Mitsing-Hilfe === */
 /* Handschrift (lyrichand.js): ruhender Satz der Zeile, je Eigenschaft eine Klasse mit ihrer Stellgröße aus dem Plan

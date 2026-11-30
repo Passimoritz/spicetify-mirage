@@ -153,6 +153,9 @@ const DEFAULTS = {
   partyUnsynced: false,
   // Derbe Wörter im Liedtext (sex, bitch, Scheiße …): nie als Text, nur Licht – "on" | "soft" (nur Farbe) | "off"
   partyExplicit: "on",
+  // [1.35] Erwachsenen-Modus (18+): Waffen, Gewalt, Sex, Drogen … bekommen in Party und im verspielten Liedtext eigene,
+  // stilisierte Bilder (adultfx.js). Standard aus, Einschalten nur mit Bestätigung (adultui.js)
+  adultMode: false,
   // Show-Momente: Bodennebel, Drohnen-Lichtshow, Hände hoch im Refrain, Blitzlicht-Gewitter
   partyFog: true,
   partyDrones: true,

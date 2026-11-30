@@ -4015,7 +4015,7 @@ async function partyUnsynced() {
   const lines = Array.from({ length: 12 }, (_, i) => ({ startTimeMs: String(4000 + i * 3000), words: ["Walking down the empty road", "Lights are fading one by one", "Hold on to the night"][i % 3] }));
   try {
     await toMode("lyrics");
-    await T.js(`window.__e2eLyrics = ${JSON.stringify(lines)}; window.__e2eUnsynced = true; __sp.playSpecial("words"); 1`);
+    await T.js(`window.__e2eUnsyncLyrics = ${JSON.stringify(lines)}; __sp.playSpecial("unsync"); 1`);
     let s = await until(async () => { const x = await st(); return x.unsynced && x; }, 6000, "unsynced: Text ohne Takt geladen");
     ok(s.shown && !s.hide, "unsynced: in der Liedtext-Ansicht zu lesen: " + JSON.stringify(s));
     await toMode("party");
@@ -4031,12 +4031,10 @@ async function partyUnsynced() {
     await T.js(`__menu.brightness(); 1`);
     await until(() => T.js(`!!document.querySelector('.mirage-settings input[data-key="partyUnsynced"]')`), 3000, "unsynced: Schalter");
     await T.js(`document.querySelector('.mirage-settings input[data-key="partyUnsynced"]').click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
-    await T.js(`window.__e2eUnsynced = false; __sp.playSpecial("fast"); 1`);
+    await T.js(`__sp.playSpecial("fast"); 1`);
     s = await until(async () => { const x = await st(); return !x.unsynced && x.shown && x; }, 8000, "unsynced: Song mit Takt in Party sichtbar").catch(st);
     ok(!s.hide && s.shown, "unsynced: Text mit Takt bleibt in Party: " + JSON.stringify(s));
-  } finally {
-    await T.js(`window.__e2eUnsynced = false; 1`).catch(() => {});
-  }
+  } finally {}
 }
 CASES.push(["party-unsynced", partyUnsynced]);
 // [1.35, Issue #4] Party ohne Liedtext mit verspieltem Stil: der Titelblock wird groß (Titel, Interpret, Knöpfe),
@@ -5779,6 +5777,171 @@ async function lyricWords(kind) {
   if (process.env.E2E_WORDS !== "report") ok(!all, `wörter: ${all} Funde (zerteilt ${total.split}, über den Rand ${total.out}, CJK ${total.cjk}):\n    ` + fails.slice(0, 12).join("\n    "));
 }
 CASES.push(["lyric-words", () => lyricWords("synthetic")], ["lyric-words-real", () => lyricWords("real")]);
+
+/* ---- [1.35] Erwachsenen-Modus: Standard aus (nichts erscheint), Einschalten nur über die Bestätigung im Dialog, dann
+   Bilder genau auf dem Wort in Party (Pistole, Salve, Explosion, Blaulicht, Kuss, Geld …), die wieder verschwinden,
+   und die Bewegung des Worts im verspielten Liedtext */
+async function adultMode() {
+  const lines = [
+    [2000, "Here we go, the night is young"],
+    [5000, "Pull up with the glock and it goes bang"],
+    [9000, "Machine gun rattle in the dark"],
+    [13000, "Bomb goes off in the club tonight"],
+    [17000, "Sirens in the night, police on the block"],
+    [21000, "Kiss me slow under neon light"],
+    [25000, "Cash rain falling from the sky"],
+    [29000, "Devil on my shoulder, nothing more"],
+    [33000, "Pull the knife out in the alley"],
+    [37000, "Throw a punch and walk away"],
+    [41000, "Dead man walking on the floor"],
+    [45000, "She's so sexy on the floor"],
+    [49000, "Roll a blunt and let it smoke"],
+    [53000, "Pour the tequila, we got drunk"],
+    [57000, "Oh shit, here we go again"],
+    [61000, "Everybody sing along"],
+  ];
+  // Kategorie je Zeile (Zeile 14: Fluchwort – nur im Liedtext, kein Bild)
+  const cats = ["gun", "rapid", "boom", "police", "kiss", "money", "devil", "knife", "fight", "death", "sex", "smoke", "drink"];
+  const adx = () => T.js(`document.getElementById("mirage-immersive")?.dataset.adx || ""`);
+  const wordAdx = () => T.js(`[...document.querySelectorAll("${IM} .m-im-lyrics .m-w.is-adx")].map((w) => w.className.match(/is-adx-(\\w+)/)?.[1] + ":" + w.textContent).join(",")`);
+  const shotDir = SHOTS ? path.join(SHOTS) : "";
+  if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
+  if (!(await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`))) await T.js(`__sp.press("KeyM", { ctrlKey: true, shiftKey: true }); 1`);
+  await T.js(`window.__e2eLyrics = ${JSON.stringify(lines.map(([t, w]) => ({ startTimeMs: String(t), words: w })))}; __sp.playSpecial("words"); 1`);
+  const lineSel = `${IM} .m-im-lyrics > .m-im-lyrics-inner:not(.m-im-lyrics-ghost) > .m-im-line`;
+  await until(() => T.js(`document.querySelectorAll("${lineSel}").length === ${lines.length}`), 10000, "adult: Liedtext des Test-Songs");
+  await toMode("party");
+  const sizes = (process.env.E2E_ADULT_SIZES || "1600x900,820x620").split(",").map((x) => x.split("x").map(Number));
+  // Lücke vor dem Wort „glock“ (Pixel, nach dem Ende der Bewegung): rechter Rand des Worts davor bis linker Rand des Worts
+  const gapOf = () => T.js(`(() => {
+    const ws = [...document.querySelectorAll("${lineSel}.is-active .m-w")], i = ws.findIndex((w) => /glock/i.test(w.textContent));
+    if (i < 1) return null;
+    return Math.round((ws[i].getBoundingClientRect().left - ws[i - 1].getBoundingClientRect().right) * 10) / 10;
+  })()`);
+  const setNoFlash = async (on) => {
+    await T.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`);
+    await until(() => T.js(`!!document.querySelector('.mirage-settings input[data-key="noFlash"]')`), 2000, "adult: Schalter Keine Blitze");
+    await T.js(`(() => { const c = document.querySelector('.mirage-settings input[data-key="noFlash"]'); if (c.checked !== ${on}) c.click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); return 1; })()`);
+  };
+  try {
+    // ---- Standard aus: der Schuss kommt, nichts erscheint (Bild der Explosions-Zeile ohne Erwachsenen-Modus zum Vergleich)
+    ok((await storedSettings()).adultMode !== true, "adult: Standard aus");
+    await T.js(`Spicetify.Player.seek(${lines[1][0] - 400}); Spicetify.Player.play(); 1`);
+    let seen = "";
+    for (let k = 0; k < 30; k++) {
+      seen ||= (await adx()) || (await wordAdx());
+      await wait(100);
+    }
+    ok(!seen, "adult: aus, trotzdem erschienen: " + seen);
+    if (SHOTS) {
+      T.win.setContentSize(1600, 900);
+      await wait(600);
+      await T.js(`Spicetify.Player.seek(${lines[3][0] - 300}); 1`);
+      await wait(700);
+      await T.shot(path.join(SHOTS, "adult-off-1600-boomline.png"));
+    }
+    // ---- Einschalten wie ein Mensch aus Party heraus: Mehr → Alle Einstellungen, Schalter, Rückfrage über allem
+    await big.hover();
+    await T.js(`document.querySelector("${IM} .m-im-menubtn").click(); 1`);
+    await until(() => T.js(`!!document.querySelector("${IM} .m-im-allsettings")`), 3000, "adult: Mehr-Menü mit Alle Einstellungen");
+    await T.js(`document.querySelector("${IM} .m-im-allsettings").click(); 1`);
+    await until(() => T.js(`!!document.querySelector('.mirage-settings input[data-key="adultMode"]')`), 3000, "adult: Schalter im Dialog");
+    await T.js(`document.querySelector('.mirage-settings input[data-key="adultMode"]').click(); 1`);
+    const st = await T.js(`(() => {
+      const m = document.querySelector(".mirage-adult-modal .m-adult-card"), r = m?.getBoundingClientRect();
+      const top = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      return { modal: !!m, top: !!top && m.contains(top), focus: !!m && m.contains(document.activeElement), on: document.querySelector('.mirage-settings input[data-key="adultMode"]').checked };
+    })()`);
+    ok(st.modal && st.top && st.focus && !st.on, "adult: Rückfrage über allem, Fokus darin, Schalter noch aus " + JSON.stringify(st));
+    ok((await storedSettings()).adultMode !== true, "adult: vor der Bestätigung nicht gespeichert");
+    if (SHOTS) (await wait(400), await T.shot(path.join(SHOTS, "adult-confirm.png")));
+    // Esc bricht ab (und lässt die Immersiv-Ansicht offen)
+    const openBefore = await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`);
+    await T.js(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true })); 1`);
+    await until(() => T.js(`!document.querySelector(".mirage-adult-modal")`), 2000, "adult: Esc schließt die Rückfrage");
+    ok((await storedSettings()).adultMode !== true, "adult: Esc schaltet nicht ein");
+    ok(!openBefore || (await T.js(`!!document.getElementById("mirage-immersive")?.classList.contains("is-on")`)), "adult: Esc ließ die Immersiv-Ansicht offen " + openBefore);
+    await T.js(`document.querySelector('.mirage-settings input[data-key="adultMode"]').click(); 1`);
+    await until(() => T.js(`!!document.querySelector(".mirage-adult-modal .m-adult-yes")`), 2000, "adult: Rückfrage wieder da");
+    await T.js(`document.querySelector(".mirage-adult-modal .m-adult-yes").click(); 1`);
+    await until(async () => (await storedSettings()).adultMode === true, 2000, "adult: nach „Ich bin 18+“ gespeichert");
+    await T.js(`document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
+    await wait(1500);
+    // ---- Party: jedes Bild auf seinem Wort, danach wieder weg (alle Arten in groß, die ersten sieben klein)
+    const run = async (w, h, list, tag = "") => {
+      for (const i of list) {
+        const want = cats[i - 1];
+        // angehalten, bis das Bild der vorigen Zeile ausgeklungen ist; dann kurz vor die Zeile und los
+        await T.js(`Spicetify.Player.pause(); 1`);
+        await until(async () => !(await adx()), 6000, `adult ${w}×${h}: ruhig vor ${want}`);
+        await T.js(`Spicetify.Player.seek(${lines[i][0] - 600}); Spicetify.Player.play(); 1`);
+        let got = "";
+        await until(async () => (got = await adx()) === want, 4000, `adult ${w}×${h}: Bild zu „${lines[i][1]}“`).catch(() => ok(false, `adult ${w}×${h}: „${lines[i][1]}“ → ${got || "nichts"}, erwartet ${want}`));
+        if (SHOTS) {
+          await wait(90);
+          await T.shot(path.join(SHOTS, `adult${tag}-${w}-${want}-a.png`));
+          await wait(450);
+          await T.shot(path.join(SHOTS, `adult${tag}-${w}-${want}-b.png`));
+        }
+        // verschwindet wieder (angehalten: ohne neues Wort)
+        await T.js(`Spicetify.Player.pause(); 1`);
+        await until(async () => !(await adx()), 7000, `adult ${w}×${h}: Bild ${want} verschwindet`);
+      }
+    };
+    for (const [w, h] of sizes) {
+      T.win.setContentSize(w, h);
+      await wait(700);
+      const list = w >= 1200 ? cats.map((_, k) => k + 1) : [1, 2, 3, 4, 5, 6, 7];
+      await run(w, h, list);
+      console.log(`  adult ${w}×${h}: ${list.map((i) => cats[i - 1]).join(", ")} erschienen und verschwunden`);
+    }
+    // ---- „Keine Blitze“: Schuss und Explosion als weiches Glühen
+    T.win.setContentSize(1600, 900);
+    await wait(500);
+    await setNoFlash(true);
+    await run(1600, 900, [1, 3], "-noflash");
+    await setNoFlash(false);
+    // ---- verspielter Liedtext: das Wort bekommt seine Bewegung, der Wortabstand bleibt gleich
+    T.win.setContentSize(1280, 800);
+    await toMode("lyrics");
+    if (!(await T.js(`!!document.querySelector("${IM} .m-im-lyrics")?.classList.contains("is-playful")`))) {
+      await T.js(`__sp.press("KeyV"); 1`);
+      await until(() => T.js(`!!document.querySelector("${IM} .m-im-lyrics")?.classList.contains("is-playful")`), 3000, "adult: verspielter Stil an");
+    }
+    await until(() => T.js(`document.querySelectorAll("${lineSel}[class*='is-t-']").length > 0`), 6000, "adult: verspielter Stil gemalt");
+    // Lücke ohne Wirkung: dieselbe Stelle mit kurz abgeschaltetem Modus
+    const playGun = async () => {
+      await T.js(`Spicetify.Player.pause(); Spicetify.Player.seek(${lines[1][0] - 600}); Spicetify.Player.play(); 1`);
+      await until(() => T.js(`!!document.querySelector("${lineSel}.is-active .m-w")?.closest(".m-im-line")?.textContent.includes("glock")`), 4000, "adult: Zeile mit „glock“ aktiv");
+    };
+    const word = await (async () => {
+      await playGun();
+      return until(async () => { const x = await wordAdx(); return /gun:/.test(x) && x; }, 4000, "adult: Wort im verspielten Liedtext bewegt sich");
+    })();
+    ok(/gun:/.test(word), "adult: Bewegung „gun“ am Wort: " + word);
+    if (SHOTS) (await wait(120), await T.shot(path.join(SHOTS, "adult-playful-gun.png")));
+    // nach der Bewegung (0,7 s), solange die Klasse noch dran ist (1,6 s), anhalten und messen
+    await wait(800);
+    await T.js(`Spicetify.Player.pause(); 1`);
+    const gapOn = await gapOf(), still = await wordAdx();
+    ok(still, "adult: Klasse beim Messen noch dran");
+    await T.js(`document.querySelectorAll("${IM} .m-w.is-adx").forEach((w) => w.classList.remove(...[...w.classList].filter((c) => c.startsWith("is-adx")))); 1`);
+    await wait(300);
+    const gapOff = await gapOf();
+    ok(gapOn != null && gapOff != null && Math.abs(gapOn - gapOff) <= 1, `adult: Wortabstand vor „glock“ ${gapOn} px mit, ${gapOff} px ohne Wirkung`);
+    console.log(`  adult: verspielt ${word}, Abstand vor dem Wort ${gapOn} / ${gapOff} px`);
+  } finally {
+    // aus (sofort, ohne Frage)
+    await T.js(`document.querySelector(".mirage-adult-modal")?.remove(); document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`).catch(() => {});
+    await wait(300);
+    await T.js(`(() => { const c = document.querySelector('.mirage-settings input[data-key="adultMode"]'); if (c?.checked) c.click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); return 1; })()`).catch(() => {});
+    await T.js(`delete window.__e2eLyrics; Spicetify.Player.play(); 1`).catch(() => {});
+    T.win.setContentSize(1280, 800);
+    await wait(300);
+  }
+  ok((await storedSettings()).adultMode === false, "adult: Ausschalten geht sofort");
+}
+CASES.push(["adult-mode", adultMode]);
 
 // Selbsttest des zweiten Versuchs: E2E_SELFTEST=1 E2E_ONLY=selftest-flaky,selftest-fail npm run test:games
 // (erwartet: selftest-flaky „[flaky: passed on retry]“, selftest-fail FEHLER, Ende mit Code 1)

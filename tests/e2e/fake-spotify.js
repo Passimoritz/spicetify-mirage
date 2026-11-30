@@ -375,8 +375,9 @@
         if (m) {
           if (SPECIAL.fast.uri.endsWith(m[1])) return { lyrics: { syncType: "LINE_SYNCED", lines: fastLines(), language: "en" } };
           // Song mit Zeilen, die ein Test vorher setzt (window.__e2eLyrics: [{ startTimeMs, words }])
-          // (window.__e2eUnsynced: derselbe Text ohne Zeitangaben – wie bei Spotify „UNSYNCED“, alle startTimeMs „0“)
-          if (SPECIAL.words.uri.endsWith(m[1])) return { lyrics: window.__e2eUnsynced ? { syncType: "UNSYNCED", lines: (window.__e2eLyrics || []).map((l) => ({ ...l, startTimeMs: "0" })), language: "en" } : { syncType: "LINE_SYNCED", lines: window.__e2eLyrics || [], language: "en" } };
+          if (SPECIAL.words.uri.endsWith(m[1])) return { lyrics: { syncType: "LINE_SYNCED", lines: window.__e2eLyrics || [], language: "en" } };
+          // eigener Song mit Text OHNE Zeitangaben (wie Spotifys „UNSYNCED“, alle startTimeMs „0“) – e2e „party-unsynced“
+          if (SPECIAL.unsync.uri.endsWith(m[1])) return { lyrics: { syncType: "UNSYNCED", lines: (window.__e2eUnsyncLyrics || []).map((l) => ({ ...l, startTimeMs: "0" })), language: "en" } };
           const i = tracks.findIndex((x) => x.uri.endsWith(m[1]));
           if (i < 0 || noLyrics(i)) throw new Error("404");
           return { lyrics: { syncType: "LINE_SYNCED", lines: lyricLines(i), language: "en" } };
@@ -487,6 +488,8 @@
   const SPECIAL = {
     // Song mit schneller Stelle (Zeilen alle 450 ms, siehe fastLines)
     fast: { uri: "spotify:track:f000000000000000000fast", uid: "f1", name: "Tempo", duration: { milliseconds: 200000 }, metadata: { title: "Tempo", artist_name: "Rap Test", album_title: "Tempo", duration: "200000", image_url: "spotify:image:ab67616d00004851" + hex(3), image_large_url: "spotify:image:ab67616d0000b273" + hex(3) } },
+    // Song mit Text ohne Zeitangaben (window.__e2eUnsyncLyrics, e2e „party-unsynced“)
+    unsync: { uri: "spotify:track:u0000000000000000unsync", uid: "u1", name: "Loose Lines", duration: { milliseconds: 200000 }, metadata: { title: "Loose Lines", artist_name: "Plain Test", album_title: "Plain", duration: "200000", image_url: "spotify:image:ab67616d00004851" + hex(5), image_large_url: "spotify:image:ab67616d0000b273" + hex(5) } },
     // Song mit den Zeilen aus window.__e2eLyrics (e2e „lyric-words“)
     words: { uri: "spotify:track:w00000000000000000words", uid: "w1", name: "Iridescent", duration: { milliseconds: 200000 }, metadata: { title: "Iridescent", artist_name: "Word Test", album_title: "Words", duration: "200000", image_url: "spotify:image:ab67616d00004851" + hex(4), image_large_url: "spotify:image:ab67616d0000b273" + hex(4) } },
     // Podcast-Folge (auch Video-Podcasts: gleiche URI-Art, das Bild kommt aus Spotifys Videofläche)
