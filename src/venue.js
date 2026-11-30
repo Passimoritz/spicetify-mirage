@@ -10,6 +10,7 @@ import { createStageFx, createReactFx } from "./stagefx.js";
 import { createInstFx } from "./instfx.js";
 import { addStops } from "./fxenv.js";
 import { paintMoon, paintPlanet } from "./moon.js";
+import { createDepthFx } from "./depthfx.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rgbaF = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a, 0, 1).toFixed(4)})`;
@@ -429,6 +430,8 @@ function createVenue(mkCanvas) {
   // alle weiteren Spielarten: eigener Ort aus styles.js, sonst der des Verwandten
   kin(AUTO_VENUE, 1);
   function drawDecor(ctx, v, px, pal, rgba, dpr, st) {
+    // 1.35 Tiefe: fernes, mittleres und nahes Dekor je Ort in eigener Tiefe (ohne Kamera nichts)
+    const L = (d) => st.view && layer(ctx, st, d);
     const t = st.t, beat = Math.max(px.accent, px.kickEnv * px.energy);
     if (v.decor === "club") {
       // niedrige Decke: ein warmer Lichtbalken oben, der auf dem Schlag aufglimmt
@@ -471,6 +474,7 @@ function createVenue(mkCanvas) {
       }
     } else if (v.decor === "warehouse") {
       // Lagerhalle: Betonpfeiler im Dunst, dazwischen nackte Lampen, die auf der Kick schaukeln und aufglühen
+      L(0.5);
       ctx.globalCompositeOperation = "source-over";
       for (const f of [0.04, 0.27, 0.73, 0.96]) {
         const g = ctx.createLinearGradient(0, 0, 0, vh);
@@ -481,6 +485,7 @@ function createVenue(mkCanvas) {
         ctx.fillRect(f * vw - 11 * dpr, 0, 22 * dpr, vh);
       }
       ctx.globalCompositeOperation = "lighter";
+      L(0.4);
       for (let k = 0; k < 5; k++) {
         const swing = Math.sin(t * 1.3 + k) * 0.05 + px.kickEnv * 0.02 * (k % 2 ? 1 : -1);
         const x = vw * (0.19 + k * 0.155) + Math.sin(swing) * vh * 0.18, y = vh * (0.12 + 0.03 * (k % 2));
@@ -497,6 +502,7 @@ function createVenue(mkCanvas) {
       ctx.globalAlpha = 1;
     } else if (v.decor === "beach") {
       // Strand: Abendrot über dem Meer am Horizont, Palmen links und rechts wiegen sich im Takt
+      L(0.06);
       const g = ctx.createLinearGradient(0, vh * 0.45, 0, vh * 0.75);
       g.addColorStop(0, "rgba(255,120,60,0)");
       g.addColorStop(0.7, `rgba(255,140,70,${(0.12 + beat * 0.06).toFixed(3)})`);
@@ -507,6 +513,7 @@ function createVenue(mkCanvas) {
       ctx.fillRect(0, vh * 0.72, vw, 2 * dpr);
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "rgba(5,4,10,0.9)";
+      L(0.55);
       for (const [bx, dir] of [[vw * 0.05, 1], [vw * 0.95, -1]]) {
         const sway = Math.sin(t * 0.8 + bx) * 0.04 + px.kickEnv * 0.015;
         const tx = bx + dir * vh * 0.12 + Math.sin(sway) * vh * 0.4, ty = vh * 0.32;
@@ -529,6 +536,7 @@ function createVenue(mkCanvas) {
       ctx.globalCompositeOperation = "lighter";
     } else if (v.decor === "rooftop") {
       // Dachterrasse: Skyline am Horizont mit funkelnden Fenstern, vorne ein Geländer, oben eine Lichterkette
+      L(0.12);
       sky ||= Array.from({ length: 26 }, (_, i) => ({ x: i / 26, w: 0.025 + Math.random() * 0.03, h: 0.04 + Math.random() * 0.1 }));
       win ||= Array.from({ length: 90 }, () => ({ b: Math.floor(Math.random() * 26), fx: Math.random(), fy: Math.random(), ph: Math.random() * 6.3 }));
       const hz = vh * 0.8;
@@ -543,6 +551,7 @@ function createVenue(mkCanvas) {
         ctx.globalAlpha = clamp(tw * (0.35 + beat * 0.25), 0, 1);
         ctx.drawImage(glowSprite(w.ph > 4.6 ? pal[1] : [255, 214, 150]), (b.x + w.fx * b.w) * vw - r, hz - (0.1 + w.fy * 0.85) * b.h * vh - r, r * 2, r * 2);
       }
+      L(0.42);
       for (let k = 0; k <= 18; k++) {
         const f = k / 18, y = vh * (0.06 + 0.05 * Math.sin(f * Math.PI));
         ctx.globalAlpha = clamp((0.28 + beat * 0.3) * (0.6 + 0.4 * Math.sin(t * 1.4 + k * 2.1)), 0, 1);
@@ -550,6 +559,7 @@ function createVenue(mkCanvas) {
         ctx.drawImage(glowSprite(k % 2 ? [255, 200, 130] : pal[k % 3]), f * vw - r, y - r, r * 2, r * 2);
       }
       ctx.globalAlpha = 1;
+      L(0.8);
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "rgba(5,4,10,0.75)";
       ctx.fillRect(0, vh * 0.84, vw, 3 * dpr);
@@ -557,6 +567,7 @@ function createVenue(mkCanvas) {
       ctx.globalCompositeOperation = "lighter";
     } else if (v.decor === "cathedral") {
       // Kathedrale: spitze Bögen rahmen die Bühne, oben eine Rosette in den Songfarben, Kerzen an den Seiten
+      L(0.45);
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "rgba(5,4,12,0.8)";
       for (const [x0, x1] of [[0, vw * 0.16], [vw * 0.84, vw]]) {
@@ -588,6 +599,7 @@ function createVenue(mkCanvas) {
         ctx.lineTo(mid - iw, vh * 0.7);
         ctx.fill();
       }
+      L(0.55);
       for (const side of [-1, 1]) for (let k = 0; k < 7; k++) {
         const x = vw / 2 + side * vw * (0.25 + k * 0.022), y = vh * (0.66 - (k % 3) * 0.018);
         const r = (7 + Math.sin(t * 9 + k * 3 + side) * 1.6) * dpr;
@@ -637,6 +649,7 @@ function createVenue(mkCanvas) {
     } else if (v.decor === "forest") {
       // Waldbühne: Baumsilhouetten links und rechts, Lichterketten dazwischen, Glühwürmchen auf den Hi-Hats
       ctx.globalCompositeOperation = "source-over";
+      L(0.55);
       ctx.fillStyle = "rgba(4,4,10,0.9)";
       for (const bx of [vw * 0.04, vw * 0.96, vw * 0.15, vw * 0.85]) {
         const tall = Math.abs(bx - vw / 2) > vw * 0.4, sway = Math.sin(t * 0.4 + bx) * 4 * dpr;
@@ -653,12 +666,14 @@ function createVenue(mkCanvas) {
         }
       }
       ctx.globalCompositeOperation = "lighter";
+      L(0.38);
       for (let k = 0; k <= 16; k++) {
         const f = k / 16, x = vw * (0.15 + 0.7 * f), y = vh * (0.3 + 0.08 * Math.sin(f * Math.PI));
         ctx.globalAlpha = clamp((0.25 + beat * 0.3) * (0.6 + 0.4 * Math.sin(t * 1.3 + k * 1.9)), 0, 1);
         const r = (7 + beat * 4) * dpr;
         ctx.drawImage(glowSprite(k % 3 ? [255, 205, 130] : pal[1]), x - r, y - r, r * 2, r * 2);
       }
+      L(0.7);
       flies ||= Array.from({ length: 50 }, () => ({ x: Math.random(), y: 0.35 + Math.random() * 0.45, ph: Math.random() * 6.3, sp: 0.3 + Math.random() * 0.5 }));
       const hat = px.hatEnv || 0;
       for (const f of flies) {
@@ -670,6 +685,7 @@ function createVenue(mkCanvas) {
       ctx.globalAlpha = 1;
     } else if (v.decor === "hall") {
       // Konzertsaal: Ränge mit warmen Lämpchen, zwei Kronleuchter oben – das Licht ist gedämpft und edel
+      L(0.42);
       for (const side of [-1, 1]) for (let tier = 0; tier < 3; tier++) {
         const y = vh * (0.3 + tier * 0.15), w = vw * (0.14 - tier * 0.015), x0 = side < 0 ? 0 : vw - w;
         ctx.globalCompositeOperation = "source-over";
@@ -683,6 +699,7 @@ function createVenue(mkCanvas) {
         }
         ctx.globalAlpha = 1;
       }
+      L(0.28);
       for (const x of [vw * 0.25, vw * 0.75]) {
         ctx.globalAlpha = clamp(0.5 + px.energy * 0.3, 0, 1);
         for (let k = 0; k < 8; k++) {
@@ -737,6 +754,7 @@ function createVenue(mkCanvas) {
     } else if (v.decor === "space") {
       // Weltall: Sternenfeld, das langsam vorbeizieht, oben rechts ein Planet mit leuchtendem Rand,
       // auf großen Schlägen eine Sternschnuppe
+      L(0.02);
       stars ||= Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random() * 0.8, z: 0.3 + Math.random() * 0.7, ph: Math.random() * 6.3 }));
       for (const s1 of stars) {
         const x = (((s1.x - t * 0.004 * s1.z) % 1) + 1) % 1, tw = 0.55 + 0.45 * Math.sin(t * (1 + s1.z) + s1.ph);
@@ -744,6 +762,7 @@ function createVenue(mkCanvas) {
         const r = (1.6 + s1.z * 2.4) * dpr;
         ctx.drawImage(glowSprite(s1.ph > 5 ? pal[2] : [235, 240, 255]), x * vw - r, s1.y * vh - r, r * 2, r * 2);
       }
+      L(0.07);
       // 1.35: Planet als gemalte Kugel (Bänder, Licht von links oben, Nachtseite) statt einer dunklen Scheibe
       const pr = Math.min(vw, vh) * 0.32, pxx = vw * 0.86, pyy = -pr * 0.35;
       ctx.globalAlpha = 1;
@@ -788,6 +807,7 @@ function createVenue(mkCanvas) {
     } else if (v.decor === "neon") {
       // Neon-Straße: Häuserzeilen links und rechts mit senkrechten Leuchtschildern, die im Takt flackern,
       // und ein nasser Boden, der die Farben spiegelt
+      L(0.5);
       neonSigns ||= Array.from({ length: 10 }, (_, i) => ({ side: i % 2 ? 1 : -1, d: Math.floor(i / 2) / 5, h: 0.14 + Math.random() * 0.16, y: 0.18 + Math.random() * 0.3, c: i % 3, ph: Math.random() * 6.3 }));
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "rgba(5,4,12,0.88)";
@@ -808,6 +828,7 @@ function createVenue(mkCanvas) {
         for (let k = 0; k < 3; k++) ctx.drawImage(glowSprite(c), x - r, y + (h * k) / 2 - r, r * 2, r * 2);
         ctx.globalAlpha = 1;
       }
+      L(0.85);
       const wet = ctx.createLinearGradient(0, vh * 0.86, 0, vh);
       wet.addColorStop(0, rgba(pal[0], 0));
       wet.addColorStop(1, rgba(pal[0], (0.08 + beat * 0.12).toFixed(3)));
@@ -846,11 +867,15 @@ function createVenue(mkCanvas) {
       // Skihütte: verschneite Gipfel im Hintergrund, eine Lichterkette am Dachgiebel, leise fallender Schnee
       ctx.globalCompositeOperation = "source-over";
       // Berge nur am Rand und unten (das Cover und der Titel bleiben frei), Schnee als heller Saum am Grat
+      L(0.12);
       const peaks = [[0, 0.62], [0.1, 0.5], [0.22, 0.66], [0.34, 0.74], [0.5, 0.78], [0.66, 0.73], [0.78, 0.64], [0.9, 0.48], [1, 0.6]];
       const ridge = new Path2D();
-      ridge.moveTo(0, vh);
+      // (über die Ränder hinaus: fährt die Kamera, öffnet sich unten und seitlich keine Lücke – in Ruhe unsichtbar)
+      ridge.moveTo(-vw * 0.15, vh * 1.4);
+      ridge.lineTo(-vw * 0.15, vh * 0.62);
       for (const [x, y] of peaks) ridge.lineTo(vw * x, vh * y);
-      ridge.lineTo(vw, vh);
+      ridge.lineTo(vw * 1.15, vh * 0.6);
+      ridge.lineTo(vw * 1.15, vh * 1.4);
       ridge.closePath();
       ctx.fillStyle = "rgba(14,16,30,0.8)";
       ctx.fill(ridge);
@@ -863,12 +888,14 @@ function createVenue(mkCanvas) {
       ctx.fillRect(0, vh * 0.45, vw, vh * 0.3);
       ctx.restore();
       ctx.globalCompositeOperation = "lighter";
+      L(0.45);
       for (let k = 0; k <= 20; k++) {
         const f = k / 20, x = vw * f, y = vh * (0.04 + 0.1 * (1 - Math.abs(f - 0.5) * 2));
         ctx.globalAlpha = clamp((0.3 + beat * 0.35) * (0.6 + 0.4 * Math.sin(t * 1.5 + k * 1.3)), 0, 1);
         const r = (9 + beat * 5) * dpr;
         ctx.drawImage(glowSprite(k % 2 ? [255, 205, 130] : pal[k % 3]), x - r, y - r, r * 2, r * 2);
       }
+      L(0.95);
       snow ||= Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), sp: 0.02 + Math.random() * 0.04, ph: Math.random() * 6.3 }));
       for (const f of snow) {
         const y = (f.y + t * f.sp) % 1, x = f.x + Math.sin(t * 0.6 + f.ph) * 0.01;
@@ -879,6 +906,7 @@ function createVenue(mkCanvas) {
       ctx.globalAlpha = 1;
     } else if (v.decor === "desert") {
       // Wüste: Dünen am Horizont, ein großer Mond, Sterne, und ein warmes Feuerglühen hinter der Menge
+      L(0.02);
       stars ||= Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random() * 0.8, z: 0.3 + Math.random() * 0.7, ph: Math.random() * 6.3 }));
       for (const s1 of stars) {
         if (s1.y > 0.5) continue;
@@ -886,6 +914,7 @@ function createVenue(mkCanvas) {
         const r = (1.4 + s1.z * 2) * dpr;
         ctx.drawImage(glowSprite([255, 240, 220]), s1.x * vw - r, s1.y * vh - r, r * 2, r * 2);
       }
+      L(0.04);
       // 1.35: Mond als gemalte Scheibe (Meere, Krater, Randverdunklung) mit einem Lichthof, der im Dunst weiter und
       // weicher wird – er pulsiert nicht im Takt (ein Mond tut das nicht), er wird nur mit der Energie etwas heller
       const mr = Math.min(vw, vh) * 0.062, mx = vw * 0.2, my = vh * 0.2, hz = med;
@@ -898,17 +927,20 @@ function createVenue(mkCanvas) {
       ctx.globalAlpha = clamp(1 - hz * 0.28, 0.6, 1);
       ctx.drawImage(moonSprite(), mx - mr, my - mr, mr * 2, mr * 2);
       ctx.globalAlpha = 1;
+      L(0.22);
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "rgba(14,8,6,0.85)";
       for (const [y0, amp, ph] of [[0.76, 0.04, 0], [0.83, 0.03, 2]]) {
         ctx.beginPath();
-        ctx.moveTo(0, vh);
-        for (let x = 0; x <= 24; x++) ctx.lineTo((vw * x) / 24, vh * (y0 + amp * Math.sin(x * 0.55 + ph)));
-        ctx.lineTo(vw, vh);
+        // (über die Ränder hinaus, siehe Skihütte)
+        ctx.moveTo(-vw * 0.15, vh * 1.4);
+        for (let x = -4; x <= 28; x++) ctx.lineTo((vw * x) / 24, vh * (y0 + amp * Math.sin(x * 0.55 + ph)));
+        ctx.lineTo(vw * 1.17, vh * 1.4);
         ctx.closePath();
         ctx.fill();
       }
       ctx.globalCompositeOperation = "lighter";
+      L(0.6);
       const fire = ctx.createRadialGradient(vw / 2, vh, 0, vw / 2, vh, vh * 0.45);
       fire.addColorStop(0, `rgba(255,140,60,${(0.12 + px.kickEnv * 0.1 + px.drop * 0.08).toFixed(3)})`);
       fire.addColorStop(1, "rgba(255,140,60,0)");
@@ -1603,7 +1635,15 @@ function createVenue(mkCanvas) {
       p.sh = (p.sh || 0) + ((lifted ? 1 : 0) - (p.sh || 0)) * (1 - Math.exp(-dt * 4)); // weich hoch auf die Schultern
       const yy = y - 58 * s1 * p.sh;
       // Licht kommt von der Bühnenmitte: rechts davon gespiegelt zeichnen, damit der Lichtsaum zur Mitte zeigt
-      const vis = x > vx0 - 60 * s1 && x < vx1 + 60 * s1;
+      const vis = st.view ? lt.a * x + lt.e > -60 * s1 * lt.a - vw * 0.04 && lt.a * x + lt.e < vw * 1.04 + 60 * s1 * lt.a : x > vx0 - 60 * s1 && x < vx1 + 60 * s1;
+      // Messung (st.prof): Breite, die jede Reihe auf dem Bild abdeckt, und wo ihr oberer Rand steht
+      if (prof.on && vis) {
+        const sx = lt.a * x + lt.c * yy + lt.e, R = rowCov[p.lv] ||= [1e9, -1e9, 1e9];
+        if (sx < R[0]) R[0] = sx;
+        if (sx > R[1]) R[1] = sx;
+        const sy = lt.b * x + lt.d * (vh - 150 * p.sc * u) + lt.f;
+        if (sy < R[2]) R[2] = sy;
+      }
       const k1 = s1 / sp.S, flip = p.x > mid, bx = flip ? -x : x, hx = bx + (flip ? -hdx : hdx);
       if (vis) {
         if (flip) ctx.scale(-1, 1);
@@ -1780,24 +1820,46 @@ function createVenue(mkCanvas) {
     if (st.cam.s === 1 && !dx && !dy) return;
     ctx.setTransform(st.cam.s, 0, 0, st.cam.s, ((1 - st.cam.s) * vw) / 2 + dx * st.dpr, ((1 - st.cam.s) * vh) / 2 + dy * st.dpr);
   }
-  // 1.35 Tiefe: Ebene in Tiefe d (0 = unendlich weit, 1 = vorderste Reihe der Menge) – Blick zur Seite verschiebt nahe
-  // Ebenen stark und ferne kaum, näher heran vergrößert nahe Ebenen mehr. Nahe Ebenen werden um den Versatz größer
-  // gezeichnet, damit am Rand keine Lücke aufgeht. Ohne Kamera: genau stageCam.
-  function layer(ctx, st, d) {
+  // 1.35 Tiefe: Ebene in Tiefe d (0 = unendlich weit, 0,35 = Bühne, 1 = vorderste Reihe, > 1 = Vordergrund).
+  // · Seitfahrt mit Gegenschwenk: die Bühne (Fokus) bleibt stehen, Nahes zieht vorbei, Fernes wandert gegenläufig –
+  //   so liest sich der Versatz als Raum (nicht als Schieben des ganzen Bilds)
+  // · Höhe: die vorderste Reihe bleibt, wo sie ist (die Kamera neigt mit); steigt die Kamera, rücken Bühne und
+  //   hintere Reihen nach oben, die Reihen gehen auseinander – sinkt sie, schieben sie sich zusammen
+  // · näher: vom Boden aus vergrößert (die Menge verlässt nie den unteren Rand), Nahes mehr als Fernes
+  // · Neigung (≤ 1,5°): alle Ebenen gleich, um den Winkel größer gezeichnet, damit keine Ecke leer wird
+  // · skew: Strahlen – ihr Ursprung steht im Rig (d), ihr Ende in Tiefe skew; der Kegel streckt sich durch den Raum
+  // Ohne Kamera (oder in Ruhe): genau stageCam. lt hält die zuletzt gesetzte Abbildung (für Ausschnitt und Messung).
+  const TX = 0.07, TY = 0.075, TZ = 0.2, FOCUS = 0.35;
+  const lt = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  function layer(ctx, st, d, skew = 0) {
     const v = st.view;
-    if (!v || (!v.x && !v.y && !v.z)) {
+    if (!v || (!v.x && !v.y && !v.z && !v.r)) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      return stageCam(ctx, st);
+      stageCam(ctx, st);
+      [lt.a, lt.b, lt.c, lt.d, lt.e, lt.f] = [st.cam.s, 0, 0, st.cam.s, ((1 - st.cam.s) * vw) / 2, ((1 - st.cam.s) * vh) / 2];
+      return;
     }
     const dx = st.cam.x + (st.dep.on ? st.dep.x * 34 : 0), dy = st.cam.y + (st.dep.on ? st.dep.y * 14 : 0);
-    const ox = -v.x * vw * 0.075 * d, oy = v.y * vh * 0.07 * d;
-    const over = d > 0.45 ? 1 + 2.2 * (Math.abs(ox) / vw + Math.abs(oy) / vh) : 1;
-    const S = st.cam.s * (1 + v.z * 0.16 * d) * over;
-    // (vergrößert wird um einen Punkt unter der Bildmitte: die Menge bleibt beim Heranfahren im Bild)
-    ctx.setTransform(S, 0, 0, S, ((1 - S) * vw) / 2 + dx * st.dpr + ox, (1 - S) * vh * 0.66 + dy * st.dpr + oy);
+    const ox = -v.x * vw * TX * (d - FOCUS), oy = -v.y * vh * TY * (1 - d);
+    const cr = Math.cos(v.r), sr = Math.sin(v.r);
+    const S = st.cam.s * (1 + Math.max(-0.4, v.z) * TZ * d) * (1 + 2.2 * Math.abs(sr));
+    // Abbildung p' = R·S·(p − A) + A + o, A = Bildmitte am unteren Rand
+    const A0 = vw / 2, A1 = vh;
+    const m00 = S * cr, m01 = -S * sr, m10 = S * sr, m11 = S * cr;
+    let e = A0 + ox + dx * st.dpr - (m00 * A0 + m01 * A1), f2 = A1 + oy + dy * st.dpr - (m10 * A0 + m11 * A1);
+    let c = m01;
+    if (skew) {
+      // Kegelende (unten) folgt der Tiefe skew, der Ursprung (oben) der Tiefe d
+      const k = (-v.x * vw * TX * (skew - FOCUS) - ox) / vh;
+      c += k * S;
+    }
+    [lt.a, lt.b, lt.c, lt.d, lt.e, lt.f] = [m00, m10, c, m11, e, f2];
+    ctx.setTransform(m00, m10, c, m11, e, f2);
   }
   // Überblendung zwischen Locations: das letzte Bild der alten bleibt kurz liegen und blendet aus
-  let lastV = null, vSnap = null, vT = 0, med = 0.6;
+  let lastV = null, vSnap = null, vT = 0, med = 0.6, layCtx = null, laySt = null;
+  const dfx = createDepthFx(makeCanvas, glowSprite);
+  const lay = (d) => layer(layCtx, laySt, d);
   const V_FADE = 1.3;
   function draw(ctx, st) {
     vw = st.vw;
@@ -1839,16 +1901,21 @@ function createVenue(mkCanvas) {
     ctx.globalCompositeOperation = "lighter";
     ctx.lineCap = "round";
     stageCam(ctx, st);
+    [layCtx, laySt] = [ctx, st];
     if (st.stage) {
       if (st.view) layer(ctx, st, 0.12);
       drawBackdrop(ctx, v, st);
-      if (st.view) layer(ctx, st, 0.35);
+      // Strahlen: Ursprung im Rig, Ende vorn bei der Menge (sie strecken sich beim Fahren durch den Raum)
+      if (st.view) layer(ctx, st, 0.35, 1.1);
       drawStage(ctx, st.pal, st.px, rgba, st.cx, st.cy, st.R, st.dpr, st.dt, st, v);
       lap(0);
+      if (st.view) layer(ctx, st, 0.35, 1.1);
       show.drawRig(ctx, st, v, st.px, st.pal, st.dpr);
       lap(1);
       if (st.view) layer(ctx, st, DECOR_D[v.decor] ?? 0.3);
       drawDecor(ctx, v, st.px, st.pal, rgba, st.dpr, st);
+      // Schwebeteilchen fern
+      if (st.view) dfx.drawMotes(ctx, st, 0, lay, vw, vh);
       lap(2);
     }
     if (st.view) layer(ctx, st, 0.38);
@@ -1871,12 +1938,19 @@ function createVenue(mkCanvas) {
     lap(5);
     if (st.view) layer(ctx, st, 0.62);
     if (st.stage && st.fog) drawFog(ctx, st, v);
+    if (st.view && st.stage) dfx.drawMotes(ctx, st, 1, lay, vw, vh);
     lap(6);
     if (st.view) layer(ctx, st, 0.1);
     if (st.stage && v.open) drawDrones(ctx, st);
     lap(7);
     if (crowdA > 0.01) drawCrowd(ctx, st.px, st.pal, st.dpr, rgba, st.dt, st, v, crowdA);
     lap(8);
+    // Tiefe: Teilchen vor der Menge, dann der Vordergrund ganz nah (zieht beim Fahren vorbei)
+    if (st.view && st.stage) {
+      dfx.drawMotes(ctx, st, 2, lay, vw, vh);
+      dfx.drawNear(ctx, st, v, lay, vw, vh);
+      dfx.drawMotes(ctx, st, 3, lay, vw, vh);
+    }
     // Reaktionen der Gäste: vor der Menge, im unteren Viertel
     if (st.view) layer(ctx, st, 1.1);
     rfx.draw(ctx, st);
@@ -1900,10 +1974,12 @@ function createVenue(mkCanvas) {
     lap(10);
   }
   // Messwerte seit dem letzten Abruf (und zurücksetzen): Millisekunden je Ebene, neue Bilder, Größe der Speicher
+  const rowCov = [];
   function stats() {
     const ms = {};
     PROF.forEach((k, i) => (ms[k] = Math.round(prof.ms[i] * 100) / 100));
-    const out = { n: prof.n, ms, glowMiss: prof.glowMiss, bodyMiss: prof.bodyMiss, canvases: prof.canvases, glows: glowSmall.size + glowBig.size, bodies: bodySprites.size, people: crowd?.people.length || 0 };
+    const out = { n: prof.n, ms, glowMiss: prof.glowMiss, bodyMiss: prof.bodyMiss, canvases: prof.canvases, glows: glowSmall.size + glowBig.size, bodies: bodySprites.size, people: crowd?.people.length || 0, rows: rowCov.map((r) => r && r.map((x) => Math.round(x))), vw, vh };
+    rowCov.length = 0;
     prof.ms.fill(0);
     prof.n = prof.glowMiss = prof.bodyMiss = prof.canvases = 0;
     return out;
