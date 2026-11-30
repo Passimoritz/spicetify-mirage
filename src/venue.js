@@ -1615,7 +1615,9 @@ function createVenue(mkCanvas) {
     // sichtbarer Ausschnitt (mit Kamerazoom): Leute außerhalb nur weiterrechnen, nicht zeichnen
     const cs = st.cam?.s || 1, ctx0 = ((1 - cs) * vw) / 2 + ((st.cam?.x || 0) + (st.dep?.on ? st.dep.x * 34 : 0)) * dpr;
     // (mit der Tiefen-Kamera rücken Leute vom Rand ins Bild: etwas Spielraum)
-    const mg = st.view ? vw * 0.12 : 0, vx0 = -ctx0 / cs - mg, vx1 = (vw - ctx0) / cs + mg;
+    // (in Ruhe genau der Ausschnitt der flachen Bühne – auch wer am Rand nur mit einem Arm ins Bild ragt, wird gleich behandelt)
+    const sv = st.view, moving = !!sv && !!(sv.x || sv.y || sv.z || sv.r);
+    const mg = moving ? vw * 0.12 : 0, vx0 = -ctx0 / cs - mg, vx1 = (vw - ctx0) / cs + mg;
     for (const p of crowd.people) {
       if (p.lv !== curLv) {
         if (curLv >= 0) {
@@ -1673,7 +1675,7 @@ function createVenue(mkCanvas) {
       p.sh = (p.sh || 0) + ((lifted ? 1 : 0) - (p.sh || 0)) * (1 - Math.exp(-dt * 4)); // weich hoch auf die Schultern
       const yy = y - 58 * s1 * p.sh;
       // Licht kommt von der Bühnenmitte: rechts davon gespiegelt zeichnen, damit der Lichtsaum zur Mitte zeigt
-      const vis = st.view ? lt.a * x + lt.e > -60 * s1 * lt.a - vw * 0.04 && lt.a * x + lt.e < vw * 1.04 + 60 * s1 * lt.a : x > vx0 - 60 * s1 && x < vx1 + 60 * s1;
+      const vis = moving ? lt.a * x + lt.e > -110 * s1 * lt.a - vw * 0.04 && lt.a * x + lt.e < vw * 1.04 + 110 * s1 * lt.a : x > vx0 - 60 * s1 && x < vx1 + 60 * s1;
       // Messung (st.prof): Breite, die jede Reihe auf dem Bild abdeckt, und wo ihr oberer Rand steht
       if (prof.on && vis) {
         const sx = lt.a * x + lt.c * yy + lt.e, R = rowCov[p.lv] ||= [1e9, -1e9, 1e9];
@@ -1877,8 +1879,8 @@ function createVenue(mkCanvas) {
   function layer(ctx, st, d, skew = 0, row = false) {
     const v = st.view;
     if (!v || (!v.x && !v.y && !v.z && !v.r)) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      stageCam(ctx, st);
+      // in Ruhe: die Abbildung bleibt genau, wie die flache Bühne sie gerade hat (auch, wenn eine Ebene davor sie
+      // verändert hat) – nur die Merkwerte für Ausschnitt und Messung
       lt.a = lt.d = st.cam.s;
       lt.b = lt.c = 0;
       lt.e = ((1 - st.cam.s) * vw) / 2;
@@ -2033,6 +2035,13 @@ function createVenue(mkCanvas) {
     if (st.view) layer(ctx, st, 0.62, 0, true);
     if (st.stage && st.fog) drawFog(ctx, st, v);
     if (st.view && st.stage) dfx.drawMotes(ctx, st, 1, lay, vw, vh, dm);
+    // Tiefe: Lichtsäulen durch den Dunst und hängende Dinge (Spiegelkugel, Laternen, Fahnen) – nur beim Fahren
+    // (wenige vorgezeichnete Bilder – auch auf der kleinsten Qualitätsstufe)
+    const xq = true;
+    if (st.view && st.stage && xq) {
+      dfx.drawShafts(ctx, st, lay, vw, vh, dm);
+      dfx.drawHanging(ctx, st, v, lay, vw, vh, dm);
+    }
     lap(6);
     if (st.view) layer(ctx, st, 0.1);
     if (st.stage && v.open) drawDrones(ctx, st);
@@ -2048,6 +2057,13 @@ function createVenue(mkCanvas) {
     // Reaktionen der Gäste: vor der Menge, im unteren Viertel
     if (st.view) layer(ctx, st, 1.1);
     rfx.draw(ctx, st);
+    // Tiefe: Flug durch Staub und Konfetti (Drop), Linsenreflex an der mittleren Rig-Lampe
+    if (st.view && st.stage && xq) {
+      layer(ctx, st, 0.35);
+      const fxs = lt.a * (vw / 2) + lt.c * (vh * 0.04) + lt.e;
+      dfx.drawFly(ctx, st, vw, vh, st.view.fly || 0);
+      dfx.drawFlare(ctx, st, vw, vh, dm, fxs);
+    }
     lap(9);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (vT && vSnap) {

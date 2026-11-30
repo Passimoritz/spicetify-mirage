@@ -281,7 +281,8 @@ function createDepthFx(makeCanvas, glowSprite) {
       const H = vh * hFrac, W = (H * s.W) / s.H;
       // am äußersten Rand: höchstens ein gutes Zehntel der Breite ragt in der Ruhelage ins Bild
       const x = side < 0 ? -W * (heads ? 0.42 : 0.55) : vw - W * (heads ? 0.58 : 0.45);
-      const y = vh - H + (heads ? H * 0.16 + bob * H * 0.05 : 0);
+      // (im Drop gehen die Hände der vordersten Gäste hoch)
+      const y = vh - H + (heads ? H * 0.16 + bob * H * 0.05 - clamp(px.drop || 0, 0, 1) * H * 0.14 : 0);
       const c = pal[i % 3];
       // Gegenlicht hinter den Köpfen: der Dunst dort leuchtet, die Silhouetten heben sich ab
       if (heads) {
@@ -319,8 +320,258 @@ function createDepthFx(makeCanvas, glowSprite) {
         ctx.drawImage(glowSprite([255, 206, 150]), lx - r, ly - r, r * 2, r * 2);
       }
     }
+    // über die Schulter (view.fg): zwei Gäste der vordersten Reihe ganz nah, groß, unscharf, links unten im Bild
+    const fg = (st.view?.fg || 0) * m;
+    if (fg > 0.01) {
+      layer(2.3);
+      const s = sprite("heads"), H = vh * 0.78, W = (H * s.W) / s.H, x = -W * 0.18, y = vh - H * 0.86 + bob * H * 0.03;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = clamp(0.3 * fg, 0, 1);
+      ctx.drawImage(glowSprite(pal[0], true), x, y - H * 0.25, W * 1.1, H);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 0.98 * fg;
+      ctx.drawImage(s.body, x, y, W, H);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.35 * fg;
+      ctx.drawImage(tinted(s, pal[1]), x, y, W, H);
+    }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "lighter";
+  }
+  /* ---- Lichtsäulen: vom Rig durch den Dunst, in vier Tiefen (sie ziehen beim Fahren verschieden schnell vorbei) */
+  let shaftCv = null;
+  function shaftSprite() {
+    if (shaftCv) return shaftCv;
+    const W = 64, H = 256;
+    shaftCv = makeCanvas(W, H);
+    [shaftCv.width, shaftCv.height] = [W, H];
+    const x = shaftCv.getContext("2d"), img = x.createImageData(W, H), d = img.data;
+    for (let j = 0; j < H; j++) {
+      const v = j / H, half = 0.12 + v * 0.38;
+      for (let i = 0; i < W; i++) {
+        const u = Math.abs(i / W - 0.5) / half, o = (j * W + i) * 4;
+        const a = u < 1 ? (1 - u * u) * (1 - v) ** 1.4 * Math.min(1, v * 12) : 0;
+        d[o] = d[o + 1] = d[o + 2] = 255;
+        d[o + 3] = Math.round(a * 255);
+      }
+    }
+    x.putImageData(img, 0, 0);
+    return shaftCv;
+  }
+  const SHAFTS = [[0.18, 0.42], [0.4, 0.58], [0.63, 0.72], [0.86, 0.86]];
+  function drawShafts(ctx, st, layer, vw, vh, m) {
+    if (m < 0.01) return;
+    const pal = st.pal, e = st.px?.energy || 0, sp = shaftSprite();
+    for (let i = 0; i < SHAFTS.length; i++) {
+      const [fx, d] = SHAFTS[i];
+      layer(d);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = clamp(0.1 * m * (0.6 + e * 0.5), 0, 1);
+      const W = vw * 0.16, c = pal[i % 3];
+      ctx.drawImage(tintOf(sp, c, i), fx * vw - W / 2, -vh * 0.05, W, vh * 0.95);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // eingefärbte Kopie eines weißen Bilds (je Platz eine, neu nur bei anderer Farbe)
+  const tints = [], dimC = [0, 0, 0];
+  function tintOf(src, c, slot) {
+    const k = ((c[0] >> 4) << 8) | ((c[1] >> 4) << 4) | (c[2] >> 4);
+    let t = tints[slot];
+    if (!t) {
+      t = tints[slot] = { cv: makeCanvas(src.width, src.height), key: -1 };
+      [t.cv.width, t.cv.height] = [src.width, src.height];
+    }
+    if (t.key !== k) {
+      t.key = k;
+      const x = t.cv.getContext("2d");
+      x.globalCompositeOperation = "copy";
+      x.drawImage(src, 0, 0);
+      x.globalCompositeOperation = "source-in";
+      x.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+      x.fillRect(0, 0, src.width, src.height);
+      x.globalCompositeOperation = "source-over";
+    }
+    return t.cv;
+  }
+  /* ---- Hängende Dinge in verschiedenen Tiefen: Spiegelkugel (Club), Papierlaternen (Strand, Dachterrasse),
+     Fahnen (Festival, Stadion) */
+  let ballCv = null, lanternCv = null, bannerCv = null;
+  function ballSprite() {
+    if (ballCv) return ballCv;
+    const S = 128;
+    ballCv = makeCanvas(S, S);
+    [ballCv.width, ballCv.height] = [S, S];
+    const x = ballCv.getContext("2d"), r = S / 2 - 2;
+    // Kugel aus Spiegelplättchen: Raster auf der Kugel, jedes Plättchen etwas anders hell
+    let seed = 17;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let j = -r; j < r; j += 7) for (let i = -r; i < r; i += 7) {
+      const q = Math.hypot(i + 3.5, j + 3.5);
+      if (q > r) continue;
+      const z = Math.sqrt(1 - (q / r) ** 2), l = 40 + 150 * z * (0.5 + 0.5 * rnd());
+      x.fillStyle = `rgb(${l | 0},${l | 0},${(l + 12) | 0})`;
+      x.fillRect(S / 2 + i, S / 2 + j, 6, 6);
+    }
+    return ballCv;
+  }
+  function lanternSprite() {
+    if (lanternCv) return lanternCv;
+    const W = 64, H = 96;
+    lanternCv = makeCanvas(W, H);
+    [lanternCv.width, lanternCv.height] = [W, H];
+    const x = lanternCv.getContext("2d"), g = x.createRadialGradient(W / 2, H * 0.55, 2, W / 2, H * 0.55, W * 0.5);
+    g.addColorStop(0, "rgb(255,236,200)");
+    g.addColorStop(0.6, "rgb(255,170,90)");
+    g.addColorStop(1, "rgb(170,70,40)");
+    x.fillStyle = g;
+    x.beginPath();
+    x.ellipse(W / 2, H * 0.55, W * 0.42, H * 0.38, 0, 0, Math.PI * 2);
+    x.fill();
+    x.strokeStyle = "rgba(120,50,30,0.6)";
+    x.lineWidth = 1.5;
+    for (const k of [-0.2, 0, 0.2]) {
+      x.beginPath();
+      x.ellipse(W / 2, H * 0.55 + k * H, W * 0.42 * Math.sqrt(1 - (k / 0.38) ** 2 * 0.9), 2.5, 0, 0, Math.PI * 2);
+      x.stroke();
+    }
+    x.fillStyle = "rgb(40,20,14)";
+    x.fillRect(W * 0.36, H * 0.14, W * 0.28, H * 0.05);
+    x.fillRect(W * 0.36, H * 0.91, W * 0.28, H * 0.05);
+    return lanternCv;
+  }
+  function bannerSprite() {
+    if (bannerCv) return bannerCv;
+    const W = 80, H = 240;
+    bannerCv = makeCanvas(W, H);
+    [bannerCv.width, bannerCv.height] = [W, H];
+    const x = bannerCv.getContext("2d");
+    // Fahne: weiß (wird eingefärbt), unten ausgeschnitten, mit leichtem Faltenwurf
+    x.fillStyle = "#fff";
+    x.beginPath();
+    x.moveTo(4, 8);
+    x.lineTo(W - 4, 8);
+    x.lineTo(W - 4, H - 4);
+    x.lineTo(W / 2, H - 34);
+    x.lineTo(4, H - 4);
+    x.fill();
+    x.globalCompositeOperation = "source-atop";
+    for (let i = 0; i < 5; i++) {
+      const g = x.createLinearGradient(i * 16, 0, i * 16 + 16, 0);
+      g.addColorStop(0, "rgba(0,0,0,0.28)");
+      g.addColorStop(0.5, "rgba(0,0,0,0)");
+      g.addColorStop(1, "rgba(0,0,0,0.18)");
+      x.fillStyle = g;
+      x.fillRect(i * 16, 0, 16, H);
+    }
+    x.globalCompositeOperation = "source-over";
+    x.fillStyle = "rgb(30,26,34)";
+    x.fillRect(0, 0, W, 10);
+    return bannerCv;
+  }
+  // [x (Anteil), y (Anteil), Größe (Anteil der Höhe), Tiefe]
+  const HANG = {
+    club: [["ball", 0.3, 0.13, 0.075, 0.62]],
+    beach: [["lantern", 0.12, 0.2, 0.06, 0.55], ["lantern", 0.3, 0.12, 0.05, 0.45], ["lantern", 0.7, 0.14, 0.05, 0.5], ["lantern", 0.9, 0.22, 0.07, 0.75]],
+    rooftop: [["lantern", 0.1, 0.16, 0.06, 0.6], ["lantern", 0.32, 0.1, 0.045, 0.42], ["lantern", 0.68, 0.11, 0.05, 0.48], ["lantern", 0.88, 0.18, 0.07, 0.8]],
+    towers: [["banner", 0.1, 0.06, 0.3, 0.55], ["banner", 0.27, 0.04, 0.22, 0.42], ["banner", 0.73, 0.04, 0.22, 0.42], ["banner", 0.9, 0.06, 0.3, 0.55]],
+    stands: [["banner", 0.12, 0.05, 0.26, 0.5], ["banner", 0.88, 0.05, 0.26, 0.5]],
+  };
+  function drawHanging(ctx, st, v, layer, vw, vh, m) {
+    if (m < 0.01) return;
+    const list = HANG[v.decor];
+    if (!list) return;
+    const pal = st.pal, t = st.t, beat = Math.max(st.px?.accent || 0, st.px?.kickEnv || 0);
+    for (let i = 0; i < list.length; i++) {
+      const [kind, fx, fy, size, d] = list[i];
+      layer(d);
+      const H = vh * size, x = fx * vw, y = fy * vh + Math.sin(t * 0.7 + i) * vh * 0.004;
+      // Schnur von oben
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 0.5 * m;
+      ctx.fillStyle = "rgb(20,18,26)";
+      ctx.fillRect(x - 0.75, -vh * 0.2, 1.5, y + vh * 0.2 - H * 0.5);
+      if (kind === "ball") {
+        const sp = ballSprite(), r = H / 2, rot = (t * 0.6) % 1;
+        ctx.globalAlpha = m;
+        ctx.drawImage(sp, x - r, y - r, r * 2, r * 2);
+        // Glanzpunkte wandern mit der Drehung
+        ctx.globalCompositeOperation = "lighter";
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5 + rot) * Math.PI * 2, gx = x + Math.cos(a) * r * 0.6, gy = y + Math.sin(a * 1.3) * r * 0.5, gr = r * (0.18 + beat * 0.2);
+          ctx.globalAlpha = clamp(m * (0.35 + beat * 0.5) * (0.5 + 0.5 * Math.cos(a)), 0, 1);
+          ctx.drawImage(glowSprite(k % 2 ? [255, 255, 255] : pal[k % 3]), gx - gr, gy - gr, gr * 2, gr * 2);
+        }
+      } else if (kind === "lantern") {
+        const sp = lanternSprite(), W = (H * 64) / 96;
+        ctx.globalAlpha = m;
+        ctx.drawImage(sp, x - W / 2, y - H / 2, W, H);
+        ctx.globalCompositeOperation = "lighter";
+        const r = H * 1.3;
+        ctx.globalAlpha = 0.35 * m;
+        ctx.drawImage(glowSprite([255, 190, 120]), x - r, y - r, r * 2, r * 2);
+      } else {
+        const W = (H * 80) / 240, sway = Math.sin(t * 0.9 + i * 1.7) * 0.03;
+        ctx.save();
+        ctx.translate(x, y - H / 2);
+        ctx.rotate(sway);
+        ctx.globalAlpha = 0.85 * m;
+        const pc = pal[i % 3];
+        [dimC[0], dimC[1], dimC[2]] = [pc[0] * 0.55, pc[1] * 0.55, pc[2] * 0.55];
+        ctx.drawImage(tintOf(bannerSprite(), dimC, 4 + i), -W / 2, 0, W, H);
+        ctx.restore();
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "lighter";
+  }
+  /* ---- Flug durch die Strahlen (view.fly): Staub und Konfetti, durch die die Kamera fliegt (strömen von der Mitte
+     nach außen und werden dabei größer) */
+  const FLY = Array.from({ length: 48 }, (_, i) => ({ a: Math.random() * Math.PI * 2, r: Math.random(), sp: 0.5 + Math.random(), c: i % 4, conf: i % 3 === 0 }));
+  function drawFly(ctx, st, vw, vh, fly) {
+    const dt = st.dt || 0.016;
+    for (const p of FLY) {
+      p.r += dt * p.sp * (0.25 + p.r * 1.4) * (fly > 0.01 ? 1 : 0);
+      if (p.r > 1.25) [p.r, p.a] = [0.02 + Math.random() * 0.1, Math.random() * Math.PI * 2];
+    }
+    if (fly < 0.01) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "lighter";
+    const cx = vw / 2, cy = vh * 0.42, R = Math.hypot(vw, vh) * 0.55, pal = st.pal;
+    for (const p of FLY) {
+      const x = cx + Math.cos(p.a) * p.r * R, y = cy + Math.sin(p.a) * p.r * R * 0.8, s = (2 + p.r * p.r * 22) * (st.dpr || 1);
+      ctx.globalAlpha = clamp(fly * (0.08 + p.r * 0.35) * (1.2 - p.r), 0, 1);
+      if (p.conf) {
+        ctx.fillStyle = `rgb(${pal[p.c % 3][0] | 0},${pal[p.c % 3][1] | 0},${pal[p.c % 3][2] | 0})`;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(p.a + p.r * 6);
+        ctx.fillRect(-s * 0.5, -s * 0.25, s, s * 0.5);
+        ctx.restore();
+      } else ctx.drawImage(glowSprite(p.c === 3 ? [255, 230, 200] : pal[p.c]), x - s, y - s, s * 2, s * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+  /* ---- Linsenreflex: zieht die Kamera an einer hellen Lampe im Rig vorbei, ein feiner Streif und drei Geisterbilder
+     (leise; ohne Blitze noch leiser) */
+  function drawFlare(ctx, st, vw, vh, m, sx) {
+    if (m < 0.05) return;
+    const px = st.px || {}, k = clamp(1 - Math.abs(sx - vw / 2) / (vw * 0.35), 0, 1);
+    const I = m * k * (0.35 + Math.max(px.accent || 0, px.kickEnv || 0) * 0.5) * (st.noFlash ? 0.5 : 1);
+    if (I < 0.02) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "lighter";
+    const sy = vh * 0.04, c = st.pal[1];
+    // Streif: ein flach gezogener Leuchtpunkt
+    ctx.globalAlpha = clamp(I * 0.55, 0, 1);
+    [dimC[0], dimC[1], dimC[2]] = [(c[0] + 255) / 2, (c[1] + 255) / 2, (c[2] + 255) / 2];
+    ctx.drawImage(glowSprite(dimC), sx - vw * 0.35, sy - vh * 0.012, vw * 0.7, vh * 0.024);
+    // Geisterbilder auf der Linie durch die Bildmitte
+    for (const [f, r, a] of [[0.55, 0.03, 0.2], [1.25, 0.05, 0.12], [1.7, 0.08, 0.07]]) {
+      const gx = sx + (vw / 2 - sx) * f * 2, gy = sy + (vh / 2 - sy) * f * 2, R = vh * r;
+      ctx.globalAlpha = clamp(I * a, 0, 1);
+      ctx.drawImage(glowSprite(c, true), gx - R, gy - R, R * 2, R * 2);
+    }
+    ctx.globalAlpha = 1;
   }
   // Schwebeteilchen in vier Tiefen: fern (fein, dicht) … ganz nah (groß, weich, selten); dof macht ferne weicher
   const BANDS = [0.22, 0.55, 0.95, 1.55], COUNT = [44, 30, 18, 7];
@@ -347,7 +598,7 @@ function createDepthFx(makeCanvas, glowSprite) {
     }
     ctx.globalAlpha = 1;
   }
-  return { drawNear, drawMotes };
+  return { drawNear, drawMotes, drawShafts, drawHanging, drawFly, drawFlare };
 }
 
 export { createDepthFx, NEAR };
