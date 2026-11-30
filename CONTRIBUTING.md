@@ -39,7 +39,7 @@ spicetify watch -s   # re-applies the theme and reloads Spotify when Mirage/ cha
 | `npm run lint` | ESLint on `src/`, Stylelint on `Mirage/user.css` |
 | `npm run check` | rebuilds `Mirage/theme.js` and fails if the committed bundle is out of date |
 | `node tests/unit/<name>.test.js` | unit tests (CI runs every file in `tests/unit/`), e.g. `lyricvote`, `lyricsync`, `lyricstyle`, `wordsense` (with a labelled lyric corpus in `tests/unit/fixtures/`), `genres-all`, `noflash`, `settingsui`, `shortcuts` |
-| `npm run test:games` | plays all party games end to end, silently, with a local relay and fake Spotify |
+| `npm run test:games` | plays all party games and the other end-to-end cases, silently, with a local relay and fake Spotify. `E2E_ONLY=quiz,bomb` runs only those cases, `E2E_PART=2` the second of five parts (as CI splits them). Never run two end-to-end harnesses at the same time: they share the output folder and compete for the CPU, so timing cases fail |
 | `npm run test:phones` | the phone page in Chrome phone emulation and WebKit |
 | `npm run check:contrast` | every accent colour pair against 2,617 synthetic covers |
 | `npm run check:selectors` | checks Mirage's rules against your installed Spotify |
@@ -57,6 +57,8 @@ The nightly "Spotify watch" workflow runs `check:visual` against the newest Spot
 | Path | What it is |
 |---|---|
 | `src/` | The theme script as ES modules (`src/main.js` is the entry point). **Edit here.** |
+| `src/num.js` | Small pure helpers (such as `clamp`). Import them from here instead of copying them; the file never touches Spicetify (unlike `core.js`), so the modules that use it stay loadable in Node unit tests. |
+| `src/*.txt` | Plain text bundled as a string (for example the adult-mode word list). `.gitattributes` keeps these files LF on every system; otherwise `Mirage/theme.js` built on Windows differs from CI and `npm run check` fails. |
 | `Mirage/theme.js` | The bundle built from `src/` (`npm run build`). Don't edit by hand, but **do commit it**: the Marketplace loads it straight from the repo. |
 | `Mirage/user.css` | All styling. Plain CSS, linted with Stylelint. |
 | `Mirage/color.ini` | The colour schemes (`Mirage`, `Obsidian`, `Sakura`, `Abyss`, `Ember`, `Pearl`). |

@@ -2,7 +2,7 @@
 export const ADULT_TEXT = {
   en: {
     adultMode: "Adult mode (18+)",
-    adultModeHint: "Sung words about guns, violence, sex, drugs, booze and money get their own intense, stylised visuals in Party – a pistol fires on “shot”, a bomb goes off on “boom”. Playful lyrics react too. No gore, no nudity. Only for adults",
+    adultModeHint: "Sung words about guns, violence, sex, drugs, booze and money make the Party light show react – drawn only with light, haze and camera: a muzzle flash on “shot”, a light ring on “boom”. Swear words stay uncensored, playful lyrics react too. No pictures, no gore, no nudity. Only for adults",
     adultAsk: "This shows stylised weapons, gunfire, explosions and suggestive imagery. Only turn it on if you are 18 or older and everyone watching is too.",
     adultYes: "I'm 18+ – turn on",
     adultNo: "Cancel",
@@ -33,7 +33,7 @@ export const ADULT_TEXT = {
   },
   de: {
     adultMode: "Erwachsenen-Modus (ab 18)",
-    adultModeHint: "Gesungene Wörter zu Waffen, Gewalt, Sex, Drogen, Alkohol und Geld bekommen in Party eigene, krasse Bilder – bei „Schuss“ feuert eine Pistole, bei „Boom“ knallt eine Bombe. Auch der verspielte Liedtext reagiert. Kein Blut, keine Nacktheit. Nur für Erwachsene",
+    adultModeHint: "Gesungene Wörter zu Waffen, Gewalt, Sex, Drogen, Alkohol und Geld lassen die Lichtshow in Party reagieren – nur mit Licht, Dunst und Kamera: ein Mündungsblitz bei „Schuss“, ein Lichtring bei „Boom“. Schimpfwörter bleiben unzensiert, auch der verspielte Liedtext reagiert. Keine Bilder, kein Blut, keine Nacktheit. Nur für Erwachsene",
     adultAsk: "Das zeigt stilisierte Waffen, Schüsse, Explosionen und anzügliche Motive. Schalte es nur ein, wenn du mindestens 18 bist und alle, die zuschauen, auch.",
     adultYes: "Ich bin 18+ – einschalten",
     adultNo: "Abbrechen",
@@ -64,7 +64,7 @@ export const ADULT_TEXT = {
   },
   es: {
     adultMode: "Modo adulto (+18)",
-    adultModeHint: "Las palabras cantadas sobre armas, violencia, sexo, drogas, alcohol y dinero tienen en Fiesta sus propios efectos intensos y estilizados: con «shot» dispara una pistola, con «boom» estalla una bomba. La letra divertida también reacciona. Sin sangre ni desnudos. Solo para adultos",
+    adultModeHint: "Las palabras cantadas sobre armas, violencia, sexo, drogas, alcohol y dinero hacen reaccionar el espectáculo de luces de Fiesta, solo con luz, niebla y cámara: un fogonazo con «shot», un anillo de luz con «boom». Las palabrotas no se censuran y la letra divertida también reacciona. Sin imágenes, sin sangre, sin desnudos. Solo para adultos",
     adultAsk: "Muestra armas estilizadas, disparos, explosiones e imágenes insinuantes. Actívalo solo si tienes 18 años o más, igual que todos los que miran.",
     adultYes: "Tengo +18 – activar",
     adultNo: "Cancelar",
@@ -95,7 +95,7 @@ export const ADULT_TEXT = {
   },
   fr: {
     adultMode: "Mode adulte (18+)",
-    adultModeHint: "Les mots chantés sur les armes, la violence, le sexe, la drogue, l'alcool et l'argent ont leurs propres visuels intenses et stylisés en Fête : un pistolet tire sur « shot », une bombe explose sur « boom ». Les paroles ludiques réagissent aussi. Ni sang ni nudité. Réservé aux adultes",
+    adultModeHint: "Les mots chantés sur les armes, la violence, le sexe, la drogue, l'alcool et l'argent font réagir le spectacle de lumière en Fête – uniquement avec lumière, brume et caméra : un éclair de bouche sur « shot », un anneau de lumière sur « boom ». Les gros mots ne sont pas censurés et les paroles ludiques réagissent aussi. Pas d'images, pas de sang, pas de nudité. Réservé aux adultes",
     adultAsk: "Ce mode affiche des armes stylisées, des tirs, des explosions et des images suggestives. Ne l'active que si tu as 18 ans ou plus, tout comme ceux qui regardent.",
     adultYes: "J'ai 18 ans ou plus – activer",
     adultNo: "Annuler",
@@ -126,7 +126,7 @@ export const ADULT_TEXT = {
   },
   it: {
     adultMode: "Modalità adulti (18+)",
-    adultModeHint: "Le parole cantate su armi, violenza, sesso, droghe, alcol e soldi hanno in Festa effetti propri, intensi e stilizzati: con «shot» spara una pistola, con «boom» esplode una bomba. Anche il testo giocoso reagisce. Niente sangue, niente nudità. Solo per adulti",
+    adultModeHint: "Le parole cantate su armi, violenza, sesso, droghe, alcol e soldi fanno reagire lo spettacolo di luci in Festa, solo con luce, foschia e telecamera: un lampo di sparo con «shot», un anello di luce con «boom». Le parolacce non vengono censurate e anche il testo giocoso reagisce. Niente immagini, niente sangue, niente nudità. Solo per adulti",
     adultAsk: "Mostra armi stilizzate, spari, esplosioni e immagini allusive. Attivala solo se hai almeno 18 anni, come chi guarda con te.",
     adultYes: "Ho 18+ anni – attiva",
     adultNo: "Annulla",
@@ -157,7 +157,7 @@ export const ADULT_TEXT = {
   },
   ja: {
     adultMode: "成人向けモード（18+）",
-    adultModeHint: "銃・暴力・セックス・ドラッグ・酒・お金にまつわる歌詞に、パーティーで専用の強烈な演出が付きます。「shot」で拳銃が撃ち、「boom」で爆発。遊び心のある歌詞も反応します。流血や裸の表現はありません。成人向けです",
+    adultModeHint: "銃・暴力・セックス・ドラッグ・酒・お金にまつわる歌詞に、パーティーのライトショーが光・もや・カメラだけで反応します。「shot」でマズルフラッシュ、「boom」で光のリング。悪態は伏せ字にせず、遊び心のある歌詞も反応します。画像・流血・ヌードはありません。成人向け",
     adultAsk: "様式化した銃、銃撃、爆発、きわどいイメージが表示されます。18歳以上で、一緒に見る人も全員18歳以上の場合のみオンにしてください。",
     adultYes: "18歳以上です – オンにする",
     adultNo: "キャンセル",
@@ -188,7 +188,7 @@ export const ADULT_TEXT = {
   },
   ko: {
     adultMode: "성인 모드 (18+)",
-    adultModeHint: "총, 폭력, 섹스, 마약, 술, 돈에 관한 가사에 파티에서 전용 강렬한 연출이 붙습니다. “shot”에 권총이 발사되고 “boom”에 폭탄이 터집니다. 재미있는 가사도 반응합니다. 피나 노출은 없습니다. 성인 전용",
+    adultModeHint: "총, 폭력, 섹스, 마약, 술, 돈에 관한 가사에 파티의 조명 쇼가 빛, 연무, 카메라만으로 반응합니다. “shot”에는 총구 섬광, “boom”에는 빛의 고리. 욕설은 가리지 않으며 재미있는 가사도 반응합니다. 이미지, 유혈, 노출은 없습니다. 성인 전용",
     adultAsk: "양식화된 총, 총격, 폭발, 선정적인 이미지가 나옵니다. 본인과 함께 보는 모두가 18세 이상일 때만 켜세요.",
     adultYes: "18세 이상입니다 – 켜기",
     adultNo: "취소",
@@ -219,7 +219,7 @@ export const ADULT_TEXT = {
   },
   nl: {
     adultMode: "Volwassenenmodus (18+)",
-    adultModeHint: "Gezongen woorden over wapens, geweld, seks, drugs, drank en geld krijgen in Feest hun eigen heftige, gestileerde beelden – bij „shot” vuurt een pistool, bij „boom” ontploft een bom. Ook de speelse songtekst reageert. Geen bloed, geen naakt. Alleen voor volwassenen",
+    adultModeHint: "Gezongen woorden over wapens, geweld, seks, drugs, drank en geld laten de lichtshow in Feest reageren – alleen met licht, nevel en camera: een mondingsflits bij „shot”, een lichtring bij „boom”. Scheldwoorden blijven ongecensureerd, ook de speelse songtekst reageert. Geen beelden, geen bloed, geen naakt. Alleen voor volwassenen",
     adultAsk: "Dit toont gestileerde wapens, schoten, explosies en suggestieve beelden. Zet het alleen aan als jij en iedereen die meekijkt 18 of ouder zijn.",
     adultYes: "Ik ben 18+ – aanzetten",
     adultNo: "Annuleren",
@@ -250,7 +250,7 @@ export const ADULT_TEXT = {
   },
   pl: {
     adultMode: "Tryb dla dorosłych (18+)",
-    adultModeHint: "Śpiewane słowa o broni, przemocy, seksie, narkotykach, alkoholu i pieniądzach dostają w Imprezie własne, ostre, stylizowane efekty – przy „shot” strzela pistolet, przy „boom” wybucha bomba. Zabawny tekst też reaguje. Bez krwi i nagości. Tylko dla dorosłych",
+    adultModeHint: "Śpiewane słowa o broni, przemocy, seksie, narkotykach, alkoholu i pieniądzach wywołują reakcję pokazu świateł w Imprezie – tylko światłem, mgłą i kamerą: błysk wystrzału przy „shot”, pierścień światła przy „boom”. Przekleństwa nie są cenzurowane, zabawny tekst też reaguje. Bez obrazów, bez krwi, bez nagości. Tylko dla dorosłych",
     adultAsk: "Pokazuje stylizowaną broń, strzały, wybuchy i dwuznaczne obrazy. Włącz tylko, jeśli masz co najmniej 18 lat – tak jak wszyscy, którzy oglądają.",
     adultYes: "Mam 18+ – włącz",
     adultNo: "Anuluj",
@@ -281,7 +281,7 @@ export const ADULT_TEXT = {
   },
   pt: {
     adultMode: "Modo adulto (18+)",
-    adultModeHint: "Palavras cantadas sobre armas, violência, sexo, drogas, bebida e dinheiro ganham na Festa efeitos próprios, intensos e estilizados – com “shot” uma pistola dispara, com “boom” uma bomba explode. A letra divertida também reage. Sem sangue, sem nudez. Só para adultos",
+    adultModeHint: "Palavras cantadas sobre armas, violência, sexo, drogas, bebida e dinheiro fazem o show de luzes da Festa reagir – só com luz, névoa e câmera: um clarão de disparo com “shot”, um anel de luz com “boom”. Palavrões não são censurados e a letra divertida também reage. Sem imagens, sem sangue, sem nudez. Só para adultos",
     adultAsk: "Mostra armas estilizadas, tiros, explosões e imagens sugestivas. Ative só se você tem 18 anos ou mais, assim como todos que estão assistindo.",
     adultYes: "Tenho 18+ – ativar",
     adultNo: "Cancelar",
@@ -312,7 +312,7 @@ export const ADULT_TEXT = {
   },
   ru: {
     adultMode: "Режим для взрослых (18+)",
-    adultModeHint: "Спетые слова об оружии, насилии, сексе, наркотиках, алкоголе и деньгах получают на Вечеринке свои жёсткие стилизованные эффекты: на «shot» стреляет пистолет, на «boom» взрывается бомба. Игривый текст тоже реагирует. Без крови и наготы. Только для взрослых",
+    adultModeHint: "Спетые слова об оружии, насилии, сексе, наркотиках, алкоголе и деньгах заставляют световое шоу на Вечеринке реагировать – только светом, дымкой и камерой: дульная вспышка на «shot», световое кольцо на «boom». Ругательства не цензурируются, игривый текст тоже реагирует. Без картинок, крови и наготы. Только для взрослых",
     adultAsk: "Показывает стилизованное оружие, выстрелы, взрывы и откровенные образы. Включай, только если тебе есть 18 – и всем, кто смотрит, тоже.",
     adultYes: "Мне есть 18 – включить",
     adultNo: "Отмена",
@@ -343,7 +343,7 @@ export const ADULT_TEXT = {
   },
   tr: {
     adultMode: "Yetişkin modu (18+)",
-    adultModeHint: "Silah, şiddet, seks, uyuşturucu, alkol ve parayla ilgili söylenen kelimeler Parti'de kendine özgü sert, stilize efektler alır – “shot” deyince tabanca ateş eder, “boom” deyince bomba patlar. Eğlenceli sözler de tepki verir. Kan yok, çıplaklık yok. Sadece yetişkinler için",
+    adultModeHint: "Silah, şiddet, seks, uyuşturucu, alkol ve parayla ilgili söylenen kelimeler Parti'deki ışık gösterisini yalnızca ışık, sis ve kamerayla tepki verdirir: “shot” deyince namlu parlaması, “boom” deyince bir ışık halkası. Küfürler sansürlenmez, eğlenceli şarkı sözleri de tepki verir. Görsel, kan veya çıplaklık yok. Yalnızca yetişkinler için",
     adultAsk: "Stilize silahlar, silah sesleri, patlamalar ve imalı görseller gösterir. Yalnızca sen ve izleyen herkes 18 yaşından büyükse aç.",
     adultYes: "18+ yaşındayım – aç",
     adultNo: "İptal",
@@ -374,7 +374,7 @@ export const ADULT_TEXT = {
   },
   uk: {
     adultMode: "Режим для дорослих (18+)",
-    adultModeHint: "Проспівані слова про зброю, насильство, секс, наркотики, алкоголь і гроші отримують на Вечірці власні жорсткі стилізовані ефекти: на «shot» стріляє пістолет, на «boom» вибухає бомба. Грайливий текст теж реагує. Без крові та оголеності. Лише для дорослих",
+    adultModeHint: "Проспівані слова про зброю, насильство, секс, наркотики, алкоголь і гроші змушують світлове шоу на Вечірці реагувати – лише світлом, серпанком і камерою: дульний спалах на «shot», світлове кільце на «boom». Лайка не цензурується, грайливий текст теж реагує. Без зображень, крові й оголеності. Лише для дорослих",
     adultAsk: "Показує стилізовану зброю, постріли, вибухи та відверті образи. Вмикай, лише якщо тобі вже є 18 – і всім, хто дивиться, теж.",
     adultYes: "Мені є 18 – увімкнути",
     adultNo: "Скасувати",
@@ -405,7 +405,7 @@ export const ADULT_TEXT = {
   },
   zh: {
     adultMode: "成人模式（18+）",
-    adultModeHint: "唱到枪械、暴力、性、毒品、酒和钱的词时，派对里会出现专属的强烈风格化特效——唱到“shot”手枪开火，唱到“boom”炸弹爆炸。趣味歌词也会响应。没有血腥，没有裸露。仅限成人",
+    adultModeHint: "唱到枪械、暴力、性、毒品、酒和钱的词时，派对灯光秀只用灯光、烟雾和镜头来回应：唱到“shot”出现枪口闪光，唱到“boom”出现光环。脏话不做屏蔽，趣味歌词也会响应。没有图片、没有血腥、没有裸露。仅限成年人",
     adultAsk: "将显示风格化的枪械、枪击、爆炸和暗示性画面。只有当你和所有观看的人都年满 18 岁时才开启。",
     adultYes: "我已满 18 岁 – 开启",
     adultNo: "取消",

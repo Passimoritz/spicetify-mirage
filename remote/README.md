@@ -20,5 +20,5 @@ This repairs the theme after a Spotify update without a new release. Users can s
 - `spotify`: a version prefix or a list of prefixes; leave it out or use `"*"` for every version.
 - `mirageMin` / `mirageMax`: only for these Mirage versions. Set `mirageMax` to the last release that still needs the rule.
 - `sel`: keys from `SEL` in `src/selectors.js`. The new selector is tried first, the built-in one stays as fallback. Unknown keys and invalid selectors are ignored.
-- `css`: plain rules only. A rule's CSS is dropped if it contains `@import`, `url(`, `expression(`, `javascript:`, `behavior:` or `</`. Scripts cannot be loaded this way.
+- `css`: plain rules only. A rule's CSS is dropped if it contains a backslash (escaped names), `@import`, `@font-face`, `@namespace`, `url(`, `image-set(`, `src(`, `expression(`, `javascript:`, `behavior:` or `</`. Scripts cannot be loaded this way.
 - At most 40 rules are read. Other fields (such as `note`) are ignored.

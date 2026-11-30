@@ -142,14 +142,28 @@ Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>. Switch between six views wi
 
 **6 · Clock** – a calm clock with the current song, for music in the background.
 
+**Or let Mirage choose** – with the **Auto** chip next to the views (or <kbd>0</kbd>), you get lyrics when they are synced, the visualizer for songs without lyrics, the cover for podcasts and audiobooks, and the clock after a long pause. Pick a view yourself and it stays. When the song changes, cover, colours and title flow into the next one in a single smooth move.
+
 - **Lyrics for almost every song** – Mirage asks Spotify and several free lyrics collections at the same time, so lyrics are there within a few seconds. Spotify keeps priority; "no lyrics" is remembered for a week.
 - **The timing most versions agree on** – when several synced versions exist, Mirage takes the timing most of them share and drops outliers. Spotify's own timing is only replaced when at least two other sources agree and differ by more than a second.
 - **Lined up with the singing** – Mirage shifts lyrics onto the vocals by itself, but carefully: at most about a second, also with spoken or shouted vocals, and you can undo it per song.
 - **Karaoke word by word** – the letters fill exactly as they are sung.
-- **Playful style** (optional, *Settings → Lyrics*) – the lyrics play like a lyric video. Every line gets its own entrance, picked from the part of the song, its energy, tempo and mood: words rise, drop or slide in from both sides, a key word grows huge, letters ripple, shouts slam in as capitals, fast rap types itself in, ballads glow up, the first chorus line hits hardest and repeated lines change their move. Words react to what they mean, in 45 languages and never when negated: fire flickers, rain drips, cold shivers, a heart beats, "fly" lifts off, "fall" falls, "boom" bursts into letters. Backing vocals sit small beside the line, duet voices each get their own side. With *Calm*, *No flashes* or reduced motion only size, weight and layout change.
-- **Translation and Latin letters** under the lyrics, if you want them (for example under Korean, Japanese, Chinese, Russian, Greek or Hindi) – for all songs or only this one.
+- **Playful style** (optional, *Settings → Lyrics*) – the lyrics play like a lyric video. Every line gets its own entrance, picked from the part of the song, its energy, tempo and mood: words rise, drop or slide in from both sides, a key word grows huge, letters ripple, shouts slam in as capitals, fast rap types itself in, ballads glow up, the first chorus line hits hardest and repeated lines change their move. Words react to what they mean, in 45 languages and never when negated: fire flickers, rain drips, cold shivers, a heart beats, "fly" lifts off, "fall" falls, "boom" bursts into letters. Backing vocals sit small beside the line, duet voices each get their own side. With *Calm*, *No flashes* or reduced motion only size, weight and layout change. Choose *Only where it shines* to keep it for songs with real word-by-word timing; <kbd>V</kbd> switches it on and off.
+- **Every genre its own handwriting** – in the playful style, rap is set tight with its rhymes picked out, ballads large and soft, rock slanted, metal heavy, electronic on a grid – eight hands in all. Line endings that rhyme share a colour, a held note keeps a soft glow, "baby baby baby" fades out like an echo, ad-libs float small like a second voice, and in the chorus the hook glows huge and faint behind the text like lettering on an LED wall.
+- **Sing-along help** – after an intro or a break, a few beat marks count you in and the next line lights up early; long held words get a thin progress line. On in Party, or everywhere if you like.
+- **Translation and Latin letters** under the lyrics, if you want them (for example under Korean, Japanese, Chinese, Russian, Greek or Hindi) – for all songs or only this one. When Spotify has its own translation, Mirage uses that first.
 - **Lyrics a bit off?** *Earlier* / *Later* in the lyrics bar or the **More** menu moves them by 0.25 s for this song. **Wrong lyrics?** *Choose version* shows where they come from, how many versions agree and whether Mirage shifted them, and offers other versions, *Not the right lyrics*, *Undo automatic shift* and *Search again*.
 - **Thirteen visualizer styles**, from simple bars to a galaxy or a 3D tunnel.
+
+### Your own music files
+
+Local files get the same show as songs from Spotify.
+
+- **Cover, beat and lyrics** – Mirage finds the same song on Spotify, or else on iTunes or Deezer, and borrows its cover, genre, tempo, canvas and lyrics. Messy names like "01 - Artist - Title (Official Video)" are cleaned up.
+- **A cover drawn just for it** – found nowhere? Mirage draws one in one of twelve layouts, from type poster to synthwave sun, styled by genre and tempo. The same file always gets the same cover.
+- **Genre and tempo from the name** – a folder called "Techno", a tag like "[Deep House]" or "128 BPM" in the file name is enough.
+- **Wrong match?** *Wrong cover or song* in the song menu tries the next one. Everything is remembered, so the second play is instant and works offline.
+- **Tap the tempo** – when Mirage can only guess the beat, press <kbd>T</kbd> six times in time: it sets the tempo and remembers it for that song.
 
 ### A light show that knows the song
 
@@ -182,7 +196,14 @@ Party mode listens to the whole song **before** it plays. It knows where the cho
 - **A crowd that dances along** – jumps on the beat, hands up in the chorus, lighters in ballads. Switch it off with *Show crowd* in the **More** menu; guest reactions then rise from the bottom edge.
 - **Smooth light** – effects fade in instead of starting hard, the light wipe glides over two beats, glows have no bands, and the frame rate follows your screen.
 - **Instruments get a moment** – when the song credits name a trumpet, sax, guitar, piano, strings, choir and a few more, that instrument gets its own effect. Mirage also listens to the song's 30-second preview (analysed, never played): kick, 808, hi-hats, guitars, piano, strings, pads and sound effects like risers, impacts, stops or sirens get their own light – only when Mirage is sure.
-- **Five strengths** from *Soft* to *Insane*. The picture never zooms or moves the camera.
+- **Every genre its own light language** – phonk gets dark red haze and VHS grain, techno hard white hits with long dark gaps, amapiano a warm wave rolling across the room, hyperpop a split-second colour split on the drop, K-pop a sea of phone lights, lo-fi lamp light at half speed.
+- **A stage with depth** – beams with a bright core and a haze halo, far crowd rows fading into the mist, LED walls and a glowing horizon in the cover's colours, a painted moon in the desert and a side-lit planet in space.
+- **Lyrics that keep time** – lyrics without timing would stand still while the music runs, so Party hides them (*Show unsynced lyrics in Party* brings them back).
+- **Five strengths** from *Soft* to *Insane*. The picture stays still – only when a chorus or drop begins does it glide a touch closer, then rest for at least half a minute (*Calm re-framing*, can be switched off).
+
+**3D depth (beta)** – off unless you switch it on, in *Mirage settings → Party mode* or with the *3D depth* tile in the **More** menu. The stage splits into layers – sky, lights, decor, haze and every row of the crowd – and a camera moves through them with the music: a slow drift in the verse, closer on the build-up, a swoop over the crowd on the drop, new angles at big changes. Up front you look over the shoulders of guests holding up their phones, a mirror ball scatters spots across the room, and confetti flies in real depth. Drag the empty background to look around, scroll to move closer, double-click to go back. At rest it looks just like the flat stage.
+
+**Adult mode (18+)** – off unless you switch it on in *Mirage settings → Party mode*, and only after you confirm you are 18 or older. Then the light show also answers sung words about guns, explosions, police, sex, money, drink and more – only with light, haze and camera: a muzzle flash on "shot", red and blue on "police", golden glints on money. No pictures, no gore, no nudity. Swear words are not censored, and words the lyrics already mask (like "f\*\*k") are written out only when Mirage is sure which word is meant. A curated vocabulary in six languages is built in; you can add *Own words*, which stay on your computer and are never part of exported settings. Entries that demean groups are never accepted.
 
 <p align="center"><img src="assets/shots/venues.jpg" alt="Six of the places: club, warehouse, festival, stadium, beach and living room" width="100%"></p>
 <p align="center"><img src="assets/shots/instruments.jpg" alt="Instrument effects for brass, sax, electric guitar, piano, strings and choir" width="100%"></p>
@@ -288,12 +309,14 @@ A small free extra app. It shows the current song **above every window**, even w
 
 Open your **profile menu → Mirage settings**, or **All settings…** in the stage's **More** menu – it opens right above the stage at the matching section. The settings come in clear groups – *Look & performance*, *Safety & comfort*, colours, background and animations, *Lyrics*, *Visualizer & videos*, *Party mode* and *System* – and every setting is in exactly one place. Each group can be reset on its own.
 
-- **Look & performance** – one click for *Full*, *Balanced*, *Light* or *Calm*. If your computer struggles, Mirage steps down by itself.
+- **Look & performance** – *Automatic* (the default for new installs) measures your computer once, in about a second, and picks glass, light dust, motion and the rest itself; it adapts gently while it runs, never mid-song. A line names the level and why, and anything you set yourself wins. Or pick *Full*, *Balanced*, *Light* or *Calm* with one click.
 - **Energy saving** – *On battery*, *Always* or *Off*: Mirage draws fewer frames and pixels and saves power.
 - **Safety & comfort** – **No flashes** for sensitive eyes: no strobe, no blinding light, no sudden flashes anywhere, also on guest phones and room lights. It turns on by itself when your computer is set to reduce motion. Next to it, the **Calm** switch is a shortcut to the *Calm* preset (no background motion, bursts, tilt or canvas videos); off goes back to your previous preset.
 - **Greyed-out switches** – a switch that *No flashes* or *Calm* silences says "Off because of …"; one click jumps to the cause.
-- **More menu** – the **⋯** button in the full-screen stage. At the top, quick switches as tiles (canvas video, crowd, confetti, translation, playful style, clock date – whatever fits the view), then *This song* (the song menu, lyrics version and timing), *Party* (DJ, poll, other screen, detected style), *Playback* in party and clock (volume, queue, devices, sleep timer), *Look & performance* (presets, energy saving, no flashes – <kbd>O</kbd> opens it directly) and *All settings…*.
-- **Light and lyrics too early or too late?** Press <kbd>T</kbd> six times on the beat. Mirage measures the delay of your speakers (Bluetooth adds some).
+- **Lyrics** – the playful style for *Every song* or *Only where it shines*, *Style follows genre*, and *Sing-along help* (*Off*, *Party only* or *Everywhere*).
+- **Party mode** – *3D depth* (beta) with its *Camera* (*Music*, *Calm* or *Manual*), *Calm re-framing*, *Show unsynced lyrics in Party* and *Adult mode (18+)*. 3D depth, unsynced lyrics and adult mode are off until you switch them on.
+- **More menu** – the **⋯** button in the full-screen stage. At the top, quick switches as tiles (canvas video, crowd, confetti, translation, playful style, 3D depth, clock date – whatever fits the view), then *This song* (the song menu, lyrics version and timing), *Party* (DJ, poll, other screen, detected style), *Playback* in party and clock (volume, queue, devices, sleep timer), *Look & performance* (presets, energy saving, no flashes – <kbd>O</kbd> opens it directly) and *All settings…*.
+- **Light and lyrics too early or too late?** Press <kbd>T</kbd> six times on the beat. Mirage measures the delay of your speakers (Bluetooth adds some). For songs whose beat Mirage only guesses, the same taps set the tempo.
 
 <details>
 <summary><b>See the party settings</b></summary>
@@ -319,9 +342,9 @@ Still broken? Right after a big Spotify update, Spicetify sometimes needs a few 
 ## 🔒 Privacy in plain words
 
 - **No account, no tracking, no ads.** Mirage has no server of its own.
-- **Stays on your computer:** your settings, saved lyrics, and the passwords for your lights (encrypted).
-- **Only song details leave your computer**, never who you are: to find and compare lyrics, Mirage asks free lyrics collections (LRCLIB, NetEase, Kugou, lyrics.ovh) at the same time as Spotify; when Spotify has no tempo or style for a song, it asks Deezer, Apple's iTunes search and MusicBrainz. For your own local files it looks for the same song on Spotify, iTunes and Deezer to add a cover, genre and beat data; the cover image then loads from Spotify's, Apple's or Deezer's image server. Only song details such as title and artist are sent. You can switch these lookups off.
-- **Translation** (off unless you turn it on) sends lyric lines to Google Translate.
+- **Stays on your computer:** your settings, saved lyrics, what Mirage found for your local files, your own word list for adult mode (never exported), and the passwords for your lights (encrypted).
+- **Only song details leave your computer**, never who you are: to find and compare lyrics, Mirage asks free lyrics collections (LRCLIB, NetEase, Kugou, lyrics.ovh) at the same time as Spotify; when Spotify has no tempo or style for a song, it asks Deezer, Apple's iTunes search and MusicBrainz. For your own local files it looks for the same song on Spotify, iTunes and Deezer to add a cover, genre and beat data; the cover image then loads from Spotify's, Apple's or Deezer's image server. Only song details such as title and artist are sent. You can switch these lookups off (for local files: *Complete local files online* under *System*).
+- **Translation** (off unless you turn it on) uses Spotify's own translation when there is one; otherwise it sends lyric lines to Google Translate.
 - **Phones at the party** (off unless you turn it on): everything is end-to-end encrypted – nobody but your guests can read it, not even the relay service that passes it on. The key is only in the QR code. It works only while party mode runs and expires 10 minutes after.
 - **Karaoke:** the singing is scored on the singer's phone. The recording never leaves it.
 - **Photo wall:** off unless you turn it on. Location and hidden photo data are removed on the phone, nothing shows without your OK, and nothing is saved – the photos are gone when the party ends.
@@ -377,6 +400,7 @@ Yes. iPhones don't let websites vibrate, so they can play a quiet click on the b
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> | open or close the full-screen stage |
 | <kbd>1</kbd> … <kbd>6</kbd> | cover · lyrics · visualizer · mix · party · clock |
+| <kbd>0</kbd> | automatic view on / off |
 | <kbd>Space</kbd> | play / pause |
 | <kbd>O</kbd> | **More** menu: this song, this view, party, look & performance |
 | <kbd>?</kbd> | show all shortcuts |
@@ -395,7 +419,8 @@ Yes. iPhones don't let websites vibrate, so they can play a quiet click on the b
 | <kbd>A</kbd> | add to playlist |
 | <kbd>Home</kbd> · <kbd>End</kbd> | first · last entry in menus and views |
 | <kbd>C</kbd> | confetti (party) |
-| <kbd>T</kbd> (6×, on the beat) | match light and lyrics to your speakers |
+| <kbd>T</kbd> (6×, on the beat) | match light and lyrics to your speakers; sets the tempo when Mirage only guesses it |
+| <kbd>V</kbd> | playful lyrics on / off |
 | <kbd>E</kbd>, then <kbd>Enter</kbd> | fix the lyric timing: press Enter when the marked line starts, <kbd>⌫</kbd> undoes |
 | <kbd>1</kbd> … <kbd>9</kbd> · <kbd>Space</kbd> | in games: answer · buzzer / join |
 | <kbd>Esc</kbd> | closes an open menu first, then leaves full screen, then closes the stage |

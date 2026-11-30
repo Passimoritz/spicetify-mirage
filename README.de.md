@@ -142,14 +142,28 @@ Drück <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd>. Mit <kbd>1</kbd> bis <k
 
 **6 · Uhr** – eine ruhige Uhr mit dem laufenden Song, für Musik im Hintergrund.
 
+**Oder lass Mirage wählen** – mit dem Chip **Auto** neben den Ansichten (oder <kbd>0</kbd>) bekommst du den Liedtext, wenn er zeitgenau ist, den Visualizer bei Songs ohne Text, das Cover bei Podcasts und Hörbüchern und nach einer längeren Pause die Uhr. Wählst du selbst eine Ansicht, bleibt sie. Beim Songwechsel gleiten Cover, Farben und Titel in einer einzigen weichen Bewegung zum nächsten Song.
+
 - **Liedtext für fast jeden Song** – Mirage fragt Spotify und mehrere freie Liedtext-Sammlungen gleichzeitig, deshalb ist der Text nach wenigen Sekunden da. Spotify hat Vorrang; „kein Liedtext“ merkt sich Mirage eine Woche lang.
 - **Das Timing, auf das sich die meisten einigen** – gibt es mehrere zeitgenaue Fassungen, nimmt Mirage die Zeiten, die die meisten teilen, und lässt Ausreißer weg. Spotifys eigene Zeiten werden nur ersetzt, wenn mindestens zwei andere Quellen übereinstimmen und mehr als eine Sekunde abweichen.
 - **Passend zum Gesang** – Mirage schiebt den Liedtext von selbst auf den Gesang, aber vorsichtig: höchstens etwa eine Sekunde, auch bei gesprochenem oder geschrienem Gesang, und du kannst es je Song zurücknehmen.
 - **Karaoke Wort für Wort** – die Buchstaben füllen sich genau dann, wenn sie gesungen werden.
-- **Verspielter Stil** (wenn du magst, *Einstellungen → Liedtext*) – der Text spielt wie ein Lyric-Video. Jede Zeile hat ihren eigenen Auftritt, passend zu Songteil, Energie, Tempo und Stimmung: Wörter steigen auf, fallen herein oder kommen von beiden Seiten, ein Schlüsselwort wird riesig, Buchstaben laufen als Welle, Rufe knallen in Großbuchstaben herein, schneller Rap tippt sich ein, Balladen glimmen auf, die erste Refrain-Zeile trifft am härtesten und Wiederholungen wechseln ihren Auftritt. Wörter reagieren auf ihre Bedeutung, in 45 Sprachen und nie, wenn verneint: Feuer flackert, Regen tropft, Kälte zittert, das Herz schlägt, „fliegen“ hebt ab, „fallen“ fällt, „Boom“ zerspringt in Buchstaben. Backing Vocals stehen klein neben der Zeile, Duett-Stimmen bekommen je eine eigene Seite. Mit *Ruhig*, *Keine Blitze* oder reduzierter Bewegung ändern sich nur Größe, Stärke und Satz der Schrift.
-- **Übersetzung und lateinische Buchstaben** unter dem Liedtext, wenn du magst (zum Beispiel unter Koreanisch, Japanisch, Chinesisch, Russisch, Griechisch oder Hindi) – für alle Songs oder nur diesen.
+- **Verspielter Stil** (wenn du magst, *Einstellungen → Liedtext*) – der Text spielt wie ein Lyric-Video. Jede Zeile hat ihren eigenen Auftritt, passend zu Songteil, Energie, Tempo und Stimmung: Wörter steigen auf, fallen herein oder kommen von beiden Seiten, ein Schlüsselwort wird riesig, Buchstaben laufen als Welle, Rufe knallen in Großbuchstaben herein, schneller Rap tippt sich ein, Balladen glimmen auf, die erste Refrain-Zeile trifft am härtesten und Wiederholungen wechseln ihren Auftritt. Wörter reagieren auf ihre Bedeutung, in 45 Sprachen und nie, wenn verneint: Feuer flackert, Regen tropft, Kälte zittert, das Herz schlägt, „fliegen“ hebt ab, „fallen“ fällt, „Boom“ zerspringt in Buchstaben. Backing Vocals stehen klein neben der Zeile, Duett-Stimmen bekommen je eine eigene Seite. Mit *Ruhig*, *Keine Blitze* oder reduzierter Bewegung ändern sich nur Größe, Stärke und Satz der Schrift. Mit *Nur wo er glänzt* gilt er nur für Songs mit echten Wortzeiten; <kbd>V</kbd> schaltet ihn an und aus.
+- **Jedes Genre mit eigener Handschrift** – im verspielten Stil steht Rap eng gesetzt mit hervorgehobenen Reimen, Balladen groß und weich, Rock schräg, Metal wuchtig, Elektronisches auf einem Raster – acht Handschriften insgesamt. Zeilenenden, die sich reimen, teilen sich eine Farbe, ein gehaltener Ton behält ein weiches Leuchten, „baby baby baby“ klingt aus wie ein Echo, Ad-libs schweben klein wie eine zweite Stimme, und im Refrain leuchtet die Hook riesig und blass hinter dem Text wie Schrift auf einer LED-Wand.
+- **Mitsing-Hilfe** – nach einem Intro oder einer Pause zählen dich ein paar Taktmarken ein, und die nächste Zeile leuchtet schon früher auf; lang gehaltene Wörter bekommen eine dünne Fortschrittslinie. An in Party, auf Wunsch überall.
+- **Übersetzung und lateinische Buchstaben** unter dem Liedtext, wenn du magst (zum Beispiel unter Koreanisch, Japanisch, Chinesisch, Russisch, Griechisch oder Hindi) – für alle Songs oder nur diesen. Hat Spotify eine eigene Übersetzung, nimmt Mirage zuerst diese.
 - **Liedtext etwas daneben?** *Früher* / *Später* in der Liedtext-Leiste oder im Menü **Mehr** verschiebt ihn um 0,25 s für diesen Song. **Falscher Liedtext?** *Fassung wählen* zeigt, woher er kommt, wie viele Fassungen übereinstimmen und ob Mirage ihn verschoben hat, und bietet andere Fassungen, *Nicht der richtige Liedtext*, *Automatische Verschiebung zurücknehmen* und *Neu suchen*.
 - **Dreizehn Visualizer-Stile**, von einfachen Balken bis zu Galaxie oder 3D-Tunnel.
+
+### Deine eigenen Musikdateien
+
+Lokale Dateien bekommen dieselbe Show wie Songs aus Spotify.
+
+- **Cover, Takt und Liedtext** – Mirage findet denselben Song bei Spotify, sonst bei iTunes oder Deezer, und übernimmt Cover, Genre, Tempo, Canvas und Liedtext. Unordentliche Namen wie „01 - Künstler - Titel (Official Video)“ werden aufgeräumt.
+- **Ein eigens gemaltes Cover** – nirgends gefunden? Dann malt Mirage eins in einem von zwölf Layouts, vom Schrift-Plakat bis zur Synthwave-Sonne, passend zu Genre und Tempo. Dieselbe Datei bekommt immer dasselbe Cover.
+- **Genre und Tempo aus dem Namen** – ein Ordner „Techno“, ein Zusatz wie „[Deep House]“ oder „128 BPM“ im Dateinamen reicht.
+- **Falsch erkannt?** *Falsches Cover oder falscher Song* im Song-Menü probiert den nächsten Treffer. Mirage merkt sich alles, deshalb geht es beim zweiten Abspielen sofort und auch offline.
+- **Tempo antippen** – kann Mirage den Takt nur schätzen, drück sechsmal <kbd>T</kbd> im Takt: Das setzt das Tempo, und Mirage merkt es sich für diesen Song.
 
 ### Eine Lichtshow, die den Song kennt
 
@@ -182,7 +196,14 @@ Der Party-Modus hört sich den ganzen Song an, **bevor** er läuft. Er weiß, wo
 - **Ein Publikum, das mittanzt** – Sprünge auf dem Schlag, Hände hoch im Refrain, Feuerzeuge bei Balladen. Ausschalten kannst du es mit *Publikum zeigen* im Menü **Mehr**; die Reaktionen der Gäste steigen dann vom unteren Rand auf.
 - **Weiches Licht** – Effekte blenden ein, statt hart zu starten, der Licht-Wischer gleitet über zwei Schläge, Leuchten zeigen keine Streifen, und die Bildrate richtet sich nach deinem Bildschirm.
 - **Instrumente bekommen ihren Moment** – nennen die Song-Credits Trompete, Saxofon, Gitarre, Klavier, Streicher, Chor und ein paar mehr, bekommt das Instrument einen eigenen Effekt. Außerdem hört Mirage die 30-s-Hörprobe des Songs (nur gerechnet, nie abgespielt): Kick, 808, Hi-Hats, Gitarren, Klavier, Streicher, Flächen und Soundeffekte wie Riser, Einschläge, Stopps oder Sirenen bekommen eigenes Licht – nur wenn Mirage sicher ist.
-- **Fünf Stärken** von *Sanft* bis *Wahnsinn*. Das Bild zoomt nie und keine Kamera fährt.
+- **Jedes Genre mit eigener Lichtsprache** – Phonk bekommt dunkelroten Dunst und VHS-Körnung, Techno harte weiße Schläge mit langen dunklen Lücken, Amapiano eine warme Lichtwelle, die durch den Raum rollt, Hyperpop einen blitzkurzen Farbversatz beim Drop, K-Pop ein Lichtermeer aus Handys, Lo-Fi Lampenlicht in halbem Tempo.
+- **Eine Bühne mit Tiefe** – Lichtstrahlen mit hellem Kern und Dunst-Schein, hintere Publikumsreihen, die im Nebel verschwinden, LED-Wände und ein leuchtender Horizont in den Farben des Covers, ein gemalter Mond in der Wüste und ein seitlich beleuchteter Planet im Weltall.
+- **Liedtext, der im Takt bleibt** – Text ohne Zeitangaben stünde still, während die Musik läuft, deshalb blendet Party ihn aus (*Liedtext ohne Takt in Party zeigen* holt ihn zurück).
+- **Fünf Stärken** von *Sanft* bis *Wahnsinn*. Das Bild bleibt ruhig – nur wenn ein Refrain oder Drop beginnt, gleitet es ein kleines Stück näher und ruht danach mindestens eine halbe Minute (*Ruhige Bildausschnitte*, abschaltbar).
+
+**3D-Tiefe (Beta)** – aus, bis du sie einschaltest, unter *Mirage-Einstellungen → Party-Modus* oder mit der Kachel *3D-Tiefe* im Menü **Mehr**. Die Bühne zerfällt in Ebenen – Himmel, Licht, Kulisse, Dunst und jede Reihe des Publikums –, und eine Kamera fährt mit der Musik hindurch: langsam in der Strophe, näher beim Aufbau, ein Schwung über die Köpfe beim Drop, neue Blickwinkel bei großen Wechseln. Vorne schaust du Gästen mit erhobenem Handy über die Schulter, eine Discokugel verteilt Lichtpunkte im Raum, und Konfetti fliegt in echter Tiefe. Zieh auf dem leeren Hintergrund, um dich umzusehen, scroll, um näher heranzugehen, Doppelklick führt zurück. In Ruhe sieht alles genau aus wie die flache Bühne.
+
+**Erwachsenen-Modus (ab 18)** – aus, bis du ihn unter *Mirage-Einstellungen → Party-Modus* einschaltest, und nur nachdem du bestätigt hast, dass du mindestens 18 bist. Dann antwortet die Lichtshow auch auf gesungene Wörter zu Waffen, Explosionen, Polizei, Sex, Geld, Alkohol und mehr – nur mit Licht, Dunst und Kamera: ein Mündungsblitz bei „shot“, Rot und Blau bei „police“, goldenes Funkeln bei Geld. Keine Bilder, kein Blut, keine Nacktheit. Schimpfwörter werden nicht zensiert, und Wörter, die der Liedtext schon maskiert (etwa „f\*\*k“), schreibt Mirage nur dann aus, wenn sicher ist, welches Wort gemeint ist. Ein sorgfältig ausgewählter Wortschatz in sechs Sprachen ist eingebaut; dazu kannst du *Eigene Wörter* anlegen, die nur auf deinem Computer bleiben und nie in exportierten Einstellungen landen. Einträge, die Gruppen herabsetzen, werden nie angenommen.
 
 <p align="center"><img src="assets/shots/venues-de.jpg" alt="Sechs der Orte: Club, Lagerhalle, Festival, Stadion, Strand und Wohnzimmer" width="100%"></p>
 <p align="center"><img src="assets/shots/instruments-de.jpg" alt="Instrument-Effekte für Bläser, Saxofon, E-Gitarre, Klavier, Streicher und Chor" width="100%"></p>
@@ -288,12 +309,14 @@ Eine kleine kostenlose Zusatz-App. Sie zeigt den laufenden Song **über allen Fe
 
 Öffne dein **Profilmenü → Mirage-Einstellungen**, oder auf der Bühne im Menü **Mehr** auf **Alle Einstellungen …** – dann öffnen sie sich direkt über der Bühne, gleich beim passenden Bereich. Die Einstellungen sind klar gruppiert – *Aussehen & Leistung*, *Sicherheit & Komfort*, Farben, Hintergrund und Animationen, *Liedtext*, *Visualizer & Videos*, *Party-Modus* und *System* –, und jede Einstellung steht an genau einer Stelle. Jeder Bereich lässt sich einzeln zurücksetzen.
 
-- **Aussehen & Leistung** – ein Klick für *Voll*, *Ausgewogen*, *Leicht* oder *Ruhig*. Kommt dein Computer nicht hinterher, schaltet Mirage selbst eine Stufe runter.
+- **Aussehen & Leistung** – *Automatisch* (Standard bei neuen Installationen) misst deinen Computer einmal, in etwa einer Sekunde, und wählt Glas, Lichtstaub, Bewegung und den Rest selbst; im Betrieb passt es sich sanft an, nie mitten im Song. Eine Zeile nennt die Stufe und den Grund, und was du selbst einstellst, hat Vorrang. Oder wähl mit einem Klick *Voll*, *Ausgewogen*, *Leicht* oder *Ruhig*.
 - **Energiesparen** – *Im Akkubetrieb*, *Immer* oder *Aus*: Mirage zeichnet weniger Bilder und Pixel und spart Strom.
 - **Sicherheit & Komfort** – **Keine Blitze** für empfindliche Augen: kein Stroboskop, kein blendendes Licht, keine plötzlichen Blitze, auch nicht auf den Handys der Gäste und bei den Lampen im Raum. Schaltet sich von selbst ein, wenn dein Computer auf „Bewegung reduzieren“ steht. Daneben ist der Schalter **Ruhig** eine Abkürzung zum Preset *Ruhig* (keine Bewegung im Hintergrund, keine Funken, kein Kippen, keine Canvas-Videos); aus führt zurück zum Preset davor.
 - **Ausgegraute Schalter** – ein Schalter, den *Keine Blitze* oder *Ruhig* stilllegt, zeigt „Aus wegen …“; ein Klick springt zur Ursache.
-- **Menü „Mehr“** – der **⋯**-Knopf auf der Vollbild-Bühne. Oben Schnellschalter als Kacheln (Canvas-Video, Publikum, Konfetti, Übersetzung, verspielter Stil, Datum der Uhr – je nach Ansicht), darunter *Dieser Song* (Song-Menü, Liedtext-Fassung und -Timing), *Party* (DJ, Abstimmung, anderer Bildschirm, erkannter Stil), *Wiedergabe* in Party und Uhr (Lautstärke, Warteschlange, Geräte, Schlaf-Timer), *Aussehen & Leistung* (Presets, Energiesparen, Keine Blitze – <kbd>O</kbd> öffnet es direkt) und *Alle Einstellungen …*.
-- **Licht und Liedtext zu früh oder zu spät?** Drück sechsmal <kbd>T</kbd> im Takt. Mirage misst die Verzögerung deiner Lautsprecher (Bluetooth bringt etwas mit).
+- **Liedtext** – der verspielte Stil bei *Jedem Song* oder *Nur wo er glänzt*, *Stil nach Genre* und die *Mitsing-Hilfe* (*Aus*, *Nur Party* oder *Überall*).
+- **Party-Modus** – *3D-Tiefe* (Beta) mit ihrer *Kamera* (*Musik*, *Ruhig* oder *Von Hand*), *Ruhige Bildausschnitte*, *Liedtext ohne Takt in Party zeigen* und der *Erwachsenen-Modus (ab 18)*. 3D-Tiefe, Text ohne Takt und Erwachsenen-Modus sind aus, bis du sie einschaltest.
+- **Menü „Mehr“** – der **⋯**-Knopf auf der Vollbild-Bühne. Oben Schnellschalter als Kacheln (Canvas-Video, Publikum, Konfetti, Übersetzung, verspielter Stil, 3D-Tiefe, Datum der Uhr – je nach Ansicht), darunter *Dieser Song* (Song-Menü, Liedtext-Fassung und -Timing), *Party* (DJ, Abstimmung, anderer Bildschirm, erkannter Stil), *Wiedergabe* in Party und Uhr (Lautstärke, Warteschlange, Geräte, Schlaf-Timer), *Aussehen & Leistung* (Presets, Energiesparen, Keine Blitze – <kbd>O</kbd> öffnet es direkt) und *Alle Einstellungen …*.
+- **Licht und Liedtext zu früh oder zu spät?** Drück sechsmal <kbd>T</kbd> im Takt. Mirage misst die Verzögerung deiner Lautsprecher (Bluetooth bringt etwas mit). Bei Songs, deren Takt Mirage nur schätzt, setzen dieselben Taps das Tempo.
 
 <details>
 <summary><b>Party-Einstellungen ansehen</b></summary>
@@ -319,9 +342,9 @@ Immer noch kaputt? Direkt nach einem großen Spotify-Update braucht Spicetify ma
 ## 🔒 Datenschutz in einfachen Worten
 
 - **Kein Konto, kein Tracking, keine Werbung.** Mirage hat keinen eigenen Server.
-- **Bleibt auf deinem Computer:** deine Einstellungen, gespeicherte Liedtexte und die Passwörter deiner Lampen (verschlüsselt).
-- **Nur Song-Angaben verlassen deinen Computer**, nie, wer du bist: Um Liedtexte zu finden und zu vergleichen, fragt Mirage freie Liedtext-Sammlungen (LRCLIB, NetEase, Kugou, lyrics.ovh) gleichzeitig mit Spotify; hat Spotify für einen Song kein Tempo oder keinen Stil, fragt es Deezer, Apples iTunes-Suche und MusicBrainz. Zu eigenen lokalen Dateien sucht es denselben Song bei Spotify, iTunes und Deezer, um Cover, Genre und Taktdaten zu ergänzen; das Coverbild lädt dann vom Bildserver von Spotify, Apple oder Deezer. Geschickt werden nur Angaben wie Titel und Künstler. Diese Abfragen kannst du abschalten.
-- **Übersetzung** (aus, bis du sie einschaltest) schickt Liedzeilen an Google Übersetzer.
+- **Bleibt auf deinem Computer:** deine Einstellungen, gespeicherte Liedtexte, was Mirage zu deinen lokalen Dateien gefunden hat, deine eigene Wortliste für den Erwachsenen-Modus (wird nie exportiert) und die Passwörter deiner Lampen (verschlüsselt).
+- **Nur Song-Angaben verlassen deinen Computer**, nie, wer du bist: Um Liedtexte zu finden und zu vergleichen, fragt Mirage freie Liedtext-Sammlungen (LRCLIB, NetEase, Kugou, lyrics.ovh) gleichzeitig mit Spotify; hat Spotify für einen Song kein Tempo oder keinen Stil, fragt es Deezer, Apples iTunes-Suche und MusicBrainz. Zu eigenen lokalen Dateien sucht es denselben Song bei Spotify, iTunes und Deezer, um Cover, Genre und Taktdaten zu ergänzen; das Coverbild lädt dann vom Bildserver von Spotify, Apple oder Deezer. Geschickt werden nur Angaben wie Titel und Künstler. Diese Abfragen kannst du abschalten (für lokale Dateien: *Lokale Dateien online ergänzen* unter *System*).
+- **Übersetzung** (aus, bis du sie einschaltest) nimmt Spotifys eigene Übersetzung, wenn es eine gibt; sonst schickt sie Liedzeilen an Google Übersetzer.
 - **Handys auf der Party** (aus, bis du es einschaltest): alles ist Ende-zu-Ende verschlüsselt – niemand außer deinen Gästen kann es lesen, nicht einmal der Vermittlungsdienst, der es weiterreicht. Der Schlüssel steckt nur im QR-Code. Es funktioniert nur, solange der Party-Modus läuft, und verfällt 10 Minuten danach.
 - **Karaoke:** der Gesang wird auf dem Handy des Sängers bewertet. Die Aufnahme verlässt es nie.
 - **Foto-Wand:** aus, bis du sie einschaltest. Standort und versteckte Foto-Daten werden schon auf dem Handy entfernt, nichts erscheint ohne dein OK, und nichts wird gespeichert – nach der Party sind die Fotos weg.
@@ -377,6 +400,7 @@ Ja. iPhones lassen Websites nicht vibrieren, deshalb gibt es dort auf Wunsch ein
 |---|---|
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd> | Vollbild-Bühne öffnen oder schließen |
 | <kbd>1</kbd> … <kbd>6</kbd> | Cover · Liedtext · Visualizer · Mix · Party · Uhr |
+| <kbd>0</kbd> | automatische Ansicht an / aus |
 | <kbd>Leertaste</kbd> | Abspielen / Pause |
 | <kbd>O</kbd> | Menü **Mehr**: dieser Song, diese Ansicht, Party, Aussehen & Leistung |
 | <kbd>?</kbd> | alle Tastenkürzel zeigen |
@@ -395,7 +419,8 @@ Ja. iPhones lassen Websites nicht vibrieren, deshalb gibt es dort auf Wunsch ein
 | <kbd>A</kbd> | zu Playlist hinzufügen |
 | <kbd>Pos1</kbd> · <kbd>Ende</kbd> | erster · letzter Eintrag in Menüs und Ansichten |
 | <kbd>C</kbd> | Konfetti (Party) |
-| <kbd>T</kbd> (6×, im Takt) | Licht und Liedtext an deine Lautsprecher anpassen |
+| <kbd>T</kbd> (6×, im Takt) | Licht und Liedtext an deine Lautsprecher anpassen; setzt das Tempo, wenn Mirage es nur schätzt |
+| <kbd>V</kbd> | verspielter Liedtext an / aus |
 | <kbd>E</kbd>, dann <kbd>Enter</kbd> | Liedtext-Timing korrigieren: Enter drücken, wenn die markierte Zeile beginnt, <kbd>⌫</kbd> nimmt zurück |
 | <kbd>1</kbd> … <kbd>9</kbd> · <kbd>Leertaste</kbd> | in Spielen: antworten · Buzzer / mitspielen |
 | <kbd>Esc</kbd> | schließt zuerst ein offenes Menü, dann das Vollbild, dann die Bühne |
