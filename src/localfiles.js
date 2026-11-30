@@ -3,6 +3,7 @@ import { cfg, schemePalette } from "./config.js";
 import { currentItem, toHttp, setLocalHooks } from "./player.js";
 import { isLocalUri, identityOf, norm, parseLocalUri } from "./localid.js";
 import { localHints } from "./localhints.js";
+import { familyOf } from "./genres.js";
 import { createLocalStore } from "./localstore.js";
 import { createLocalFlow } from "./localflow.js";
 import { coverUrl } from "./localcover.js";
@@ -175,7 +176,11 @@ const drawn = (st) => {
     font = getComputedStyle(document.body).fontFamily || font;
   } catch {}
   const name = norm(st.id.title) + "|" + norm(st.id.artist);
-  const url = coverUrl(name.length > 1 ? name : st.uri, schemePalette(), { title: st.id.show || st.id.title, artist: st.id.artist }, font);
+  // 1.35: Genre-Familie und Tempo aus Ordner und Namen (localhints.js) lenken Stil und Rhythmus des Bildes – nur diese
+  // festen Hinweise, nicht die spätere Schätzung: dieselbe Datei behält so immer dasselbe Bild
+  const h = hintDone.get(st.uri);
+  const text = { title: st.id.show || st.id.title, artist: st.id.artist, family: coverFamily(h?.genre), bpm: h?.bpm || 0 };
+  const url = coverUrl(name.length > 1 ? name : st.uri, schemePalette(), text, font);
   return url ? { small: url, big: url } : null;
 };
 // Für covers() in player.js. null = Spotifys eigenes Bild nehmen (eingebettetes Cover).
@@ -193,6 +198,11 @@ function coverOf(item) {
   }
   // Gedächtnis noch nicht gelesen (wenige Millisekunden): lieber kurz nichts als ein Bild, das gleich wieder geht
   if (!st.loaded) return { small: "", big: "" };
+  // dasselbe für die Hinweise aus Ordner und Namen (höchstens 2 s): sie bestimmen den Stil des gezeichneten Bildes
+  if (!hintDone.has(uri)) {
+    hints(uri).then(() => announce(uri), () => {});
+    if (!st.rec?.m?.cover) return { small: "", big: "" };
+  }
   const m = st.rec?.m;
   if (m?.cover) {
     // Schalter aus: kein Bild aus dem Netz – nur, was schon auf dem Gerät liegt
@@ -248,6 +258,9 @@ function pathOf(uri) {
   return job;
 }
 const hintCache = new Map(), hintDone = new Map();
+// Spielart → Bildfamilie von localcover.js (rave, rock, bass, chill, pop); unbekannt: "" (alle Stile)
+const COVER_FAMILY = { electronic: "rave", rock: "rock", metal: "rock", urban: "bass", calm: "chill", jazz: "chill", classical: "chill", country: "chill", pop: "pop", latin: "pop", europe: "pop", asia: "pop", africa: "bass" };
+const coverFamily = (key) => (key ? COVER_FAMILY[familyOf(key)] || "" : "");
 // → { genre, genreWhy, genreName, bpm, bpmWhy } – rein lokal, ohne Netz
 function hints(uri) {
   if (!isLocalUri(uri)) return Promise.resolve(null);
