@@ -11,6 +11,7 @@
 // Countdown …), auch bei Begriffen ohne eigenes Bild (Gefühle als Farbe, Rufe, derbe Wörter nur als Licht).
 import { isCountdown } from "./scenarios.js";
 import { createFlashCap } from "./flashcap.js";
+import { paintMoon } from "./moon.js";
 
 let LEX = {};
 
@@ -327,6 +328,29 @@ function createWordFx(lexicon, { onFire, neg, sense } = {}) {
     x.fillStyle = g;
     x.fillRect(0, 0, 64, 64);
     return (glowSpr = c);
+  }
+
+  // Mondsichel, einmal gemalt: der gemalte Mond (Meere, Krater, Randverdunklung) und die Nachtseite mit weicher
+  // Schattengrenze ausgeschnitten (destination-out mit Verlauf) – keine zweite Scheibe, die sich vom Grund abhebt
+  let crescentSpr = null;
+  function crescentSprite() {
+    if (crescentSpr) return crescentSpr;
+    const S = 192, c = document.createElement("canvas");
+    c.width = c.height = S;
+    const x = c.getContext("2d");
+    paintMoon(x, S, [236, 238, 250], [-0.55, 0.18]);
+    // Schatten: eine weiche Scheibe rechts oben schneidet die Nachtseite heraus; der Verlauf am Rand gibt die
+    // Schattengrenze (Terminator) statt einer harten Kante
+    const sx = S * 0.72, sy = S * 0.42, sr = S * 0.5;
+    const g = x.createRadialGradient(sx, sy, sr * 0.9, sx, sy, sr * 1.0);
+    g.addColorStop(0, "rgba(0,0,0,1)");
+    g.addColorStop(0.75, "rgba(0,0,0,0.97)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    x.globalCompositeOperation = "destination-out";
+    x.fillStyle = g;
+    x.fillRect(0, 0, S, S);
+    x.globalCompositeOperation = "source-over";
+    return (crescentSpr = c);
   }
 
   // Lichtfaden je Farbe und Richtung, einmal gerendert (Regen, Raketen-Schweife)
@@ -934,16 +958,12 @@ function createWordFx(lexicon, { onFire, neg, sense } = {}) {
         g.addColorStop(1, "rgba(200,210,255,0)");
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
-        // Sichel: Vollmond, dann ein versetzter Kreis in der Hintergrundfarbe der Nacht darüber
-        ctx.fillStyle = rgba([240, 240, 255], 0.85 * env);
-        ctx.beginPath();
-        ctx.arc(mx, my, r, 0, 6.3);
-        ctx.fill();
+        // 1.35: gemalte Mondsichel (moon.js, einmal vorbereitet) statt Vollmond + dunkler Scheibe darüber – deren
+        // feste Nachtfarbe passte nie zur Bühne und stand als zweiter Kreis sichtbar im Bild
         ctx.globalCompositeOperation = "source-over";
-        ctx.fillStyle = `rgba(14,12,30,${(0.92 * env).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(mx + r * 0.45, my - r * 0.2, r * 0.9, 0, 6.3);
-        ctx.fill();
+        ctx.globalAlpha = Math.min(1, env * 0.95);
+        ctx.drawImage(crescentSprite(), mx - r, my - r, r * 2, r * 2);
+        ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = "lighter";
         break;
       }
