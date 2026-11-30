@@ -27,7 +27,21 @@ export const KINDS = {
   // Klinge: Stahl, kühles Grau
   steel: [[210, 0.18, 0.8]],
   party: [[0, 0, 0]], // aus der Leitfarbe des Covers
+  // [1.35] Reime (lyricplay.js): drei Farben aus den Leitfarben des Covers, deutlich auseinander
+  rh0: [[0, 0, 0]],
+  rh1: [[0, 0, 0]],
+  rh2: [[0, 0, 0]],
 };
+// Farbtöne der Reime: Leitfarbe A, dann B und C – liegt eine zu nah an einer schon gewählten, dreht sie um 70° weiter
+function rhymeHues(pal, A) {
+  const hs = [A[0]];
+  for (const i of [1, 2]) {
+    let h = pal?.[i] ? rgb2hsl(pal[i])[0] : A[0] + (i === 1 ? 70 : -70);
+    for (let k = 0; k < 4 && hs.some((x) => Math.abs(((h - x + 540) % 360) - 180) < 40); k++) h += i === 1 ? 70 : -70;
+    hs.push(((h % 360) + 360) % 360);
+  }
+  return hs;
+}
 // Wortbild → Farbe
 export const CUE_KIND = {
   flame: "fire", heat: "warm", burst: "fire", drip: "water", wave: "water", shiver: "ice", snow: "ice",
@@ -109,10 +123,12 @@ export function meaningColors(pal, grade = { hue: 0, sat: 1 }) {
   const A = pal?.[0] ? rgb2hsl(pal[0]) : [265, 0.6, 0.7];
   const w = clamp(A[1], 0, 1) * 0.08;
   const out = {};
+  const rh = rhymeHues(pal, A);
   for (const [kind, stops] of Object.entries(KINDS)) {
     stops.forEach((st, i) => {
       let hsl;
       if (kind === "party") hsl = [A[0] + grade.hue, clamp(Math.max(A[1], 0.55), 0, 1), 0.68];
+      else if (kind.startsWith("rh")) hsl = [rh[+kind[2]] + grade.hue, clamp(Math.max(A[1], 0.6), 0, 0.9), 0.72];
       else hsl = [mixHue(st[0], A[0], w) + grade.hue * 0.5, clamp(st[1] * grade.sat, 0, 1), st[2]];
       out[kind + (i ? "2" : "")] = readable(hsl, grounds);
     });

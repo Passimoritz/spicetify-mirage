@@ -429,19 +429,35 @@ function createStageFx(glowSprite, flashCap) {
             break;
           }
           case "neon": {
-            // zwei Neonbänder oben; Sirenen: Rot und Blau gleiten ineinander (kein hartes Umschalten)
-            const m = smooth(age / 0.5) * smooth((dur - age) / 1.2);
+            // zwei Neon-Lichtstriche; Sirenen: Rot und Blau gleiten ineinander (kein hartes Umschalten)
+            // (1.35: vorher zwei harte Balken über die ganze Breite oben an der Kopfleiste – wirkte billig. Jetzt zwei
+            // schräge, schmale Strahlen mit weichem Saum, die zu den Enden ausblenden, weit unter der Kopfleiste, und
+            // die sich langsam gegeneinander neigen; kurzer Auftritt, weiches Ende)
+            const m = smooth(age / 0.35) * smooth((dur - age) / 0.9);
             const police = c.from === "police", ph = 0.5 + 0.5 * Math.sin(t * (noFlash ? 1.5 : 4));
             const ca = police ? [255, 40, 50] : c.col || [255, 60, 200], cb = police ? [40, 90, 255] : [40, 220, 255];
+            ctx.lineCap = "round";
             for (let n = 0; n < 2; n++) {
-              const cc = n ? cb : ca, a = 0.5 * k * m * (police ? (n ? 1 - ph : ph) : 1), y = vh * (0.1 + n * 0.08);
+              const cc = n ? cb : ca, a = 0.5 * k * m * (police ? (n ? 1 - ph : ph) : 1);
               if (a < 0.01) continue;
+              const yc = vh * (0.26 + n * 0.1), tilt = (n ? -1 : 1) * vh * (0.05 + 0.04 * Math.sin(age * 0.8 + n));
+              const x0 = vw * (0.1 + 0.04 * n), x1 = vw * (0.9 - 0.04 * n), y0 = yc - tilt, y1 = yc + tilt;
+              const g = ctx.createLinearGradient(x0, y0, x1, y1);
+              g.addColorStop(0, rgba(cc, 0));
+              g.addColorStop(0.5, rgba(mixW(cc, 0.35), a));
+              g.addColorStop(1, rgba(cc, 0));
+              ctx.strokeStyle = g;
+              ctx.beginPath();
+              ctx.moveTo(x0, y0);
+              ctx.lineTo(x1, y1);
+              ctx.globalAlpha = 0.2;
+              ctx.lineWidth = 18 * S;
+              ctx.stroke();
               ctx.globalAlpha = 1;
-              ctx.fillStyle = rgba(cc, a * 0.18);
-              ctx.fillRect(0, y - 14 * S, vw, 28 * S);
-              ctx.fillStyle = rgba(mixW(cc, 0.4), a);
-              ctx.fillRect(0, y - 2 * S, vw, 4 * S);
+              ctx.lineWidth = 1.6 * S;
+              ctx.stroke();
             }
+            ctx.lineCap = "butt";
             break;
           }
           case "jump": crowdOut.jump = Math.max(crowdOut.jump, k * e); break;

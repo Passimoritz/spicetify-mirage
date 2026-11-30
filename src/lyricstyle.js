@@ -29,6 +29,7 @@ import { handDeck, handRole, songTone } from "./lyrichand.js";
 import { CUE_KIND } from "./lyriccolor.js";
 import { categoryOf as conceptCategory } from "./concepts.js";
 import { runSync } from "./idlework.js";
+import { langOf, rhymeGroups, echoSteps, trailingAdlibs, breaths, hookText } from "./lyricplay.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -851,12 +852,19 @@ export function* planSteps(lines, wordLists, d, o = {}) {
     const texts = ws.length ? ws.map((w) => w.text) : text.split(/\s+/).filter(Boolean);
     const adlib = !!l.bg || (texts.length > 0 && isAdlib(texts));
     const repeated = seen.get(lineKey(text)) >= 2;
+    // [1.35] Zurufe am Zeilenende ohne Klammern („…, skrrt“): eine zweite Stimme wie Hintergrundgesang (lyricplay.js)
+    const al = !adlib && ws.length ? trailingAdlibs(texts, ws.map((w) => !!w.bg)) : new Set();
     let kind = sectionKind(parts, l.t);
     if (!kind) kind = repeated ? "chorus" : "verse";
     else if (kind === "verse" && repeated) kind = "chorus";
     const shout = !l.bg && isShout(text, peaks[i], hi);
-    return { l, i, ws, text, texts, adlib, repeated, kind, shout };
+    return { l, i, ws: al.size ? ws.map((w, k) => (al.has(k) ? { ...w, bg: true } : w)) : ws, al, text, texts, adlib, repeated, kind, shout };
   });
+  // [1.35] Satz je Zeile (Strophe, Refrain …) – für Reime, Hook und plan.sets
+  const sets = pre.map((p) => sectionStyle(sectionKind(parts, p.l.t), { repeated: p.repeated }));
+  // [1.35] Reime: Zeilenenden, die sich im selben Block reimen, tragen dieselbe Akzentfarbe (nicht bei „Dezent“)
+  const rhyme =
+    level === "subtle" ? [] : rhymeGroups(pre.map((p, i) => ({ texts: p.ws.map((w) => w.text), bg: p.ws.map((w) => !!w.bg), set: sets[i], skip: p.adlib || !!p.l.who || !p.ws.length || !p.text.trim() || p.text === "♪" })), langOf(L.map((l) => l.text)));
   // Erkennungszeichen: die ein, zwei Inhaltswörter, die im Refrain am häufigsten fallen (mindestens dreimal)
   const sfreq = new Map();
   for (const p of pre) {
@@ -1234,6 +1242,8 @@ export function* planSteps(lines, wordLists, d, o = {}) {
     // Zählen, Aufzählung, Wort-Wiederholung, Frage
     const nums = p.nums, numAt = nums ? [...nums].sort((x, y) => x - y) : [];
     const seg = p.seg || [], again = wordRepeats(ws.map((w) => w.text)), zFirst = new Map();
+    // [1.35] Echo (direkt wiederholte Lautwörter klingen aus), Atem (gehaltene Wörter bis zum nächsten Einsatz), Reim der Zeile
+    const ech = echoSteps(ws.map((w) => w.text)), brt = breaths(ws, nextA), rr = rhyme[i] || null;
     let askAt = -1;
     if (QUESTION.test(p.text)) for (let k = n - 1; k >= 0 && askAt < 0; k--) if (!ws[k].bg) askAt = k;
     // Hook-Wort der Zeile (höchstens eins): das Erkennungszeichen des Songs
@@ -1265,7 +1275,12 @@ export function* planSteps(lines, wordLists, d, o = {}) {
         // (nur die Treppe, ohne Betonung: die Größe der Zahl ist ihr Platz in der Reihe)
         wc.push("is-p-num");
         z = 1 + (0.24 * numAt.indexOf(k)) / (numAt.length - 1);
-      } else if (again[k] && !w.bg && !wi.no.has(k)) z = Math.max(z, (zFirst.get(bare(w.text)) ?? 1) + (level === "subtle" ? 0.05 : 0.09) * again[k]);
+      } else if (ech[k] && !w.bg) {
+        // [1.35] Echo: jede Wiederholung eine Stufe kleiner und blasser, leicht versetzt (statt größer wie bei Inhaltswörtern)
+        z = Math.min(z, (zFirst.get(bare(w.text)) ?? 1) - 0.06 * ech[k]);
+        wc.push("is-p-ech");
+        wv["--pec"] = String(ech[k]);
+      } else if (again[k] && !w.bg && !wi.no.has(k)) z =Math.max(z, (zFirst.get(bare(w.text)) ?? 1) + (level === "subtle" ? 0.05 : 0.09) * again[k]);
       else zFirst.set(bare(w.text), z);
       // Handschrift: Betonung stärker oder zurückgenommen (die Grenzen bleiben)
       if (hand && emphK !== 1 && !nums?.has(k)) z = 1 + (z - 1) * emphK;
@@ -1287,6 +1302,7 @@ export function* planSteps(lines, wordLists, d, o = {}) {
       if ((fo.word === "marker" && k === kw.k) || k === wideAt || (fo.word && fo.word === hand?.punch && k === n - 1)) wc.push("is-f-" + fo.word);
       // Handschrift: gehaltene Wörter kursiv in der Serifenschrift (Ballade, Soul) – ruhender Satz, auch ohne Bewegung
       else if (hand?.held && hold[k].held && !w.bg && !fo.line && deck.fonts.includes(hand.held) && covers(hand.held, w.text)) wc.push("is-f-" + hand.held, "is-p-ital");
+      if (p.al?.has(k)) wc.push("is-p-al");
       if (k === hookAt) {
         wc.push("is-p-hook", "is-p-hm-" + deck.hookMark);
         // zweite Schrift, die das Hook-Wort auf der Eins jedes zweiten Takts annimmt (immersive.js): nur kurze Zeilen, nur
@@ -1300,6 +1316,10 @@ export function* planSteps(lines, wordLists, d, o = {}) {
       if (ck) {
         wc.push("is-k", "is-k-" + ck);
         if (ck === "fire" || ck === "gold" || ck === "neon") wc.push("is-kg");
+        coloured = true;
+      } else if (rr && rr.k === k && !l.who) {
+        // [1.35] Reimfarbe: alle Zeilenenden eines Reims im Block in derselben Farbe aus dem Cover
+        wc.push("is-k", "is-k-rh" + rr.c);
         coloured = true;
       } else if (accAt.has(k)) {
         wc.push("is-k", "is-k-" + hand.accent.kind);
@@ -1333,13 +1353,20 @@ export function* planSteps(lines, wordLists, d, o = {}) {
           // lang gehalten (ab 1,4 s): nach dem Dehnen schwingt das Wort wie ein Vibrato nach, statt nur gedehnt zu stehen
           if (hd >= VIB_MIN && level !== "subtle") wv["--phn"] = "m-p-vib";
         }
+        // [1.35] Atem: bis zum nächsten Einsatz weitet sich das Wort kaum merklich (höchstens 3,5 %) und sein Schein bleibt
+        // stehen – er löst sich, wenn das nächste Wort kommt (gehaltene Töne dehnen sich schon: bei ihnen nur der Schein)
+        const bd = Math.min(brt[k], Math.round(0.95 * room));
+        if (bd >= 500 && !w.bg && !ech[k]) {
+          wc.push("is-p-br");
+          wv["--pbr"] = bd + "ms";
+        }
         if (beats && real && !w.est && onBeat(w.a, beats)) wc.push("is-p-beat");
         if (bars?.length && real && !w.est && onBeat(w.a, bars, 70)) wc.push("is-p-bar");
         let acc = R?.acc || "";
         // das riesige Schlüsselwort ist selbst der Akzent: kein Stoß hinterher (er schob es über seine Nachbarn)
         if (isKey && acc === "pop") acc = "";
         // Zähl-Zeile: nur die Zahlen rasten ein; Wörter in Klammern stoßen nie mit dem Akzent der Hauptzeile
-        if ((t === "count" && !nums?.has(k)) || w.bg) acc = "";
+        if ((t === "count" && !nums?.has(k)) || w.bg || ech[k]) acc = "";
         // Frage: das letzte Wort hebt sich wie die Stimme am Satzende
         if (k === askAt && !chars) acc = "ask";
         // Wortbild-Bewegung ist Zierde: nur, wenn bis zur nächsten Zeile Zeit dafür bleibt (die Farbe bleibt immer)
@@ -1406,6 +1433,11 @@ export function* planSteps(lines, wordLists, d, o = {}) {
           if (tx && !wc.includes("is-cg")) tx = "";
         }
         if (R?.caret && !c) wc.push("is-caret");
+        // [1.35] Schein des Atems: die stille Kopie des Worts (nur, wo keine andere sie braucht)
+        if (wc.includes("is-p-br") && !tx && !chars && level !== "subtle") {
+          tx = String(w.text || "");
+          wc.push("is-p-brg");
+        }
       }
       if (chars) out.chars = chars;
       if (tx) out.tx = tx;
@@ -1421,7 +1453,10 @@ export function* planSteps(lines, wordLists, d, o = {}) {
   }
   plan.deck = deck;
   plan.hand = hand?.name || "";
-  plan.sets = pre.map((p) => sectionStyle(sectionKind(parts, p.l.t), { repeated: p.repeated }));
+  plan.sets = sets;
+  // [1.35] Hook als Hintergrund (hookwall.js): die erste wiederholte Refrain-Zeile
+  // (nicht bei „Dezent“ und ohne Bewegung: dort bleibt der Hintergrund ruhig)
+  plan.hook = level === "subtle" || still ? "" : hookText(L, sets, pre.map((p) => p.repeated));
   return plan;
 }
 
@@ -1433,7 +1468,7 @@ export function motionLoad(linePlan) {
   for (const w of linePlan.words || []) {
     if (Array.isArray(w.chars)) n += w.chars.length;
     else {
-      const moving = w.cls.some((c) => c.startsWith("is-c-") || c === "is-p-held" || c === "is-p-beat") || Object.keys(w.vars).some((k) => k.startsWith("--w")) || "--pac" in w.vars;
+      const moving = w.cls.some((c) => c.startsWith("is-c-") || c === "is-p-held" || c === "is-p-br" || c === "is-p-beat") || Object.keys(w.vars).some((k) => k.startsWith("--w")) || "--pac" in w.vars;
       if (moving) n++;
       if (w.chars) n += Number(w.vars["--cn"]) || 0;
     }

@@ -1109,7 +1109,8 @@ function createVenue(mkCanvas) {
   // (dazu jeder langsame, leise Song im Refrain, in der Bridge und im Outro – crowd.js dance().sea)
   function seaLevel(px, dt, st, D) {
     const genre = SEA.has(px.key) && (st.bpm || 120) < 120 && px.energy > 0.32 && !px.blackout ? clamp((px.energy - 0.32) * 2.2, 0, 1) : 0;
-    const on = Math.max(genre, (D?.sea || 0) * clamp((px.energy - 0.18) * 3, 0, 1));
+    // (1.35: px.sea – Lichtermeer der Lichtsprache je Genre, genrelight.js)
+    const on = Math.max(genre, px.sea || 0, (D?.sea || 0) * clamp((px.energy - 0.18) * 3, 0, 1));
     sea.a += (on - sea.a) * (1 - Math.exp(-dt * (on > sea.a ? 0.8 : 0.5)));
     return sea.a;
   }
@@ -1467,7 +1468,7 @@ function createVenue(mkCanvas) {
       for (const [gx, gy, kind, s1, r0] of glows) {
         const r = (kind === "phone" ? 16 : 13 + Math.sin(t * 13 + gx) * 2) * s1;
         ctx.globalAlpha = (kind === "phone" ? 0.85 : 0.6) * (1 - r0 * 0.25) * A * rowA[r0];
-        ctx.drawImage(glowSprite(kind === "phone" ? [170, 200, 255] : [255, 170, 70]), gx - r, gy - r, r * 2, r * 2);
+        ctx.drawImage(glowSprite(kind === "phone" ? px.seaCol || [170, 200, 255] : [255, 170, 70]), gx - r, gy - r, r * 2, r * 2);
       }
       glows.length = 0;
       for (const f of crowd.flashes) {
