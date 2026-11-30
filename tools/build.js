@@ -16,6 +16,8 @@ const compact = { charset: "utf8", minifyWhitespace: true, minifySyntax: true };
 const options = {
   entryPoints: [path.join(__dirname, "..", "src", "main.js")],
   plugins: [lazyData],
+  // 1.35: mitgelieferte Wortliste des Erwachsenen-Modus (src/adult-default-words.txt) als Text
+  loader: { ".txt": "text" },
   outfile: path.join(__dirname, "..", "Mirage", "theme.js"),
   bundle: true,
   format: "iife",

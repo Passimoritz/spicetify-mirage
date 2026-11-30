@@ -43,6 +43,9 @@ Each entry says what it was like before and what it is like now.
 | **Genre light languages in Party** | Every genre used the same lighting vocabulary. | Phonk gets dark red haze, red off-beat stabs and VHS grain; techno hard white hits on the kick only, with long dark gaps and a closing tunnel on build-ups; amapiano and Afrobeats a warm wave of light rolling across the room with the bass; hyperpop a split-second RGB split on the drop; K-pop turns the crowd's phones into a light sea in the song's colours; lo-fi gets lamp light, film grain and everything at half speed without strobes. All of it follows Party effects, "No flashes", Calm and Lite, and uses the shared flash budget. |
 | **Neon cue lines** | The "neon" stage cue drew two hard full-width bars right under the top bar. | Two thin, angled beams with a soft halo that fade towards their ends, well below the top bar. |
 | **Crescent moon word image** | Words like "moon" or "midnight" showed a full moon with a dark disc on top, visible as a second circle. | A painted crescent with seas, craters and a soft shadow edge. |
+| **Adult mode vocabulary** | Adult mode recognised a compact built-in word set per language. | It ships a much larger curated vocabulary in six languages, scoped by language, with the built-in context rules taking precedence and everyday words filtered out. |
+| **Own words for Adult mode** | There was no way to add your own words. | "Own words" under the Adult mode switch: paste or load a list (word or phrase = category) and see a result per line. The list stays on this computer and is never part of shared or exported settings. |
+| **Adult mode safety** | – | Entries that demean groups are never accepted, neither in the shipped list nor in your own. |
 
 ### Changed
 
