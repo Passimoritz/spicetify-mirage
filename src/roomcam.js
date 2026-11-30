@@ -193,8 +193,14 @@ function bindRoomInput(host, cam, on) {
     cam.wheel(e.deltaY, performance.now());
   };
   const dbl = (e) => {
-    if (on() && isBackground(host, e.target)) cam.reset();
+    if (!on() || !isBackground(host, e.target)) return;
+    cam.reset();
+    // ein Doppelklick ins Leere markiert sonst den nächstgelegenen Text (Titel, Interpret)
+    getSelection?.()?.removeAllRanges();
   };
+  // Zweit- und Drittklick auf den Hintergrund: keine Wort-/Zeilenmarkierung beginnen (Doppelklick bleibt erhalten)
+  const md = (e) => on() && e.detail > 1 && isBackground(host, e.target) && e.preventDefault();
+  host.addEventListener("mousedown", md);
   host.addEventListener("pointerdown", down);
   host.addEventListener("pointermove", move);
   host.addEventListener("pointerup", up);
@@ -211,6 +217,7 @@ function bindRoomInput(host, cam, on) {
     host.removeEventListener("pointercancel", up);
     host.removeEventListener("wheel", wheel);
     host.removeEventListener("dblclick", dbl);
+    host.removeEventListener("mousedown", md);
     host.removeEventListener("selectstart", sel);
   };
 }
