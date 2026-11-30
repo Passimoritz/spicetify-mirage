@@ -6,7 +6,7 @@
 // Wortgrenzen: verglichen werden ganze Wörter („screenshot“ ist kein Schuss), dazu ein paar Wortgruppen
 // („machine gun“, „make love“) und Redewendungen, die nichts bedeuten („shoot your shot“, „killing it“, „the bomb“).
 
-import { adultContext } from "./adultctx.js";
+import { adultContext, isCtxWord } from "./adultctx.js";
 
 // Kategorien (Reihenfolge = Wichtigkeit, wenn sich zwei Treffer überdecken)
 // (1.35, zweite Runde: Feuer, Autos, Schmuck, Herzschlag und „Lean“ – ohne neue derbe Wörter)
@@ -233,6 +233,56 @@ function enStem(w, d) {
   return null;
 }
 
+// [1.35] Eigene Wörter (adultown.js: mitgelieferte Liste plus „Eigene Wörter“ des Nutzers). Das Wörterbuch oben und
+// der Zusammenhang (adultctx.js) gehen vor; eigene Einträge ergänzen Wörter, die es nicht kennt. Jeder Eintrag hat
+// seine Sprache aus dem Abschnitt der Liste („# Deutsch – …“): Englisch und ohne Abschnitt gilt in jedem Song, sonst
+// nur in Songs dieser Sprache. Einzelne Wörter, die in der Sprache des Songs alltäglich sind (OWN_STOP: französisch
+// „car“, deutsch „die“), zählen dort nicht. Wendungen (mehrere Wörter, auch mit Bindestrich) treffen auf ihr letztes
+// Wort. Gebaut nur, wenn sich die Listen ändern (useOwnWords) – je Zeile kostet es ein Nachschlagen je Wort.
+const words = (s) => new Set(s.split(" "));
+export const OWN_STOP = {
+  en: words("loud rich bar pack kick kicking kickin cell twelve 12 evil highway freeway engine bedroom tongue automatic federal booked loaded magazine barrel crack fade dough lighter rip phantom flex flexing flexin grind grinding grindin puff inhale exhale baked faded acid dope drift torch wallet vault bracelet freak climax execute execution warrant bail pig ap"),
+  de: words("fahren fahrt fahre atemlos die war will hell man also bald rat gift kind arm art fast see tag mist bad hat rot wand top ring bank boot brand chef handy herd fun gang not rest sage gut wo hier dir mir weg los"),
+  es: words("mama como con sin que para pero solo mas todo nada hace hay fin red sol mar once dos van den chica dale toda nada"),
+  fr: words("car mais que qui pour son sur sous main pain coin chat bas fin lit vie mer nos ton mon tire sale bal dire nous ca"),
+  pt: words("como com para que nao mas sim mal bem dar fazer mar sol fim nos boa tudo nada"),
+  it: words("come con per che non solo dare fare male bene ciao mare sole fine tutto niente"),
+};
+let OWN = null;
+let ownRev = 0;
+export function setAdultOwn(entries) {
+  ownRev++;
+  OWN = null;
+  if (!entries?.length) return;
+  const one = new Map(), byLast = new Map();
+  for (const e of entries) {
+    const toks = String(e.words).split(/[\s-]+/).map((x) => fold(x)).filter(Boolean);
+    if (!toks.length) continue;
+    const v = { c: e.cat, lang: e.lang || "", toks };
+    const k = toks[toks.length - 1], m = toks.length === 1 ? one : byLast;
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(v);
+  }
+  // längere Wendungen zuerst („make it rain“ vor „it rain“)
+  for (const l of byLast.values()) l.sort((a, b) => b.toks.length - a.toks.length);
+  OWN = { one, byLast };
+}
+// Stand der eigenen Listen (adultuncensor.js baut seine Kandidaten danach neu)
+export const adultOwnRev = () => ownRev;
+const ownFits = (v, langs) => !v.lang || v.lang === "en" || langs.includes(v.lang);
+function ownWord(w, langs, main) {
+  const l = OWN.one.get(w);
+  if (!l || OWN_STOP[main]?.has(w)) return null;
+  for (const v of l) if (ownFits(v, langs)) return v.c;
+  return null;
+}
+// für das Lesen der Listen: kennt Mirage das Wort schon? "ctx" (Zusammenhang), "dict" (Wörterbuch) oder ""
+export function adultKnown(w, lang) {
+  if (isCtxWord(w)) return "ctx";
+  if (DICT.en.has(w) || (lang ? DICT[lang]?.has(w) : ADULT_LANGS.some((l) => DICT[l].has(w)))) return "dict";
+  return "";
+}
+
 // Füllwörter je Sprache: welche Sprache der Song spricht (nur unter den sechs mit Wörterbuch)
 const STOP = {
   en: "the you and i my your me it is to of in that we on don't i'm",
@@ -277,7 +327,14 @@ export function adultHits(text, langs = ["en"], main = langs[langs.length - 1]) 
   for (const re of NOT) for (const m of lo.matchAll(re)) no.push([m.index, m.index + m[0].length]);
   const blocked = (a, b) => no.some(([x, y]) => a < y && b > x);
   const out = [];
+  // Wörter der Zeile für eigene Wendungen (nur, wenn es welche gibt)
+  const tk = OWN?.byLast.size ? [] : null;
+  let stemOwn = null;
   for (const m of s.matchAll(TOKEN)) {
+    if (tk) {
+      const r = m[0].replace(/['’]+$/, "");
+      tk.push({ w: fold(low(r)), at: m.index, len: r.length });
+    }
     // Elision (Französisch, Italienisch: „d'oseille“, „l'arme“): das Wort beginnt nach dem Apostroph
     const pre = /^(?:[ldjcmnst]|qu|dell|nell|sull)['’](?=\p{L}{2})/iu.exec(m[0])?.[0].length || 0;
     const raw = m[0].slice(pre).replace(/['’]+$/, "");
@@ -296,8 +353,33 @@ export function adultHits(text, langs = ["en"], main = langs[langs.length - 1]) 
       } else if (lang === "en") c = enStem(w, d);
       if (c) break;
     }
+    // eigene Wörter (auch mit Elision geschrieben: „l'arme“; englische Endungen: „zorblaxes“)
+    if (!c && OWN) {
+      c = ownWord(w, langs, main) || (pre ? ownWord(fold(low(m[0].replace(/['’]+$/, ""))), langs, main) : null);
+      if (!c && langs.includes("en")) c = enStem(w, (stemOwn ||= { has: (b) => !!ownWord(b, langs, main), get: (b) => ownWord(b, langs, main) }));
+    }
     if (!c || blocked(at0, at0 + raw.length)) continue;
     out.push({ c, at: at0, len: raw.length, raw });
+  }
+  // eigene Wendungen: Wort für Wort verglichen, der Treffer liegt auf dem letzten Wort (vor den Wortgruppen unten:
+  // die gehen vor; Redewendungen sperren auch hier). Die Wendung ist selbst der Zusammenhang: adultctx.js lässt sie
+  // stehen (own)
+  if (tk) {
+    for (let j = 0; j < tk.length; j++) {
+      const cands = OWN.byLast.get(tk[j].w);
+      if (!cands) continue;
+      for (const p of cands) {
+        const n = p.toks.length;
+        if (j + 1 < n || !ownFits(p, langs)) continue;
+        let ok = true;
+        for (let q = 0; q < n - 1 && ok; q++) ok = tk[j - n + 1 + q].w === p.toks[q];
+        const a = ok ? tk[j - n + 1].at : 0, end = tk[j].at + tk[j].len;
+        if (!ok || blocked(a, end)) continue;
+        for (let i = out.length - 1; i >= 0; i--) if (out[i].at >= a && out[i].at < end) out.splice(i, 1);
+        out.push({ c: p.c, at: tk[j].at, len: tk[j].len, raw: s.slice(tk[j].at, end), own: true });
+        break;
+      }
+    }
   }
   // Wortgruppen: das letzte Wort der Gruppe bekommt die Kategorie (oder wird neu)
   // (first: auf dem ersten Wort, „shots of tequila“ → „shots“)
@@ -348,6 +430,19 @@ function maskedHits(s, lo, langs) {
         }
         if (c === "curse" || c === "sex") break;
       }
+      // eigene Wörter, wenn das Wörterbuch keinen Fluch und kein Sex-Wort kennt
+      if (OWN && c !== "curse" && c !== "sex") {
+        for (const [word, l] of OWN.one) {
+          if (word.length !== w.length || !re.test(word)) continue;
+          const v = l.find((x) => ownFits(x, langs));
+          if (!v) continue;
+          if (v.c === "curse" || v.c === "sex") {
+            c = v.c;
+            break;
+          }
+          c ||= v.c;
+        }
+      }
     }
     out.push({ c: c || "curse", at: m.index, len: raw.length, raw });
   }
@@ -364,9 +459,17 @@ export function adultPlan(lines, hint) {
   return { ...lg, hits: cx.hits, prior: cx.prior, heavy: cx.heavy };
 }
 
-// Wörter der Listen Fluch und Sex (für das Auflösen zensierter Wörter, adultuncensor.js) – nur diese, nie andere
+// Wörter der Listen Fluch und Sex (für das Auflösen zensierter Wörter, adultuncensor.js) – nur diese, nie andere;
+// dazu eigene Wörter dieser beiden Arten in den Sprachen des Songs (nur Buchstaben; Beleidigungen gegen Gruppen
+// filtert adultdeny.js schon beim Lesen der Listen)
 export function adultMaskWords(langs = ["en"]) {
   const out = [];
+  if (OWN) {
+    for (const [w, l] of OWN.one) {
+      const v = l.find((x) => ownFits(x, langs));
+      if (v && (v.c === "curse" || v.c === "sex") && /^\p{L}+$/u.test(w)) out.push({ w, c: v.c, lang: v.lang || "own" });
+    }
+  }
   for (const lang of new Set(["en", ...langs])) {
     for (const c of ["curse", "sex"]) for (const w of (W[lang]?.[c] || "").split(" ")) if (w && !w.endsWith("!")) out.push({ w, c, lang });
   }

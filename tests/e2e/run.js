@@ -6215,9 +6215,12 @@ async function adultMode() {
     [81000, "Pour the lean in a double cup"],
     [85000, "What the f**k is going on"],
     [89000, "La la la"],
+    // 1.35: eigene Wörter (harmlose Platzhalter, im Dialog „Eigene Wörter“ eingetragen)
+    [93000, "Zorblax in the night"],
+    [97000, "Flimflam wave all day"],
   ];
   // Kategorie je Zeile (Zeile 14: Fluchwort – nur ein kurzer Lichtstoß, hier nicht geprüft; 15: nichts)
-  const cats = ["gun", "rapid", "boom", "police", "kiss", "money", "devil", "knife", "fight", "death", "sex", "smoke", "drink", "", "", "fire", "car", "ice", "heart", "lean"];
+  const cats = ["gun", "rapid", "boom", "police", "kiss", "money", "devil", "knife", "fight", "death", "sex", "smoke", "drink", "", "", "fire", "car", "ice", "heart", "lean", "", "", "gun", "money"];
   const NEW = [16, 17, 18, 19, 20];
   // Text der zensierten Zeile (Erwachsenen-Modus an: ausgeschrieben, aus: wie geliefert)
   const maskedLine = () => T.js(`[...document.querySelectorAll("${IM} .m-im-lyrics .m-im-line")].map((l) => l.textContent).find((t) => /what the/i.test(t)) || ""`);
@@ -6293,6 +6296,22 @@ async function adultMode() {
     let shown = "";
     await until(async () => /what the fuck is going on/i.test((shown = await maskedLine())), 6000, "adult: Maske aufgelöst").catch(() => ok(false, "adult: an, Zeile zeigt „" + shown + "“"));
     await until(() => T.js(`document.getElementById("mirage-immersive")?.dataset.adxMood === "1"`), 6000, "adult: Nachtstimmung an");
+    // ---- eigene Wörter: Dialog unter dem Schalter, Liste eintragen, übernehmen – danach treffen die Platzhalter
+    T.win.setContentSize(1600, 900);
+    await T.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`);
+    await until(() => T.js(`!!document.querySelector(".mirage-settings .m-adult-own-edit:not(:disabled)")`), 3000, "adult: Eigene Wörter im Dialog, entsperrt");
+    await T.js(`document.querySelector(".mirage-settings .m-adult-own-edit").click(); 1`);
+    await until(() => T.js(`!!document.querySelector(".mirage-adult-modal .m-adult-own-text")`), 2000, "adult: Fenster Eigene Wörter");
+    await T.js(`(() => { const a = document.querySelector(".mirage-adult-modal .m-adult-own-text"); a.value = "# eigene Testwörter\\nzorblax = gun\\nflimflam wave = money\\nfoo = rocket"; return 1; })()`);
+    await T.js(`document.querySelector(".mirage-adult-modal .m-adult-own-apply").click(); 1`);
+    const ownRes = await T.js(`document.querySelector(".mirage-adult-modal .m-adult-own-result")?.textContent || ""`);
+    ok(/2/.test(ownRes) && /4/.test(ownRes), "adult: Ergebnis nennt 2 Einträge und Zeile 4 (Kommentar ist Zeile 1): " + ownRes);
+    const store = await T.js(`({ own: localStorage.getItem("mirage:adultOwn") || "", inCfg: (localStorage.getItem("mirage:settings") || "").includes("zorblax") })`);
+    ok(/zorblax/.test(store.own) && !store.inCfg, "adult: Liste im eigenen Speicher, nicht in den Einstellungen " + JSON.stringify({ own: store.own.length, inCfg: store.inCfg }));
+    ok(/2/.test(await T.js(`document.querySelector(".mirage-settings .m-adult-own-count")?.textContent || ""`)), "adult: Zeile zeigt die Zahl");
+    if (SHOTS) (await wait(300), await T.shot(path.join(SHOTS, "adult-own-dialog-1600.png")));
+    await T.js(`document.querySelector(".mirage-adult-modal .m-adult-no").click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
+    await wait(1500);
     // ---- Party: jedes Bild auf seinem Wort, danach wieder weg (alle Arten in groß, die ersten sieben klein)
     const run = async (w, h, list, tag = "") => {
       for (const i of list) {
@@ -6361,7 +6380,7 @@ async function adultMode() {
     await T.js(`document.querySelector(".mirage-adult-modal")?.remove(); document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`).catch(() => {});
     await wait(300);
     await T.js(`(() => { const c = document.querySelector('.mirage-settings input[data-key="adultMode"]'); if (c?.checked) c.click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); return 1; })()`).catch(() => {});
-    await T.js(`delete window.__e2eLyrics; Spicetify.Player.play(); 1`).catch(() => {});
+    await T.js(`delete window.__e2eLyrics; localStorage.removeItem("mirage:adultOwn"); Spicetify.Player.play(); 1`).catch(() => {});
     T.win.setContentSize(1280, 800);
     await wait(300);
   }

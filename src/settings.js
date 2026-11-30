@@ -25,6 +25,7 @@ import { blockedBy } from "./settingsdeps.js";
 import { enableSpotifyCanvas } from "./lyrics.js";
 import { localFiles } from "./localfiles.js";
 import { adultRow } from "./adultui.js";
+import { adultOwnRow } from "./adultownui.js";
 
 function applySettings() {
   // 1.35 Automatik: stellt zuerst die Schalter nach dem geltenden Plan (tut nichts, wenn Automatik aus ist)
@@ -1065,7 +1066,9 @@ function render(box) {
         save();
       })),
       // [1.35] Erwachsenen-Modus (18+): Einschalten nur mit Bestätigung (adultui.js)
-      adultRow(() => immersive.reloadLyrics()),
+      adultRow(() => (immersive.reloadLyrics(), render.again?.())),
+      // eigene Wörter (adultownui.js): gesperrt, solange der Modus aus ist
+      adultOwnRow(() => immersive.reloadLyrics()),
       toggle("partyHandsUp", () => {}),
       toggle("partyFlashStorm", () => {}),
       toggle("partyFog", () => {}),

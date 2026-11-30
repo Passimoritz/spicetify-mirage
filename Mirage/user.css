@@ -11480,6 +11480,59 @@ html.mirage-light #mirage-immersive[data-mode="party"][data-adx-mood] .m-im-bg::
   background: rgb(225 30 95);
 }
 /* === end === */
+/* === 1.35 Erwachsenen-Modus: eigene Wörter (adultownui.js) === */
+/* Fenster mit Textfeld (Liste), Ergebnis und Knöpfen – dieselbe Karte wie die Rückfrage, breiter */
+.mirage-adult-modal .m-adult-own-card {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  max-height: calc(100vh - 32px);
+}
+.mirage-adult-modal .m-adult-own-card > p {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.mirage-adult-modal .m-adult-own-text {
+  flex: 1 1 auto;
+  min-height: 160px;
+  height: 46vh;
+  resize: vertical;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  background: #0e0c11;
+  color: #f4f1f6;
+  font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  white-space: pre;
+  overflow: auto;
+}
+.mirage-adult-modal .m-adult-own-text:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.7);
+  outline-offset: 2px;
+}
+.mirage-adult-modal .m-adult-own-result {
+  max-height: 22vh;
+  margin: 10px 0 12px;
+  overflow: auto;
+  font-size: 13px;
+  color: #d9d3de;
+}
+.mirage-adult-modal .m-adult-own-result p {
+  margin: 0 0 6px;
+  font-weight: 600;
+  color: #f4f1f6;
+}
+.mirage-adult-modal .m-adult-own-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.mirage-adult-modal .m-adult-own-file {
+  margin-right: auto;
+}
+.mirage-settings .m-adult-own .m-adult-own-count {
+  font-weight: 600;
+}
+/* === end === */
 
 /* === 1.35 Liedtext: Handschrift nach Genre, Mitsing-Hilfe === */
 /* Handschrift (lyrichand.js): ruhender Satz der Zeile, je Eigenschaft eine Klasse mit ihrer Stellgröße aus dem Plan

@@ -69,6 +69,8 @@ import { chooseView, itemKind, lyricKind, playfulFor, PAUSE_CLOCK_MS, MIX_MIN_W 
 // [1.35] Erwachsenen-Modus (ab 18): Bilder zu Waffen, Gewalt, Sex … in Party und im verspielten Liedtext
 import { createAdultFx, explicitTrack } from "./adultfx.js";
 import { uncensorCtx, uncensorDom } from "./adultuncensor.js";
+import { useOwnWords } from "./adultown.js";
+import { ownText } from "./adultownui.js";
 import { createHookWall } from "./hookwall.js";
 import { createGenreLight } from "./genrelight.js";
 
@@ -1672,7 +1674,8 @@ Probe-FX: ${pfx}`;
         if (wordFx.needsTranslation() && cfg.onlineLyrics) translateLines(uri, got, "en").then((tr) => token === lyrToken && wordFx.addTranslated(uri, tr)).catch(() => {});
       } else wordFx.prepare(uri, [], "");
       // [1.35] Erwachsenen-Modus: eigene Suche; Sprachen ohne Wörterbuch über die englische Übersetzung
-      adult.prepare(uri, adultOn() && got.synced ? got.lines : [], got.lang, cfg.onlineLyrics ? () => translateLines(uri, got, "en") : null);
+      if (adultOn()) useOwnWords(ownText());
+      adult.prepare(uri, adultOn() && got.synced ? got.lines : [],got.lang, cfg.onlineLyrics ? () => translateLines(uri, got, "en") : null);
       adultMood();
     };
     whenIdle(() => wordPrep?.(), el.dataset.mode === "party" ? 400 : 1500);
@@ -1692,7 +1695,8 @@ Probe-FX: ${pfx}`;
     // egal wer vor dem nächsten Bild Stil oder Layout abfragt (kein Plopp der aktiven Zeile)
     const i0 = got.synced ? lineAt(got.lines, songPos(performance.now()), -2) : -9;
     // [1.35] Erwachsenen-Modus: sicher erkennbare zensierte Wörter ausgeschrieben (gleiche Länge, adultuncensor.js)
-    const unc = adultOn() ? uncensorCtx(got.lines, got.lang) : null;
+    // (mitgelieferte und eigene Wortliste, adultown.js: gelesen beim ersten Mal, danach nur bei Änderung)
+    const unc = adultOn() ? (useOwnWords(ownText()), uncensorCtx(got.lines, got.lang)) : null;
     const mkLine = (l, i) => {
       const d = document.createElement("div");
       // Arabisch, Hebräisch …: Schreibrichtung je Zeile aus dem Text

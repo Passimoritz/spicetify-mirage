@@ -8,6 +8,7 @@ function load(name) {
     bundle: true,
     format: "cjs",
     platform: "node",
+    loader: { ".txt": "text" },
     write: false,
     logLevel: "silent",
   });

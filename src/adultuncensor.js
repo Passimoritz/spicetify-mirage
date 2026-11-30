@@ -1,12 +1,12 @@
 /* ---------------------------------------------------------------- Erwachsenen-Modus: zensierte Wörter auflösen */
 // Nur mit Erwachsenen-Modus: im Liedtext schon zensierte Wörter („f**k“, „sh*t“, „motherf***er“) werden in der Anzeige
 // wieder ausgeschrieben – aber nur, wenn es sicher ist. Kandidaten kommen ausschließlich aus den Listen Fluch und Sex in
-// adultwords.js (Sprachen des Songs plus Englisch); diese Listen enthalten keine Beleidigungen von Gruppen, darum kann
-// so etwas nie entstehen. Jedes Maskenzeichen steht für genau einen Buchstaben, sichtbare Buchstaben müssen passen.
+// adultwords.js (Sprachen des Songs plus Englisch) und den eigenen Wörtern dieser Arten; keine dieser Listen enthält
+// Beleidigungen von Gruppen (eigene Wörter filtert adultdeny.js), darum kann so etwas nie entstehen. Jedes Maskenzeichen steht für genau einen Buchstaben, sichtbare Buchstaben müssen passen.
 // Ersetzt wird nur, wenn genau ein Wort passt – oder genau eines davon im Song unzensiert vorkommt – oder genau eines
 // davon im Song schon sicher aufgelöst wurde. Ganz maskiert („****“, „[censored]“, „(bleep)“) bleibt immer stehen.
 // Die Länge bleibt gleich (Wortzeiten und Karaoke stimmen weiter); sonst bleibt das Original.
-import { adultLangs, adultMaskWords } from "./adultwords.js";
+import { adultLangs, adultMaskWords, adultOwnRev } from "./adultwords.js";
 
 const MASK_CH = "*#@$%_!";
 const isMask = (ch) => MASK_CH.includes(ch);
@@ -17,9 +17,11 @@ const SPELL = { scheiss: "scheiß", scheisse: "scheiße", cabron: "cabrón", enc
 // Wort mit Masken: Buchstaben und Maskenzeichen; „!“ nur zwischen Buchstaben
 const TOKEN = /[\p{L}*#@$%_!]+/gu;
 
-// Kandidaten je Sprache (einmal gebaut)
+// Kandidaten je Sprache (einmal gebaut; neu, wenn sich die eigenen Wörter ändern)
 const CANDS = new Map();
+let candsRev = -1;
 function candsFor(langs) {
+  if (candsRev !== adultOwnRev()) (CANDS.clear(), (candsRev = adultOwnRev()));
   const key = [...langs].sort().join(",");
   let c = CANDS.get(key);
   if (c) return c;

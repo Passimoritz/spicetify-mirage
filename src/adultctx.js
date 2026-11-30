@@ -103,6 +103,9 @@ const MOOD_SKIP = new Set(["heart", "kiss", "fire", "car", "ice"]);
  * Zusammenhänge über den ganzen Song. texts: Zeilentexte, hits: Treffer je Zeile (adultHits), langs/main wie dort.
  * Gibt neue Treffer-Listen zurück (mit k = Stärke 0–1) und das Song-Gewicht je Art.
  */
+// Wort, das der Zusammenhang entscheidet (eigene Wörter, adultown.js, lassen es in Ruhe)
+export const isCtxWord = (w) => BY.has(w);
+
 export function adultContext(texts, hits, langs = ["en"], main = "en") {
   const n = texts.length;
   const lows = texts.map((t) => String(t || "").toLocaleLowerCase());
@@ -145,6 +148,8 @@ export function adultContext(texts, hits, langs = ["en"], main = "en") {
       if (!isAmbig(t.w)) continue;
       const e = BY.get(t.w);
       const cur = out[i].findIndex((h) => h.at <= t.at && h.at + h.len > t.at);
+      // eigene Wendungen (adultwords.js, own) sind selbst eindeutig
+      if (cur >= 0 && out[i][cur].own) continue;
       const had = cur >= 0 ? out[i][cur].c : null;
       // Treffer aus Wortgruppen anderer Art („blow up“ = Explosion) bleiben, außer over erlaubt es
       const mine = had == null || had === e.def || e.alts.some(([c]) => c === had);
