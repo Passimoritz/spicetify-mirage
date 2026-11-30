@@ -1890,7 +1890,9 @@ function createVenue(mkCanvas) {
     const dx = st.cam.x + (st.dep.on ? st.dep.x * 34 : 0), dy = st.cam.y + (st.dep.on ? st.dep.y * 14 : 0);
     const ox = -v.x * vw * TX * (d - FOCUS), oy = -v.y * vh * TY * (1 - d);
     const cr = Math.cos(v.r), sr = Math.sin(v.r);
-    const S = st.cam.s * (1 + Math.max(-0.4, v.z) * TZ * d) * (1 + 2.2 * Math.abs(sr));
+    // schmale Fenster: beim Heranfahren wachsen die vorderen Reihen weniger (sie würden sonst das Bild füllen)
+    const nz = v.z > 0 && d > 0.6 ? 0.6 + 0.4 * Math.min(1, Math.max(0, (vw / vh - 1.15) / 0.6)) : 1;
+    const S = st.cam.s * (1 + Math.max(-0.4, v.z) * TZ * d * nz) * (1 + 2.2 * Math.abs(sr));
     // Abbildung p' = R·S·(p − A) + A + o, A = Bildmitte am unteren Rand
     const A0 = vw / 2, A1 = vh;
     const m00 = S * cr, m01 = -S * sr, m10 = S * sr, m11 = S * cr;
@@ -2051,6 +2053,7 @@ function createVenue(mkCanvas) {
     // Tiefe: Teilchen vor der Menge, dann der Vordergrund ganz nah (zieht beim Fahren vorbei)
     if (st.view && st.stage) {
       dfx.drawMotes(ctx, st, 2, lay, vw, vh, dm);
+      dfx.drawBallSpots(ctx, st, v, lay, vw, vh, dm);
       dfx.drawNear(ctx, st, v, lay, vw, vh, dm);
       dfx.drawMotes(ctx, st, 3, lay, vw, vh, dm);
     }

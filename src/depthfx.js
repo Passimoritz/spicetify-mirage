@@ -8,6 +8,8 @@
 // Beides blendet nur ein, während die Kamera aus der Ruhelage fährt (m = 0 … 1): in Ruhe ist das Bild genau die
 // gewohnte flache Bühne. Keine Speicheranforderung je Bild: Bilder und Teilchen liegen bereit.
 
+import { createPeople, FIGS } from "./people.js";
+
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Vordergrund je Ort: [Art, Seite (−1 links, 1 rechts), Höhe (Anteil der Bildhöhe), Tiefe]
 const NEAR = {
@@ -266,6 +268,35 @@ function createDepthFx(makeCanvas, glowSprite) {
     x.globalCompositeOperation = "source-over";
     return s.tint;
   }
+  /* ---- Menschen ganz nah (people.js): die vordersten Gäste am Rand und die Einstellung über die Schulter */
+  const people = createPeople(makeCanvas, glowSprite);
+  // über die Schulter: links unten drei Menschen in drei Tiefen (hinten → vorn gezeichnet, überlappend; je näher,
+  // desto unschärfer), rechts am Rand einer; cx/cy = Kopfmitte, h = Höhe (Anteile), d = Tiefe, lv = Schärfestufe
+  const SHOULDER = [
+    { i: 0, f: 3, d: 1.95, lv: 1, cx: 0.215, cy: 0.79, h: 0.5, rest: 0, ph: 0.13, amp: 0.8 },
+    { i: 1, f: 0, d: 2.25, lv: 1, cx: 0.105, cy: 0.73, h: 0.66, rest: 0.55, ph: 0.31, amp: 1.1 },
+    { i: 2, f: 1, d: 2.7, lv: 2, cx: -0.01, cy: 0.7, h: 0.86, rest: 0, ph: 0.02, amp: 0.7 },
+    { i: 3, f: 4, d: 2.15, lv: 1, cx: 0.975, cy: 0.8, h: 0.56, rest: 0, ph: 0.47, amp: 0.95, flip: true },
+  ];
+  const SHQ = SHOULDER.map(() => ({}));
+  // vorderste Gäste je Ort und Platz: zwei Figuren (fest gewählt aus dem Ort), Zustand bleibt an der Gruppe
+  const GUESTS = new Map();
+  function guests(decor, i, side, hFrac) {
+    const key = decor + ":" + i;
+    let g = GUESTS.get(key);
+    if (!g) {
+      let h = 7;
+      for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      const f0 = h % FIGS.length, f1 = (f0 + 3 + (h >> 4) % 3) % FIGS.length, fl = side > 0;
+      const edge = (x) => (fl ? 1 - x : x);
+      g = [
+        { f: f1, lv: 0, dd: -0.08, cx0: edge(0.1), cy0: 1 - hFrac * 0.5, h0: hFrac * 1.1, flip: fl, rest: (h >> 7) % 2 ? 0.5 : 0, ph: 0.21, amp: 0.85 },
+        { f: f0, lv: 1, dd: 0.06, cx0: edge(0.025), cy0: 1 - hFrac * 0.62, h0: hFrac * 1.35, flip: fl, rest: 0, ph: 0.04 + ((h >> 9) % 5) / 20, amp: 1.05 },
+      ];
+      GUESTS.set(key, g);
+    }
+    return g;
+  }
   // Vordergrund eines Orts zeichnen; layer(d) setzt die Kamera für die Tiefe d; m = Einblendung (0 = Ruhelage)
   function drawNear(ctx, st, v, layer, vw, vh, m) {
     if (m < 0.01) return;
@@ -274,10 +305,25 @@ function createDepthFx(makeCanvas, glowSprite) {
     const pal = st.pal, px = st.px || {}, glow = Math.max(px.accent || 0, (px.kickEnv || 0) * (px.energy || 0));
     // Wippen der vordersten Gäste im Takt (wie die Menge: auf dem Schlag tief)
     const ph = ((px.phase ?? 0) % 1 + 1) % 1, bob = st.paused ? 0 : (1 - Math.cos(ph * Math.PI * 2)) * 0.5 * (0.4 + (px.energy || 0) * 0.6);
+    // Gegenlicht der Gäste: so hell wie die Lichter gerade (ohne Blitze ruhiger)
+    const I = 0.42 + glow * (st.noFlash ? 0.2 : 0.4);
     for (let i = 0; i < list.length; i++) {
       const [kind, side, hFrac, d] = list[i];
+      if (kind === "heads") {
+        // vorderste Gäste: zwei Menschen am Rand, der hintere etwas weiter innen, beide ein wenig verschieden tief
+        // (schmale Fenster: kleiner und weiter an den Rand)
+        const g = guests(v.decor, i, side, hFrac), wd = clamp((vw / vh - 1.15) / 0.6, 0, 1), sc = 0.62 + 0.38 * wd, sx = 0.7 + 0.3 * wd;
+        for (const p of g) {
+          p.h = p.h0 * sc;
+          p.cy = 1 - (1 - p.cy0) * sc;
+          p.cx = p.flip ? 1 - (1 - p.cx0) * sx : p.cx0 * sx;
+          layer(d + p.dd);
+          people.draw(ctx, st, p, vw, vh, pal[(i + p.f) % 3], I, m * 0.97);
+        }
+        continue;
+      }
       layer(d);
-      const s = sprite(kind), heads = kind === "heads";
+      const s = sprite(kind), heads = false;
       const H = vh * hFrac, W = (H * s.W) / s.H;
       // am äußersten Rand: höchstens ein gutes Zehntel der Breite ragt in der Ruhelage ins Bild
       const x = side < 0 ? -W * (heads ? 0.42 : 0.55) : vw - W * (heads ? 0.58 : 0.45);
@@ -323,19 +369,17 @@ function createDepthFx(makeCanvas, glowSprite) {
     // über die Schulter (view.fg): zwei Gäste der vordersten Reihe ganz nah, groß, unscharf, links unten im Bild
     const fg = (st.view?.fg || 0) * m;
     if (fg > 0.01) {
-      layer(2.3);
       // schmale Fenster: kleiner und weiter in die Ecke (sonst decken sie die halbe Menge zu)
-      const wide = clamp((vw / vh - 1.15) / 0.6, 0, 1);
-      const s = sprite("heads"), H = vh * (0.52 + 0.26 * wide), W = (H * s.W) / s.H, x = -W * (0.4 - 0.22 * wide), y = vh - H * (0.74 + 0.12 * wide) + bob * H * 0.03;
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = clamp(0.3 * fg, 0, 1);
-      ctx.drawImage(glowSprite(pal[0], true), x, y - H * 0.25, W * 1.1, H);
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = 0.98 * fg;
-      ctx.drawImage(s.body, x, y, W, H);
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.35 * fg;
-      ctx.drawImage(tinted(s, pal[1]), x, y, W, H);
+      const wide = clamp((vw / vh - 1.15) / 0.6, 0, 1), sc = 0.66 + 0.34 * wide;
+      for (const p of SHOULDER) {
+        layer(p.d);
+        const q = SHQ[p.i];
+        [q.f, q.lv, q.flip, q.rest, q.ph, q.amp] = [p.f, p.lv, p.flip, p.rest, p.ph, p.amp];
+        q.h = p.h * sc;
+        q.cx = p.flip ? 1 - (1 - p.cx) * (0.55 + 0.45 * wide) : p.cx * (0.55 + 0.45 * wide) - (1 - wide) * 0.03;
+        q.cy = 1 - (1 - p.cy) * sc;
+        people.draw(ctx, st, q, vw, vh, pal[p.i % 3], I, fg);
+      }
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "lighter";
@@ -454,6 +498,21 @@ function createDepthFx(makeCanvas, glowSprite) {
     hl.addColorStop(1, "rgba(255,255,255,0)");
     x.fillStyle = hl;
     x.fillRect(0, 0, S, S);
+    // klare Kante: ein dunkler Rand ringsum (hebt die Kugel von hellen Wänden ab) und eine scharfe Glanzkante
+    // oben links, wo das Licht die Rundung streift
+    x.strokeStyle = "rgba(0,0,0,0.7)";
+    x.lineWidth = 3;
+    x.beginPath();
+    x.arc(cx, cy, R - 1.5, 0, Math.PI * 2);
+    x.stroke();
+    const sg = x.createLinearGradient(cx - R, cy - R, cx, cy);
+    sg.addColorStop(0, "rgba(255,255,255,0.9)");
+    sg.addColorStop(1, "rgba(255,255,255,0)");
+    x.strokeStyle = sg;
+    x.lineWidth = 2.5;
+    x.beginPath();
+    x.arc(cx, cy, R - 4, Math.PI * 0.98, Math.PI * 1.62);
+    x.stroke();
     // Aufhängung oben
     x.fillStyle = "rgb(26,26,32)";
     x.fillRect(cx - 7, 0, 14, 8);
@@ -488,7 +547,60 @@ function createDepthFx(makeCanvas, glowSprite) {
   }
   // feste Stellen für das Funkeln auf der Kugel (Anteile des Radius) und die Lichtpunkte im Raum
   const GLINTS = [[-0.42, -0.38], [-0.15, -0.6], [0.3, -0.45], [-0.6, 0.05], [0.05, -0.15], [0.48, 0.1], [-0.3, 0.35], [0.2, 0.5]];
-  const SPOTS = Array.from({ length: 14 }, (_, i) => ({ a: (i / 14) * Math.PI * 2 + (i % 3) * 0.4, y: 0.08 + ((i * 37) % 13) / 13 * 0.62, s: 0.7 + ((i * 11) % 5) / 8 }));
+  // Lichtpunkte der Kugel: an der Rückwand und im Dunst (SPOTS), über die Köpfe der Menge (CSPOTS); im Refrain und
+  // Drop mehr (die ersten SPOT_BASE immer, der Rest kommt dazu)
+  const SPOT_BASE = 14;
+  const SPOTS = Array.from({ length: 28 }, (_, i) => ({ a: (i / 28) * Math.PI * 2 * 3.1 + (i % 3) * 0.4, y: 0.06 + (((i * 37) % 17) / 17) * 0.66, s: 0.75 + ((i * 11) % 5) / 7 }));
+  const CSPOTS = Array.from({ length: 12 }, (_, i) => ({ a: (i / 12) * Math.PI * 2 * 2.3 + (i % 2) * 0.7, y: 0.72 + (((i * 7) % 5) / 5) * 0.22, s: 0.8 + ((i * 3) % 4) / 6 }));
+  // ein Lichtpunkt mit Hof: kleiner heller Kern, weicher Schein (Bloom), einmal gemalt
+  let spotCv = null, ringCv = null;
+  function spotSprite() {
+    if (spotCv) return spotCv;
+    const S = 64, c = (spotCv = makeCanvas(S, S));
+    [c.width, c.height] = [S, S];
+    const x = c.getContext("2d"), g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.16, "rgba(255,252,244,0.95)");
+    g.addColorStop(0.3, "rgba(255,240,225,0.35)");
+    g.addColorStop(1, "rgba(255,230,210,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, S, S);
+    return c;
+  }
+  // dunkler Hof hinter der Kugel: trennt sie von hellen Strahlen und LED-Wänden
+  function ringSprite() {
+    if (ringCv) return ringCv;
+    const S = 128, c = (ringCv = makeCanvas(S, S));
+    [c.width, c.height] = [S, S];
+    const x = c.getContext("2d"), g = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    g.addColorStop(0, "rgba(0,0,0,0.85)");
+    g.addColorStop(0.5, "rgba(0,0,0,0.6)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, S, S);
+    return c;
+  }
+  // Drehung der Kugel (in der ruhigen Kamera-Art steht sie)
+  const ballTurn = (st) => (st.view?.calm || st.paused ? 0 : st.t * 0.35);
+  const spotCount = (st) => SPOT_BASE + (st.px?.kind === "drop" || st.px?.kind === "chorus" ? SPOTS.length - SPOT_BASE : Math.round((st.px?.energy || 0) * 4));
+  function drawSpots(ctx, st, list, n, vw, vh, m, size, bright) {
+    const sp = spotSprite(), turn = ballTurn(st), beat = Math.max(st.px?.accent || 0, st.px?.kickEnv || 0), fl = st.noFlash ? 0.5 : 1;
+    ctx.globalCompositeOperation = "lighter";
+    for (let k = 0; k < n; k++) {
+      const s = list[k], a = s.a + turn, cz = Math.cos(a);
+      if (cz < 0.08) continue;
+      const sx = vw * (0.5 + Math.sin(a) * 0.62), sy = vh * s.y, rr = vh * size * s.s * (0.7 + cz * 0.6);
+      ctx.globalAlpha = clamp(m * Math.min(1, cz * 1.6) * (bright + beat * 0.3) * fl, 0, 1);
+      ctx.drawImage(sp, sx - rr, sy - rr, rr * 2, rr * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Lichtpunkte über die Köpfe der Menge und die vorderen Flächen (nach der Menge gezeichnet, nur im Club)
+  function drawBallSpots(ctx, st, v, layer, vw, vh, m) {
+    if (m < 0.01 || v.decor !== "club") return;
+    layer(1);
+    drawSpots(ctx, st, CSPOTS, st.px?.kind === "drop" || st.px?.kind === "chorus" ? CSPOTS.length : 7, vw, vh, m, 0.02, 0.6);
+  }
   function lanternSprite() {
     if (lanternCv) return lanternCv;
     const W = 64, H = 96;
@@ -567,14 +679,17 @@ function createDepthFx(makeCanvas, glowSprite) {
       ctx.fillRect(x - 0.75, -vh * 0.2, 1.5, y + vh * 0.2 - H * 0.5);
       if (kind === "ball") {
         const r = H / 2, fl = st.noFlash ? 0.5 : 1;
-        // weicher Hof in der Bühnenfarbe hinter der Kugel
+        // dunkler Hof zuerst (vor hellen Wänden und Strahlen hebt sich die Kugel so ab), darüber der farbige
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 0.75 * m;
+        ctx.drawImage(ringSprite(), x - r * 1.75, y - r * 1.75, r * 3.5, r * 3.5);
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = clamp(m * (0.22 + beat * 0.2) * fl, 0, 1);
         ctx.drawImage(glowSprite(pal[0], true), x - r * 2.6, y - r * 2.6, r * 5.2, r * 5.2);
         // Drehung: Bild im Kreis (eine Plättchenbreite je Umlauf der Bilder)
         ctx.globalCompositeOperation = "source-over";
         ctx.globalAlpha = m;
-        ctx.drawImage(ballSprite(Math.floor(t * 9) % BALL_F), x - r, y - r, r * 2, r * 2);
+        ctx.drawImage(ballSprite(Math.floor(ballTurn(st) * 25.7) % BALL_F), x - r, y - r, r * 2, r * 2);
         // Farbe der Bühne spiegelt sich auf der Kugel
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = 0.16 * m;
@@ -588,16 +703,9 @@ function createDepthFx(makeCanvas, glowSprite) {
           ctx.globalAlpha = clamp(m * q * (0.7 + beat * 0.3) * fl, 0, 1);
           ctx.drawImage(gs, x + GLINTS[k][0] * r - gr, y + GLINTS[k][1] * r - gr, gr * 2, gr * 2);
         }
-        // Lichtpunkte: ziehen über Wände und Dunst (hinter der Bühne, wenige, weich), drehen mit der Kugel
+        // Lichtpunkte: ziehen über Rückwand und Dunst, drehen mit der Kugel (über die Menge: drawBallSpots)
         layer(0.2);
-        const n = SPOTS.length, sp = glowSprite([255, 250, 240]);
-        for (let k = 0; k < n; k++) {
-          const s = SPOTS[k], a = s.a + t * 0.35, cz = Math.cos(a);
-          if (cz < 0.1) continue;
-          const sx = vw * (0.5 + Math.sin(a) * 0.62), sy = vh * s.y, rr = vh * 0.009 * s.s * (1 + cz);
-          ctx.globalAlpha = clamp(m * cz * (0.32 + beat * 0.3) * fl, 0, 1);
-          ctx.drawImage(sp, sx - rr, sy - rr, rr * 2, rr * 2);
-        }
+        drawSpots(ctx, st, SPOTS, spotCount(st), vw, vh, m, 0.016, 0.75);
       } else if (kind === "lantern") {
         const sp = lanternSprite(), W = (H * 64) / 96;
         ctx.globalAlpha = m;
@@ -731,7 +839,7 @@ function createDepthFx(makeCanvas, glowSprite) {
     }
     ctx.globalAlpha = 1;
   }
-  return { drawNear, drawMotes, drawShafts, drawHanging, drawFly, drawFlare };
+  return { drawNear, drawMotes, drawShafts, drawHanging, drawBallSpots, drawFly, drawFlare };
 }
 
 export { createDepthFx, NEAR };

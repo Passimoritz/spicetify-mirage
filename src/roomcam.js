@@ -83,7 +83,7 @@ const HEAVY_ROLL = 7 * DEG;
 const heavyDrop = (kind, key, energy) => kind === "drop" && energy > 0.75 && (familyOf(key) === "rock" || familyOf(key) === "techno");
 
 function createRoomCam(rnd = Math.random) {
-  const view = { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0 };
+  const view = { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0, calm: 0 };
   // Fahrt der Musik: von f nach t (über v, wenn ein Bogen) ab t0 über dur; c = aktuelle Stellung
   const a = { kind: "", shot: "", next: "", f: [0, 0, 0, 0], v: null, to: [0, 0, 0, 0], c: [0, 0, 0, 0], t0: 0, dur: 1, fg: 0, fly: 0, t: 0, lastIn: -1e9, freeze: false, swoop: -1 };
   const u = { x: 0, y: 0, z: 0, vx: 0, vy: 0, drag: false, home: 0 };
@@ -217,6 +217,8 @@ function createRoomCam(rnd = Math.random) {
     view.fly += (flyT - view.fly) * (1 - Math.exp(-dt * 2));
     if (view.fg < 1e-3 && !fgT) view.fg = 0;
     if (view.fly < 1e-3 && !flyT) view.fly = 0;
+    // ruhige Kamera-Art: auch im Raum dreht sich nichts von selbst (Spiegelkugel, Lichtpunkte)
+    view.calm = mode === "calm" ? 1 : 0;
     // (kleinste Reste auf 0: in Ruhe genau das gewohnte Bild)
     if (Math.abs(view.x) + Math.abs(view.y) + Math.abs(view.z) < 2e-3 && !x && !y && !z) view.x = view.y = view.z = 0;
     return view;
