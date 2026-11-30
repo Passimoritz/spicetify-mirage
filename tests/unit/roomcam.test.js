@@ -1,0 +1,90 @@
+// node tests/unit/roomcam.test.js
+// Kamera der 3D-Tiefe (roomcam.js): in Ruhe genau das gewohnte Bild, die Musik führt (Schweben, heran im Aufbau,
+// Schwung auf dem Drop, Kran im Outro), eigene Eingabe mit Grenzen und Rückkehr, Ruhe ohne Fahrten; Eingabe nur auf
+// dem leeren Hintergrund; Einstellung, Dialog, Menü und Ebenen der Bühne.
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const { load } = require("./load.js");
+const { createRoomCam, isBackground, LIM } = load("roomcam.js");
+
+const read = (f) => fs.readFileSync(path.join(__dirname, "..", "..", "src", f), "utf8");
+const run = (cam, secs, pxAt, still = false, t0 = 0) => {
+  let v;
+  for (let i = 0; i < secs * 30; i++) v = cam.update(1 / 30, t0 + (i * 1000) / 30, pxAt(i / 30), still);
+  return { ...v };
+};
+const len = (v) => Math.hypot(v.x, v.y, v.z);
+
+// ---- Ruhe (Ruhe-Preset/weniger Bewegung) ohne Eingabe: genau 0 – das Bild ist die gewohnte flache Bühne
+{
+  const cam = createRoomCam();
+  const v = run(cam, 30, (t) => ({ kind: t < 10 ? "verse" : "drop", dropHit: Math.abs(t - 10) < 0.02, build: 0.7 }), true);
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0 }, "Ruhe: keine Fahrten");
+}
+// ---- die Musik bewegt; immer in Grenzen
+{
+  const cam = createRoomCam();
+  const song = (t) => ({ kind: t < 20 ? "verse" : t < 30 ? "pre" : t < 50 ? "chorus" : t < 70 ? "drop" : "outro", build: t >= 20 && t < 30 ? (t - 20) / 10 : 0, dropHit: Math.abs(t - 50) < 0.02 });
+  let minX = 9, maxX = -9, maxZ = -9;
+  for (let i = 0; i < 90 * 30; i++) {
+    const t = i / 30, v = cam.update(1 / 30, t * 1000, song(t), false);
+    assert.ok(Math.abs(v.x) <= 1.2 && v.y >= -0.7 && v.y <= 1 && v.z >= -0.6 && v.z <= 1.1, "in Grenzen bei " + t.toFixed(1));
+    minX = Math.min(minX, v.x);
+    maxX = Math.max(maxX, v.x);
+    maxZ = Math.max(maxZ, v.z);
+  }
+  assert.ok(maxX - minX > 0.3, "Strophe/Wechsel: der Blick wandert");
+  assert.ok(maxZ > 0.3, "Aufbau/Drop: heran");
+  const c = createRoomCam();
+  run(c, 1, () => ({ kind: "verse" }));
+  run(c, 0.2, (t) => ({ kind: "drop", dropHit: t < 0.04 }), false, 1000);
+  assert.ok(c.auto.swoop >= 0, "Drop: Schwung über die Menge");
+}
+// ---- eigene Eingabe: begrenzt, mit Schwung, nach 6 s oder Doppelklick zurück; Ruhe erlaubt Umsehen von Hand
+{
+  const cam = createRoomCam();
+  run(cam, 1, () => ({}), true);
+  cam.setDrag(true);
+  for (let i = 0; i < 400; i++) cam.drag(40, -10, 1280, 1000);
+  assert.strictEqual(cam.user.x, -LIM.x, "Blick zur Seite begrenzt");
+  assert.ok(cam.user.y >= LIM.yLo && cam.user.y <= LIM.yHi, "Neigen begrenzt");
+  cam.setDrag(false);
+  for (let i = 0; i < 50; i++) cam.wheel(-100, 1000);
+  assert.strictEqual(cam.user.z, LIM.zHi, "Heranfahren begrenzt");
+  let v = run(cam, 3, () => ({}), true, 1000);
+  assert.ok(len(v) > 0.5, "Ruhe: eigener Blick bleibt innerhalb von 6 s");
+  v = run(cam, 14, () => ({}), true, 4000);
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0 }, "nach 6 s zurück, genau auf 0");
+  cam.drag(-200, 0, 1280, 30000);
+  cam.reset();
+  v = run(cam, 4, () => ({}), true, 30000);
+  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0 }, "Doppelklick: zurück");
+}
+// ---- Eingabe nur auf dem Hintergrund
+{
+  const node = (cls, parent, tag = "div") => ({ tag, cls, parent, closest(sel) { for (let n = this; n; n = n.parent) if (sel.split(",").some((x) => n.match(x.trim()))) return n; return null; }, match(x) { return x === this.tag || x === "." + this.cls; } });
+  const host = node("host", null);
+  host.contains = (t) => { for (let n = t; n; n = n.parent) if (n === host) return true; return false; };
+  const bg = node("m-im-bg", host), btn = node("m-im-play", host, "button"), line = node("m-im-line", host), out = node("x", null);
+  assert.ok(isBackground(host, host) && isBackground(host, bg), "Hintergrund");
+  assert.ok(!isBackground(host, btn) && !isBackground(host, line) && !isBackground(host, out), "Knopf, Liedzeile, fremd: nein");
+}
+// ---- Einstellung (aus ab Werk), Dialog mit Beta, Kachel im Menü „Mehr“, Ebenen der Bühne
+{
+  assert.ok(/\bparty3d: false,/.test(read("config.js")), "party3d ist ab Werk aus");
+  const st = read("settings.js");
+  const party = st.slice(st.indexOf('field(t("partyVenue")'), st.indexOf('subhead(t("ps_light"))'));
+  assert.ok(party.includes('toggle("party3d"'), "Schalter in der Party-Gruppe beim Ort");
+  assert.ok(/const BETA = new Set\(\["party3d"\]\)/.test(st) && st.includes('el("span", "m-beta", t("betaTag"))'), "Pille „Beta“ im Dialog");
+  const im = read("immersive.js");
+  const tiles = im.slice(im.indexOf("function quickTiles("), im.indexOf("function lyricOpts("));
+  assert.ok(/tile\(t\("party3d"\)[\s\S]*cfg\.party3d = !cfg\.party3d;[\s\S]*save\(\);[\s\S]*m-beta/.test(tiles), "Kachel im Menü „Mehr“ schaltet, speichert und trägt „Beta“");
+  assert.ok(/view: depthView\(dt, px\)/.test(im), "die Bühne bekommt den Blick der Kamera");
+  const ven = read("venue.js");
+  for (const d of ["0.12", "0.35", "0.5", "0.62", "1.1"]) assert.ok(ven.includes(`layer(ctx, st, ${d})`), "Ebene in Tiefe " + d);
+  assert.ok(/if \(st\.view\) layer\(ctx, st, 0\.6 \+ 0\.45 \*/.test(ven), "jede Reihe der Menge in eigener Tiefe");
+  assert.ok(/if \(!v \|\| \(!v\.x && !v\.y && !v\.z\)\) \{\s*ctx\.setTransform\(1, 0, 0, 1, 0, 0\);\s*return stageCam\(ctx, st\);/.test(ven), "ohne Blick genau die flache Bühne");
+}
+
+console.log("roomcam ok");

@@ -70,6 +70,8 @@ const UI = {
   queueAdd: s('<path d="M4 6h11M4 11h11M4 16h6"/><path d="M17.5 13v7M14 16.5h7"/>'),
   excl: s('<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>'),
   podcast: s('<rect x="9" y="3" width="6" height="10" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/>'),
+  // 1.35: 3D-Raum der Party (Würfel in Perspektive)
+  cube: s('<path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z"/><path d="M4.5 7.7L12 12l7.5-4.3M12 12v8.5"/>'),
   speed: s('<path d="M4.5 16a8 8 0 1 1 15 0"/><path d="M12 13l3.5-4"/><circle cx="12" cy="13.5" r="1.2"/>'),
   back15: s('<path d="M4.5 12A7.5 7.5 0 1 0 7 6.4"/><path d="M4.5 3.5v4h4"/><path d="M9.3 10.3l1.2-.8v5.3M13.4 9.5h2.8M13.4 9.5l-.3 2.6c.4-.3.9-.4 1.4-.4a1.6 1.6 0 0 1 0 3.2c-.6 0-1.1-.3-1.4-.7"/>'),
   fwd15: s('<path d="M19.5 12A7.5 7.5 0 1 1 17 6.4"/><path d="M19.5 3.5v4h-4"/><path d="M8.3 10.3l1.2-.8v5.3M12.4 9.5h2.8M12.4 9.5l-.3 2.6c.4-.3.9-.4 1.4-.4a1.6 1.6 0 0 1 0 3.2c-.6 0-1.1-.3-1.4-.7"/>'),

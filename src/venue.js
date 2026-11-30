@@ -9,6 +9,7 @@ import { createCrowdMind, dance, jumps, armsUp } from "./crowd.js";
 import { createStageFx, createReactFx } from "./stagefx.js";
 import { createInstFx } from "./instfx.js";
 import { addStops } from "./fxenv.js";
+import { paintMoon, paintPlanet } from "./moon.js";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rgbaF = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a, 0, 1).toFixed(4)})`;
@@ -407,6 +408,8 @@ function createVenue(mkCanvas) {
     skihut: { rows: [[1, 0.78, 34], [0, 1.03, 44]], haze: 0.9, spot: 0.85, decor: "skihut", open: true },
     desert: { rows: [[2, 0.52, 30], [1, 0.78, 40], [0, 1.03, 50]], haze: 0.7, spot: 1, decor: "desert", open: true },
   };
+  // 1.35 Tiefe: wie weit das Dekor eines Orts im Bild steht (für die Tiefen-Ebenen)
+  const DECOR_D = { space: 0.06, desert: 0.16, skihut: 0.14, rooftop: 0.2, beach: 0.42, forest: 0.5, warehouse: 0.42, neon: 0.5, stands: 0.25, towers: 0.4, cathedral: 0.45, hall: 0.4, jazzbar: 0.35, pub: 0.38, cellar: 0.35, fairy: 0.3, club: 0.3 };
   // „Automatisch“: der Ort passt zum Genre
   const AUTO_VENUE = {
     techno: "warehouse", dnb: "warehouse", house: "club", bass: "club", disco: "club", jazz: "jazzbar",
@@ -741,22 +744,30 @@ function createVenue(mkCanvas) {
         const r = (1.6 + s1.z * 2.4) * dpr;
         ctx.drawImage(glowSprite(s1.ph > 5 ? pal[2] : [235, 240, 255]), x * vw - r, s1.y * vh - r, r * 2, r * 2);
       }
+      // 1.35: Planet als gemalte Kugel (Bänder, Licht von links oben, Nachtseite) statt einer dunklen Scheibe
       const pr = Math.min(vw, vh) * 0.32, pxx = vw * 0.86, pyy = -pr * 0.35;
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "rgba(6,6,16,0.92)";
-      ctx.beginPath();
-      ctx.arc(pxx, pyy, pr, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.drawImage(planetSprite(pal[1]), pxx - pr, pyy - pr, pr * 2, pr * 2);
       ctx.globalCompositeOperation = "lighter";
-      const rim = ctx.createRadialGradient(pxx, pyy, pr * 0.92, pxx, pyy, pr * 1.18);
+      // Atmosphäre: ein dünner Saum, der auf der Lichtseite leuchtet und zur Nachtseite verlischt (atmet mit der Energie, nicht im Takt)
+      const rim = ctx.createRadialGradient(pxx, pyy, pr * 0.97, pxx, pyy, pr * 1.09);
       rim.addColorStop(0, rgba(pal[1], 0));
-      rim.addColorStop(0.35, rgba(pal[1], (0.22 + beat * 0.18).toFixed(3)));
+      rim.addColorStop(0.3, rgba(pal[1], (0.2 + px.energy * 0.1).toFixed(3)));
       rim.addColorStop(1, rgba(pal[1], 0));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pxx - pr * 1.2, pyy - pr * 1.2, pr * 1.2, pr * 2.4);
+      ctx.clip();
       ctx.fillStyle = rim;
       ctx.beginPath();
-      ctx.arc(pxx, pyy, pr * 1.18, 0, Math.PI * 2);
+      ctx.arc(pxx, pyy, pr * 1.09, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+      const hr = pr * 1.6;
+      ctx.globalAlpha = 0.1;
+      ctx.drawImage(glowSprite(pal[1], true), pxx - hr * 1.1, pyy - hr * 0.8, hr * 1.6, hr * 1.6);
+      ctx.globalAlpha = 1;
       if (px.dropHit || (px.hit && px.inBar === 0 && px.energy > 0.7 && Math.random() < 0.35)) shoot = { t0: t, y: 0.08 + Math.random() * 0.3, x: 0.2 + Math.random() * 0.5 };
       if (shoot) {
         const f = (t - shoot.t0) / 0.9;
@@ -875,9 +886,17 @@ function createVenue(mkCanvas) {
         const r = (1.4 + s1.z * 2) * dpr;
         ctx.drawImage(glowSprite([255, 240, 220]), s1.x * vw - r, s1.y * vh - r, r * 2, r * 2);
       }
-      const mr = Math.min(vw, vh) * 0.09;
-      ctx.globalAlpha = clamp(0.55 + beat * 0.25, 0, 1);
-      ctx.drawImage(glowSprite([255, 225, 180]), vw * 0.2 - mr * 2.4, vh * 0.2 - mr * 2.4, mr * 4.8, mr * 4.8);
+      // 1.35: Mond als gemalte Scheibe (Meere, Krater, Randverdunklung) mit einem Lichthof, der im Dunst weiter und
+      // weicher wird – er pulsiert nicht im Takt (ein Mond tut das nicht), er wird nur mit der Energie etwas heller
+      const mr = Math.min(vw, vh) * 0.062, mx = vw * 0.2, my = vh * 0.2, hz = med;
+      for (const [k, a] of [[9 + hz * 5, 0.05 + hz * 0.04], [3.6, 0.16]]) {
+        ctx.globalAlpha = clamp(a * (0.85 + px.energy * 0.25), 0, 1);
+        ctx.drawImage(glowSprite([255, 226, 190], true), mx - mr * k, my - mr * k, mr * k * 2, mr * k * 2);
+      }
+      ctx.globalCompositeOperation = "source-over";
+      // der Dunst liegt auch vor dem Mond: je dichter, desto flauer
+      ctx.globalAlpha = clamp(1 - hz * 0.28, 0.6, 1);
+      ctx.drawImage(moonSprite(), mx - mr, my - mr, mr * 2, mr * 2);
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = "rgba(14,8,6,0.85)";
@@ -899,6 +918,39 @@ function createVenue(mkCanvas) {
     ctx.globalCompositeOperation = "lighter";
   }
   let stands = null, sky = null, win = null, flies = null, stars = null, neonSigns = null, snow = null, shoot = null;
+  // Mond und Planet (moon.js): einmal gemalt; der Planet je Songfarbe eingefärbt (in 16er-Stufen, höchstens einmal je Song)
+  let moonCv = null, planetGrey = null, planetCv = null, planetKey = -1;
+  function moonSprite() {
+    if (moonCv) return moonCv;
+    moonCv = makeCanvas(256, 256);
+    moonCv.width = moonCv.height = 256;
+    paintMoon(moonCv.getContext("2d"), 256);
+    return moonCv;
+  }
+  function planetSprite(c) {
+    const k = ((c[0] >> 4) << 8) | ((c[1] >> 4) << 4) | (c[2] >> 4);
+    if (planetCv && k === planetKey) return planetCv;
+    if (!planetGrey) {
+      planetGrey = makeCanvas(384, 384);
+      planetGrey.width = planetGrey.height = 384;
+      paintPlanet(planetGrey.getContext("2d"), 384);
+      planetCv = makeCanvas(384, 384);
+      planetCv.width = planetCv.height = 384;
+    }
+    planetKey = k;
+    const x = planetCv.getContext("2d");
+    x.globalCompositeOperation = "copy";
+    x.drawImage(planetGrey, 0, 0);
+    // Songfarbe auf der Kugel: multipliziert (die Nachtseite bleibt dunkel), halb ins Weiße gemischt – die Bänder
+    // bleiben sichtbar; danach wieder auf die Kugel zugeschnitten
+    x.globalCompositeOperation = "multiply";
+    x.fillStyle = `rgb(${(c[0] + 255) >> 1},${(c[1] + 255) >> 1},${(c[2] + 255) >> 1})`;
+    x.fillRect(0, 0, 384, 384);
+    x.globalCompositeOperation = "destination-in";
+    x.drawImage(planetGrey, 0, 0);
+    x.globalCompositeOperation = "source-over";
+    return planetCv;
+  }
 
   /* ---------------------------------------------------------------- Bühneneffekte */
   // Nur wo sie hingehören: CO2-Fontänen bei elektronischer Musik, Pyro-Flammen bei Rock/Metal/Punk/Hardstyle,
@@ -1492,7 +1544,8 @@ function createVenue(mkCanvas) {
     const mid = vw / 2;
     // sichtbarer Ausschnitt (mit Kamerazoom): Leute außerhalb nur weiterrechnen, nicht zeichnen
     const cs = st.cam?.s || 1, ctx0 = ((1 - cs) * vw) / 2 + ((st.cam?.x || 0) + (st.dep?.on ? st.dep.x * 34 : 0)) * dpr;
-    const vx0 = -ctx0 / cs, vx1 = (vw - ctx0) / cs;
+    // (mit der Tiefen-Kamera rücken Leute vom Rand ins Bild: etwas Spielraum)
+    const mg = st.view ? vw * 0.12 : 0, vx0 = -ctx0 / cs - mg, vx1 = (vw - ctx0) / cs + mg;
     for (const p of crowd.people) {
       if (p.lv !== curLv) {
         if (curLv >= 0) {
@@ -1501,6 +1554,7 @@ function createVenue(mkCanvas) {
           veil(curLv);
         }
         curLv = p.lv;
+        if (st.view) layer(ctx, st, 0.6 + 0.45 * (v.rows.length > 1 ? curLv / (v.rows.length - 1) : 1));
       }
       const ra = rowA[p.row];
       if (ra < 0.02) continue;
@@ -1726,6 +1780,22 @@ function createVenue(mkCanvas) {
     if (st.cam.s === 1 && !dx && !dy) return;
     ctx.setTransform(st.cam.s, 0, 0, st.cam.s, ((1 - st.cam.s) * vw) / 2 + dx * st.dpr, ((1 - st.cam.s) * vh) / 2 + dy * st.dpr);
   }
+  // 1.35 Tiefe: Ebene in Tiefe d (0 = unendlich weit, 1 = vorderste Reihe der Menge) – Blick zur Seite verschiebt nahe
+  // Ebenen stark und ferne kaum, näher heran vergrößert nahe Ebenen mehr. Nahe Ebenen werden um den Versatz größer
+  // gezeichnet, damit am Rand keine Lücke aufgeht. Ohne Kamera: genau stageCam.
+  function layer(ctx, st, d) {
+    const v = st.view;
+    if (!v || (!v.x && !v.y && !v.z)) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      return stageCam(ctx, st);
+    }
+    const dx = st.cam.x + (st.dep.on ? st.dep.x * 34 : 0), dy = st.cam.y + (st.dep.on ? st.dep.y * 14 : 0);
+    const ox = -v.x * vw * 0.075 * d, oy = v.y * vh * 0.07 * d;
+    const over = d > 0.45 ? 1 + 2.2 * (Math.abs(ox) / vw + Math.abs(oy) / vh) : 1;
+    const S = st.cam.s * (1 + v.z * 0.16 * d) * over;
+    // (vergrößert wird um einen Punkt unter der Bildmitte: die Menge bleibt beim Heranfahren im Bild)
+    ctx.setTransform(S, 0, 0, S, ((1 - S) * vw) / 2 + dx * st.dpr + ox, (1 - S) * vh * 0.66 + dy * st.dpr + oy);
+  }
   // Überblendung zwischen Locations: das letzte Bild der alten bleibt kurz liegen und blendet aus
   let lastV = null, vSnap = null, vT = 0, med = 0.6;
   const V_FADE = 1.3;
@@ -1770,19 +1840,24 @@ function createVenue(mkCanvas) {
     ctx.lineCap = "round";
     stageCam(ctx, st);
     if (st.stage) {
+      if (st.view) layer(ctx, st, 0.12);
       drawBackdrop(ctx, v, st);
+      if (st.view) layer(ctx, st, 0.35);
       drawStage(ctx, st.pal, st.px, rgba, st.cx, st.cy, st.R, st.dpr, st.dt, st, v);
       lap(0);
       show.drawRig(ctx, st, v, st.px, st.pal, st.dpr);
       lap(1);
+      if (st.view) layer(ctx, st, DECOR_D[v.decor] ?? 0.3);
       drawDecor(ctx, v, st.px, st.pal, rgba, st.dpr, st);
       lap(2);
     }
+    if (st.view) layer(ctx, st, 0.38);
     if (st.inst) {
       show.drawInst(ctx, st, st.px, st.pal, st.dpr);
       ifx.draw(ctx, st);
       lap(3);
     }
+    if (st.view) layer(ctx, st, 0.5);
     drawFx(ctx, st, v, st.px, st.pal, st.dpr);
     lap(4);
     wordJump = 0;
@@ -1794,13 +1869,16 @@ function createVenue(mkCanvas) {
       if (cr.hands > (st.handsUp || 0)) st.handsUp = cr.hands;
     }
     lap(5);
+    if (st.view) layer(ctx, st, 0.62);
     if (st.stage && st.fog) drawFog(ctx, st, v);
     lap(6);
+    if (st.view) layer(ctx, st, 0.1);
     if (st.stage && v.open) drawDrones(ctx, st);
     lap(7);
     if (crowdA > 0.01) drawCrowd(ctx, st.px, st.pal, st.dpr, rgba, st.dt, st, v, crowdA);
     lap(8);
     // Reaktionen der Gäste: vor der Menge, im unteren Viertel
+    if (st.view) layer(ctx, st, 1.1);
     rfx.draw(ctx, st);
     lap(9);
     ctx.setTransform(1, 0, 0, 1, 0, 0);

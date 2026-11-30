@@ -26,6 +26,7 @@ import { grade as gradePal } from "./director.js";
 import { createStageCam, createBusy } from "./stagecam.js";
 import { jamMembers } from "./jam.js";
 import { createVenue } from "./venue.js";
+import { createRoomCam, bindRoomInput } from "./roomcam.js";
 import { songPos } from "./clock.js";
 // Liedtext-Diagnose und -Timing je Song (lyrics.js: setAutoSync, autoSyncOff, researchLyrics · clock.js: nudgeSong,
 // resetSong, songOffset) – über den Namensraum, damit die Bedienung auch ohne diese Funktionen läuft (Zeilen fehlen dann)
@@ -3330,6 +3331,8 @@ Probe-FX: ${pfx}`;
     const vt = performance.now() / 1000, cues = cfg.partyWords && !cfg.calm ? scen.frame(vt) : null;
     const flashOn = !!(cfg.partyFlash && px.fx && !cfg.noFlash);
     venueFrame({
+      // 1.35: Blick der Tiefen-Kamera (Einstellung „party3d“, roomcam.js) – die Bühne verschiebt ihre Ebenen danach
+      view: depthView(dt, px),
       t: vt, dt, vw, vh, dpr, pal: venuePalOf(pal), cx, cy, R,
       // Publikum: die ruhige Grundfarbe des Songs (Cover), nicht die Lichtfarbe dieses Bildes – die gleitet beim
       // Songwechsel über Sekunden und folgt der Melodie, und jede neue Farbe hieß: alle Körperbilder neu malen
@@ -3570,6 +3573,22 @@ Probe-FX: ${pfx}`;
     return c;
   }));
   const glowSprite = (c) => local().glowSprite(c);
+  // 1.35 Tiefe (Einstellung „party3d“): eine gedachte Kamera vor der Bühne (roomcam.js) – Ziehen auf dem leeren
+  // Hintergrund schaut sich um, das Rad fährt heran, Doppelklick zurück; sonst führt die Musik. Aus, im Energiesparen
+  // oder außerhalb der Party: kein Blick (die Bühne zeichnet wie immer)
+  const depthCam = createRoomCam();
+  let depthBound = false;
+  const depthOn = () => !!cfg.party3d && !lightMode() && el?.dataset.mode === "party";
+  function depthView(dt, px) {
+    if (!depthOn()) return null;
+    if (!depthBound) {
+      depthBound = true;
+      bindRoomInput(el, depthCam, depthOn);
+      // (Prüfung, tests/e2e: Blick und Eingabe ablesen)
+      el.__depth = depthCam;
+    }
+    return depthCam.update(Math.min(0.1, dt || 0.016), performance.now(), px, stillMotion());
+  }
   let venueWorker = null, venueCtx = null, venueOn = false, venueBusy = false, venueSentAt = 0, venueDt = 0, venuePaced = false, venueDoneAt = 0;
   // venueUrl: eine Blob-URL für alle Threads (neu anlegen hieße jedes Mal eine neue, nie freigegebene URL);
   // venueGiven: das Canvas gehört schon einem (beendeten) Thread und lässt sich nicht noch einmal übergeben
@@ -5346,6 +5365,13 @@ Probe-FX: ${pfx}`;
         kick();
         rebuildMenu();
       }, UI.user, "m-im-crowdrow");
+      // 1.35: 3D-Tiefe an/aus (im Energiesparen ruht sie, die Bühne bleibt flach)
+      tile(t("party3d"), cfg.party3d && lightMode() ? t("party3dRests") : onOff(cfg.party3d), !!cfg.party3d, () => {
+        cfg.party3d = !cfg.party3d;
+        save();
+        kick();
+        rebuildMenu();
+      }, UI.cube, "m-im-3drow").querySelector("b").append(" ", Object.assign(document.createElement("span"), { className: "m-beta", textContent: t("betaTag") }));
       if (!cfg.calm) tile(t("confetti").replace(/\s*\(.*\)$/, ""), "C", null, () => { confetti(); showSide(null); }, UI.confetti, "m-im-confettirow");
     }
     // Übersetzung (Party: die Liedtext-Leiste fehlt dort) und verspielter Stil (wie Taste V)

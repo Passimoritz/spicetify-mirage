@@ -159,6 +159,9 @@ const DEFAULTS = {
   // Show-Momente: Bodennebel, Drohnen-Lichtshow, Hände hoch im Refrain, Blitzlicht-Gewitter
   partyFog: true,
   partyDrones: true,
+  // 1.35: Party mit 3D-Tiefe – die Ebenen der Bühne stehen in eigener Entfernung, eine Kamera bewegt sich mit der Musik
+  // hindurch, Ziehen schaut sich um (roomcam.js, venue.js) – aus ab Werk, Beta
+  party3d: false,
   partyHandsUp: true,
   partyFlashStorm: true,
   // Musik pausiert: ruhige Szene mit Party-Namen und QR-Code

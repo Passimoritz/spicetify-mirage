@@ -2842,6 +2842,136 @@ async function imResize() {
   await toMode("party");
 }
 CASES.push(["im-resize", imResize]);
+// 1.35: 3D-Tiefe der Party (roomcam.js → venue.js): aus ab Werk, über die Kachel im Menü „Mehr“ an (mit Pille „Beta“);
+// Ziehen auf dem Hintergrund schaut sich um, das Rad fährt heran, Doppelklick zurück; der Play-Knopf bleibt klickbar;
+// Größenwechsel; aus = keine Eingabe mehr. E2E_SHOTS=<Ordner>: sechs Orte in Ruhe, beim Ziehen links/rechts, heran
+// gezoomt und im Schwung des Drops, in 1600 × 900 und 820 × 620, dazu Kachel und Einstellung
+async function party3d() {
+  const cam = () => T.js(`(() => { const d = document.getElementById("mirage-immersive").__depth; return d ? { v: { ...d.view }, u: { x: d.user.x, y: d.user.y, z: d.user.z }, swoop: d.auto.swoop } : null; })()`);
+  const shot = async (name, ms = 900) => SHOTS && (fs.mkdirSync(SHOTS, { recursive: true }), await wait(ms), await T.shot(path.join(SHOTS, name + ".png")));
+  const venue = async (label) => {
+    await T.js(`(() => {
+      if (!document.querySelector(".mirage-settings")) __menu.brightness();
+      [...document.querySelectorAll(".mirage-settings .m-seg button")].find((x) => x.textContent === ${JSON.stringify("@L")}).click();
+      document.querySelectorAll(".mirage-settings").forEach((x) => x.remove());
+      return 1;
+    })()`.replace("@L", label));
+    await wait(2200);
+  };
+  const tile = async (keepOpen) => {
+    await big.hover();
+    await T.click(".m-im-menubtn");
+    await until(() => T.js(`!!document.querySelector("${IM} .m-im-3drow .m-beta")`), 2500, "3d: Kachel mit Beta im Menü „Mehr“");
+    if (keepOpen) await shot("depth-menu-tile", 400);
+    await T.click(".m-im-3drow");
+    await T.js(`document.querySelector("${IM} .m-im-side-x")?.click(); 1`);
+  };
+  // freie Fläche (kein Knopf, kein Cover, keine Liedzeile) für die Maus
+  const free = () => T.js(`(() => {
+    for (const [x, y] of [[110, 400], [1170, 400], [150, 300], [1130, 300], [90, 250], [730, 250]]) {
+      const t = document.elementFromPoint(x, y);
+      if (t && !t.closest("button, a, input, label, [role=slider], [tabindex], .m-im-cover-wrap, .m-im-meta, .m-im-top, .m-im-controls, .m-im-extras, .m-im-line, .m-im-side")) return { x, y };
+    }
+    return null;
+  })()`);
+  const drag = async (p, dx, steps = 10, release = true) => {
+    T.wc.sendInputEvent({ type: "mouseMove", x: p.x, y: p.y });
+    T.wc.sendInputEvent({ type: "mouseDown", x: p.x, y: p.y, button: "left", clickCount: 1 });
+    for (let i = 1; i <= steps; i++) {
+      T.wc.sendInputEvent({ type: "mouseMove", x: p.x + (dx * i) / steps, y: p.y - i * 2, button: "left", modifiers: ["leftButtonDown"] });
+      await wait(35);
+    }
+    if (release) T.wc.sendInputEvent({ type: "mouseUp", x: p.x + dx, y: p.y - steps * 2, button: "left", clickCount: 1 });
+  };
+  const up = (p, dx) => T.wc.sendInputEvent({ type: "mouseUp", x: p.x + dx, y: p.y - 20, button: "left", clickCount: 1 });
+  const dbl = (p) => T.js(`document.elementFromPoint(${p.x}, ${p.y}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientX: ${p.x}, clientY: ${p.y} })); 1`);
+  const wheel = (p, n) => T.js(`(() => { const t = document.elementFromPoint(${p.x}, ${p.y}); for (let i = 0; i < ${n}; i++) t.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true, clientX: ${p.x}, clientY: ${p.y} })); return 1; })()`);
+  await toMode("party");
+  ok((await storedSettings()).party3d !== true, "3d: ab Werk aus");
+  try {
+    await tile(!!SHOTS);
+    await until(async () => { const c = await cam(); return c && Number.isFinite(c.v.x) && c; }, 5000, "3d: Kamera läuft nach dem Einschalten");
+    ok((await storedSettings()).party3d === true, "3d: Einstellung gespeichert");
+    if (SHOTS) {
+      await T.js(`__menu.brightness(); document.querySelector('.mirage-settings [data-key="party3d"]').closest(".m-row").scrollIntoView({ block: "center" }); 1`);
+      await shot("depth-settings-row", 700);
+      ok(await T.js(`!!document.querySelector('.mirage-settings [data-key="party3d"]').closest(".m-row").querySelector(".m-beta")`), "3d: Beta im Einstellungs-Dialog");
+      await T.js(`document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
+    }
+    // Eingabe: Ziehen dreht den Blick, Rad fährt heran, Doppelklick zurück
+    const p = await free();
+    ok(p, "3d: freie Fläche zum Ziehen");
+    const c0 = await cam();
+    await drag(p, 240);
+    const c1 = await cam();
+    ok(c1.u.x < c0.u.x - 0.2, "3d: Ziehen nach rechts schaut nach links: " + JSON.stringify([c0.u, c1.u]));
+    ok((await T.js(`getSelection().toString()`)) === "", "3d: Ziehen markiert keinen Text");
+    await wheel(p, 3);
+    await wait(150);
+    ok((await cam()).u.z > 0.2, "3d: Rad fährt heran");
+    await dbl(p);
+    await until(async () => { const c = await cam(); return Math.abs(c.u.x) < 0.02 && Math.abs(c.u.z) < 0.02; }, 4000, "3d: Doppelklick führt zurück");
+    // Knöpfe bleiben klickbar
+    const was = await T.js(`__sp.now().playing`);
+    await big.hover();
+    await T.click(".m-im-play");
+    await until(async () => (await T.js(`__sp.now().playing`)) !== was, 3000, "3d: Play-Knopf bleibt klickbar");
+    await T.click(".m-im-play");
+    await until(async () => (await T.js(`__sp.now().playing`)) === was, 3000, "3d: Play-Knopf zurück");
+    // Größenwechsel: nichts stürzt ab, die Kamera läuft weiter
+    for (let c = 0; c < 12; c++) {
+      T.win.setContentSize(...[[1600, 900], [820, 620], [1280, 800], [2560, 1400]][c % 4]);
+      await wait(250);
+      ok(!T.gone, `3d: Renderer abgestürzt nach ${c + 1} Größenwechseln (${T.gone})`);
+    }
+    T.win.setContentSize(1280, 800);
+    await wait(600);
+    ok(Number.isFinite((await cam()).v.x), "3d: Kamera nach den Größenwechseln");
+    if (SHOTS) {
+      const VEN = [["warehouse", "Lagerhalle"], ["club", "Club"], ["festival", "Festival"], ["beach", "Strand"], ["jazzbar", "Jazz-Bar"], ["desert", "Wüste"]];
+      const pick = (process.env.E2E_3D || "").split(",").filter(Boolean);
+      for (const [w, h] of [[1600, 900], [820, 620]]) {
+        T.win.setContentSize(w, h);
+        await wait(700);
+        const q = await free();
+        for (const [k, l] of pick.length ? VEN.filter(([x]) => pick.includes(x)) : VEN) {
+          await venue(l);
+          await shot(`depth-${k}-${w}-rest`);
+          await drag(q, -Math.round(w * 0.3), 12, false);
+          await shot(`depth-${k}-${w}-dragleft`, 250);
+          await up(q, -Math.round(w * 0.3));
+          await drag(q, Math.round(w * 0.3), 24, false);
+          await shot(`depth-${k}-${w}-dragright`, 250);
+          await up(q, Math.round(w * 0.3));
+          await dbl(q);
+          await wait(1500);
+          await wheel(q, 7);
+          await shot(`depth-${k}-${w}-zoom`, 900);
+          await dbl(q);
+          await wait(1800);
+          await T.js(`document.getElementById("mirage-immersive").__depth.auto.swoop = 0; 1`);
+          await shot(`depth-${k}-${w}-drop`, 1500);
+          await wait(3500);
+        }
+      }
+    }
+    // ausschalten: keine Eingabe mehr (die Bühne zeichnet wie ohne Tiefe)
+    T.win.setContentSize(1280, 800);
+    await wait(500);
+    await tile(false);
+    await until(async () => (await storedSettings()).party3d === false, 3000, "3d: aus gespeichert");
+    const q2 = await free(), before = (await cam()).u.x;
+    await drag(q2, 200);
+    ok(Math.abs((await cam()).u.x - before) < 1e-6, "3d: aus – Ziehen bewegt nichts mehr");
+  } finally {
+    if (!T.gone) {
+      T.win.setContentSize(1280, 800);
+      await T.js(`(() => { if (!document.querySelector(".mirage-settings")) __menu.brightness(); [...document.querySelectorAll(".mirage-settings .m-seg button")].find((x) => x.textContent === "Nach Genre")?.click(); const i = document.querySelector('.mirage-settings [data-key="party3d"]'); if (i?.checked) i.click(); document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); return 1; })()`).catch(() => {});
+    }
+  }
+  await wait(400);
+}
+CASES.push(["party-3d", party3d]);
 CASES.push(["perf-menu", perfMenu]);
 CASES.push(["idle-hidden", idleHidden]);
 CASES.push(["soak-lite", soakLite]);

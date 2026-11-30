@@ -4464,6 +4464,31 @@ html.mirage-light :is(.Root__main-view, #main-view) [data-encore-id="buttonTerti
   width: 13px;
   height: 13px;
 }
+/* === 1.35 party depth drag === */
+/* 3D-Tiefe (roomcam.js): beim Umsehen mit der Maus wird kein Text markiert, der Zeiger zeigt das Greifen */
+#mirage-immersive.m-depth-drag {
+  user-select: none;
+  cursor: grabbing;
+}
+/* === end === */
+/* === 1.35 beta badge === */
+/* „Beta“ an Funktionen, die noch reifen (3D-Raum): kleine Pille in der Leitfarbe, Schrift wie das Label daneben */
+.mirage-settings .m-beta,
+#mirage-immersive .m-beta {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 0 7px;
+  border: 1px solid var(--m-a);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--m-a) 24%, transparent);
+  color: inherit;
+  font: 700 10px / 16px var(--m-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+/* === end === */
 .mirage-settings .m-note {
   display: block;
   color: var(--spice-subtext);

@@ -82,6 +82,7 @@ function selectScheme(name) {
 /* ---------------------------------------------------------------- Bausteine */
 // teure Effekte tragen einen Blitz – so sieht man, was man für mehr Akku abschaltet
 const COSTLY = new Set(["glass", "particles", "beat", "tilt", "canvas"]);
+const BETA = new Set(["party3d"]);
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -157,6 +158,8 @@ function toggle(key, after) {
   const txt = el("span");
   const b = el("b", "", t(key));
   if (COSTLY.has(key)) b.append(" ", bolt());
+  // 1.35: noch in Arbeit – kleine Pille „Beta“ (wird mitgelesen und von der Suche gefunden)
+  if (BETA.has(key)) b.append(" ", el("span", "m-beta", t("betaTag")));
   txt.append(b);
   const hint = t(key + "Hint");
   if (hint !== key + "Hint") txt.append(hintEl(hint));
@@ -1035,6 +1038,8 @@ function render(box) {
         cfg.partyVenue = k;
         save();
       })),
+      // 1.35: 3D-Tiefe der Bühne (aus ab Werk, Beta); auch als Kachel im Menü „Mehr“ der Party
+      toggle("party3d", () => {}),
       subhead(t("ps_light")),
       toggle("partyRig", () => {}),
       toggle("partyInstruments", () => {}),

@@ -16,6 +16,7 @@ import { STAGE_TEXT } from "./i18n-stage.js";
 import { LOCAL_TEXT } from "./i18n-local.js";
 import { PARTYLYR_TEXT } from "./i18n-partylyr.js";
 import { ADULT_TEXT } from "./i18n-adult.js";
+import { PARTY3D_TEXT } from "./i18n-party3d.js";
 import { SINGALONG_TEXT } from "./i18n-singalong.js";
 import { SUBGENRES_TEXT } from "./i18n-subgenres.js";
 import { WORDS_TEXT } from "./i18n-words.js";
@@ -2741,6 +2742,7 @@ for (const [l, v] of Object.entries(STAGE_TEXT)) if (I18N[l]) Object.assign(I18N
 for (const [l, v] of Object.entries(LOCAL_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(PARTYLYR_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(ADULT_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
+for (const [l, v] of Object.entries(PARTY3D_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(SINGALONG_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(SUBGENRES_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(WORDS_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
