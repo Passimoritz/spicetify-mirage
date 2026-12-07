@@ -608,6 +608,25 @@ html.mirage-vinyl.mirage-playing [data-testid="CoverSlotCollapsed__container"] i
 html.mirage-vinyl.mirage-playing .main-coverSlotCollapsed-container img {
   animation-play-state: running;
 }
+/* 1.36 „Cover als CD“: dieselbe Drehung, gemächlicher, mit großem Loch und silbernem Rand (Platte siehe oben) */
+html.mirage-cd .main-nowPlayingWidget-coverArt img,
+html.mirage-cd [data-testid="CoverSlotCollapsed__container"] img,
+html.mirage-cd .main-coverSlotCollapsed-container img {
+  border-radius: 50% !important;
+  -webkit-mask: radial-gradient(circle, transparent 12%, #000 13%);
+  mask: radial-gradient(circle, transparent 12%, #000 13%);
+  animation: m-spin 14s linear infinite;
+  animation-play-state: paused;
+  box-shadow:
+    0 0 0 1.5px #d6dae2,
+    0 0 0 3px rgba(var(--m-a-rgb), 0.45),
+    0 10px 30px -8px rgba(var(--m-a-rgb), 0.9);
+}
+html.mirage-cd.mirage-playing .main-nowPlayingWidget-coverArt img,
+html.mirage-cd.mirage-playing [data-testid="CoverSlotCollapsed__container"] img,
+html.mirage-cd.mirage-playing .main-coverSlotCollapsed-container img {
+  animation-play-state: running;
+}
 
 /* ==========================================================================
    LYRICS: Bühnenlicht
@@ -1567,6 +1586,153 @@ html:is(.mirage-calm, .mirage-lite) #mirage-immersive .m-im-glx {
   pointer-events: none;
 }
 
+/* === 1.36 Cover als CD oder Platte (disc.js, Einstellung „Cover als“) ===
+   Drehteller (.m-im-spin, dreht sich per Web-Animation auf transform) und Etikett (.m-im-label, darin die beiden
+   Coverbilder mit ihrer Drehung beim Songwechsel). Im normalen Cover sind beide nur durchsichtige Hüllen in voller
+   Größe. Die Scheibe ist reines CSS: Verläufe für Silber, Regenbogen und Rillen, das Loch als Maske. Spiegelungen,
+   die an der Lampe hängen und nicht am Teller, liegen still darüber (.m-im-sheen). */
+#mirage-immersive .m-im-spin,
+#mirage-immersive .m-im-label {
+  position: absolute;
+  inset: 0;
+}
+#mirage-immersive .m-im-sheen {
+  display: none;
+}
+#mirage-immersive[data-disc] .m-im-cover {
+  border-radius: 50%;
+  background: transparent;
+}
+#mirage-immersive[data-disc]:not([data-mode="viz"], [data-mode="mix"], [data-mode="party"]) .m-im-cover {
+  box-shadow:
+    0 50px 110px -34px rgba(var(--m-a-rgb), 0.75),
+    0 22px 44px -20px rgb(0 0 0 / 0.75);
+}
+/* das Glanzlicht der Maus wäre über dem Loch zu sehen – die Scheibe hat ihre eigenen Spiegelungen */
+#mirage-immersive[data-disc] .m-im-cover::after {
+  display: none;
+}
+#mirage-immersive[data-disc] .m-im-spin {
+  will-change: transform;
+}
+#mirage-immersive[data-disc] .m-im-spin::before,
+#mirage-immersive[data-disc] .m-im-spin::after,
+#mirage-immersive[data-disc] .m-im-sheen {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+/* (das Etikett liegt zwischen Scheibe und Nabe: ::before unter, ::after über ihm) */
+#mirage-immersive[data-disc] .m-im-spin::after {
+  z-index: 1;
+}
+#mirage-immersive[data-disc] .m-im-sheen {
+  z-index: 1;
+}
+#mirage-immersive[data-disc] .m-im-label {
+  border-radius: 50%;
+  overflow: hidden;
+  transition: inset 0.8s var(--m-ease);
+}
+/* — CD: Silber mit Regenbogen, der sich mitdreht; das Cover als bedruckter Ring, durchsichtige Nabe mit Loch — */
+#mirage-immersive[data-disc="cd"] .m-im-spin,
+#mirage-immersive[data-disc="cd"] .m-im-sheen {
+  -webkit-mask: radial-gradient(circle closest-side, transparent 12.3%, #000 12.9%);
+  mask: radial-gradient(circle closest-side, transparent 12.3%, #000 12.9%);
+}
+/* das Etikett endet innen am Spiegelring: darunter ist die Nabe klar, man sieht den Hintergrund */
+#mirage-immersive[data-disc="cd"] .m-im-label {
+  inset: 15%;
+  -webkit-mask: radial-gradient(circle closest-side, transparent 48.3%, #000 48.9%);
+  mask: radial-gradient(circle closest-side, transparent 48.3%, #000 48.9%);
+}
+/* (lange Verläufe als Variablen: stylelint prüft sie sonst bis an seine Grenze) */
+#mirage-immersive[data-disc="cd"] .m-im-spin::before {
+  background:
+    radial-gradient(circle closest-side, transparent 98.4%, rgb(255 255 255 / 0.75) 99.1%, rgb(255 255 255 / 0.2) 99.6%, transparent 100%),
+    repeating-radial-gradient(circle closest-side, rgb(0 0 0 / 0.035) 0 0.3%, transparent 0.3% 0.7%),
+    radial-gradient(circle closest-side, transparent 72%, rgba(var(--m-a-rgb), 0.16) 86%, rgba(var(--m-b-rgb), 0.14) 98%),
+    var(--m-cd-rainbow),
+    var(--m-cd-silver);
+  --m-cd-rainbow: conic-gradient(from 58deg, transparent 0, hsl(280 85% 62% / 0.5) 2%, hsl(225 95% 60% / 0.55) 4.5%, hsl(185 90% 50% / 0.5) 7%, hsl(115 75% 48% / 0.42) 9.5%, hsl(52 95% 55% / 0.48) 12%, hsl(18 95% 58% / 0.42) 14.5%, transparent 18% 50%, hsl(280 85% 62% / 0.42) 52%, hsl(225 95% 60% / 0.48) 54.5%, hsl(185 90% 50% / 0.44) 57%, hsl(115 75% 48% / 0.36) 59.5%, hsl(52 95% 55% / 0.42) 62%, hsl(18 95% 58% / 0.36) 64.5%, transparent 68%);
+  --m-cd-silver: repeating-conic-gradient(from 12deg, #eef0f4 0deg, #8e949f 22deg, #f7f8fa 45deg, #a9aeb8 67deg, #eef0f4 90deg);
+  /* nur der äußere Ring ist Spiegel – innen liegt das Etikett, darunter die klare Nabe */
+  -webkit-mask: radial-gradient(circle closest-side, transparent 69%, #000 69.6%);
+  mask: radial-gradient(circle closest-side, transparent 69%, #000 69.6%);
+}
+#mirage-immersive[data-disc="cd"] .m-im-spin::after {
+  background: radial-gradient(
+    circle closest-side,
+    transparent 12.4%,
+    rgb(255 255 255 / 0.6) 12.7%,
+    rgb(255 255 255 / 0.13) 13.5% 17.3%,
+    rgb(255 255 255 / 0.4) 17.8%,
+    rgb(255 255 255 / 0.07) 18.5% 30.4%,
+    rgb(255 255 255 / 0.45) 31%,
+    #c9ced7 31.6%,
+    #eef0f4 32.6%,
+    #aab0bb 33.5%,
+    rgb(0 0 0 / 0.4) 34%,
+    transparent 35% 69.3%,
+    rgb(0 0 0 / 0.28) 69.8%,
+    rgb(255 255 255 / 0.45) 70.4%,
+    transparent 71.2%
+  );
+}
+#mirage-immersive[data-disc="cd"] .m-im-sheen {
+  display: block;
+  background:
+    radial-gradient(130% 130% at 26% 16%, rgb(255 255 255 / 0.16), transparent 42%),
+    conic-gradient(from -38deg, transparent 0deg, rgb(255 255 255 / 0.26) 11deg, transparent 27deg 180deg, rgb(255 255 255 / 0.18) 192deg, transparent 209deg);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.3),
+    inset 0 -14px 30px -18px rgb(0 0 0 / 0.45);
+}
+/* — Platte: schwarze Rillen mit Pausen zwischen den Liedern, Cover als rundes Etikett, Dorn in der Mitte — */
+#mirage-immersive[data-disc="vinyl"] .m-im-label {
+  inset: 33%;
+}
+#mirage-immersive[data-disc="vinyl"] .m-im-spin::before {
+  background:
+    radial-gradient(circle closest-side, transparent 98.6%, rgb(255 255 255 / 0.2) 99.3%, transparent 100%),
+    var(--m-vinyl-bands),
+    repeating-radial-gradient(circle closest-side, rgb(255 255 255 / 0.045) 0 0.22%, transparent 0.22% 0.55%),
+    conic-gradient(from 40deg, rgb(255 255 255 / 0.04), transparent 17%, rgb(255 255 255 / 0.025) 44%, transparent 69%, rgb(255 255 255 / 0.04)),
+    #0b0b0e;
+  --m-vinyl-bands: radial-gradient(circle closest-side, #121216 0 37.2%, transparent 37.8% 51.6%, rgb(255 255 255 / 0.07) 52%, rgb(0 0 0 / 0.7) 52.4%, transparent 52.9% 66.8%, rgb(255 255 255 / 0.07) 67.2%, rgb(0 0 0 / 0.7) 67.6%, transparent 68.1% 81.4%, rgb(255 255 255 / 0.07) 81.8%, rgb(0 0 0 / 0.7) 82.2%, transparent 82.7% 95.8%, #141418 96.4%);
+}
+#mirage-immersive[data-disc="vinyl"] .m-im-spin::after {
+  background: radial-gradient(
+    circle closest-side,
+    #f1f2f5 0,
+    #b5bac3 1.5%,
+    #6a6e77 2.4%,
+    rgb(0 0 0 / 0.6) 2.9%,
+    rgb(0 0 0 / 0.15) 4.2%,
+    transparent 5.4% 32.2%,
+    rgb(0 0 0 / 0.42) 33.7%,
+    rgb(255 255 255 / 0.1) 34.2%,
+    transparent 34.8%
+  );
+}
+/* Lichtband auf den Rillen: hängt an der Lampe, nicht am Teller – mit einem Hauch der Coverfarbe */
+#mirage-immersive[data-disc="vinyl"] .m-im-sheen {
+  display: block;
+  background:
+    conic-gradient(from -62deg, transparent 0deg, rgb(255 255 255 / 0.13) 13deg, rgba(var(--m-a-rgb), 0.16) 21deg, transparent 34deg 180deg, rgb(255 255 255 / 0.1) 193deg, rgba(var(--m-a-rgb), 0.12) 201deg, transparent 214deg),
+    radial-gradient(120% 120% at 28% 18%, rgb(255 255 255 / 0.07), transparent 48%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 35.5%, #000 38.5%, #000 97.5%, transparent 99.5%);
+  mask: radial-gradient(circle closest-side, transparent 35.5%, #000 38.5%, #000 97.5%, transparent 99.5%);
+}
+/* zersplittertes Cover: die Kacheln zeichnet der Canvas – die Scheibe tritt mit dem Cover zurück */
+#mirage-immersive.is-shatter[data-disc] .m-im-spin,
+#mirage-immersive.is-shatter[data-disc] .m-im-sheen {
+  visibility: hidden;
+}
+/* === end disc === */
 /* Titel, Fortschritt, Steuerung */
 #mirage-immersive .m-im-meta {
   grid-area: meta;

@@ -10,6 +10,12 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 <!-- Filled in by the theme author: add Added / Changed / Fixed / Removed entries here before tagging the next release. -->
 
+### Added
+
+| | Before | Now |
+|---|---|---|
+| **Cover as a CD or record** ([#6](https://github.com/Passimoritz/spicetify-mirage/issues/6)) | "Vinyl cover" was an on/off switch that only turned the small cover in the player bar into a spinning record; the big cover in immersive mode was always the album art. | "Cover as" (Settings → Animations) offers Cover · CD · Vinyl, and "Also in immersive mode" makes the big cover the disc too: a glossy CD with a rainbow sheen that turns with it and a clear hub, or a black record with grooves, track gaps and a soft light band. The album art becomes only the round label, the colours still come from the real cover. The disc turns while music plays (a record at 33⅓ rpm, the CD slower), runs down gently on pause and stands still in Calm or with reduced motion; the song-change turn now happens on the label. The canvas video gives way to the disc in the cover and keeps playing behind the lyrics. The old switch carries over (on → Vinyl, off → Cover); immersive mode stays the plain cover until you switch it on. |
+
 ## [1.35.0] – 2026-11-30
 
 Each entry says what it was like before and what it is like now.

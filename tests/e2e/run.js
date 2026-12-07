@@ -2818,6 +2818,100 @@ async function songShift(mode) {
   }
 }
 CASES.push(["shift-cover", () => songShift("cover")], ["shift-mix", () => songShift("mix")], ["shift-party", () => songShift("party")]);
+// 1.36 „Cover als“ CD oder Platte (disc.js, Issue #6; bis 1.35 der Schalter „Vinyl-Cover“ nur für das kleine Cover) mit
+// „Auch im Immersiv-Modus“, über den Einstellungs-Dialog. Ab Werk dreht sich nur das kleine Cover als Platte, das große
+// bleibt ein Bild. Geprüft wird, dass die Scheibe da ist und das echte Cover ihr Etikett ist, dass sie sich beim
+// Abspielen dreht, nach der Pause weich ausläuft und dann steht, und dass die Farben weiter vom Cover kommen (dieselben
+// wie mit dem normalen Cover). Mit E2E_SHOTS: CD und Platte in Cover- und Liedtext-Ansicht bei 1600 × 900.
+async function discCover() {
+  const hex = (i) => String(i).padStart(24, "0");
+  const st = () => T.js(`(() => {
+    const el = document.getElementById("mirage-immersive"), cover = el.querySelector(".m-im-cover"), spin = el.querySelector(".m-im-spin"), label = el.querySelector(".m-im-label");
+    const m = getComputedStyle(spin).transform, k = m.startsWith("matrix(") ? m.slice(7, -1).split(",").map(Number) : [1, 0];
+    const a = spin.getAnimations()[0], cr = cover.getBoundingClientRect(), lr = label.getBoundingClientRect();
+    return { disc: el.dataset.disc || "", angle: (Math.atan2(k[1], k[0]) * 180) / Math.PI, play: a?.playState || "", rate: a ? a.playbackRate : 0, anims: spin.getAnimations().length,
+      ratio: cr.width ? lr.width / cr.width : 0, radius: getComputedStyle(cover).borderRadius, body: getComputedStyle(spin, "::before").backgroundImage,
+      src: label.querySelector("img.is-on")?.src || "", rgb: getComputedStyle(el).getPropertyValue("--m-a-rgb").trim(), playing: Spicetify.Player.isPlaying(), now: __sp.now() };
+  })()`);
+  // im Dialog: Stil wählen (cover · cd · vinyl), dann „Auch im Immersiv-Modus“ wie gewünscht (gesperrt, solange „Cover“)
+  const IMSW = `.mirage-settings input[data-key="coverImmersive"]`;
+  const pick = async (k, im) => {
+    await T.js(`__menu.brightness(); 1`);
+    const sel = `.mirage-settings .m-seg[data-key="coverStyle"] button`;
+    await until(() => T.js(`document.querySelectorAll(${JSON.stringify(sel)}).length === 3`), 2000, "disc: Auswahl „Cover als“ in den Einstellungen");
+    await T.js(`[...document.querySelectorAll(${JSON.stringify(sel)})][${["cover", "cd", "vinyl"].indexOf(k)}].click(); 1`);
+    if (im != null) {
+      const box = await until(() => T.js(`(() => { const c = document.querySelector(${JSON.stringify(IMSW)}); return c && { dis: c.disabled, on: c.checked }; })()`), 2000, "disc: Schalter „Auch im Immersiv-Modus“");
+      ok(box.dis === (k === "cover"), `disc: „Auch im Immersiv-Modus“ nur mit CD oder Platte bedienbar (${k}: gesperrt ${box.dis})`);
+      if (!box.dis && box.on !== im) await T.js(`document.querySelector(${JSON.stringify(IMSW)}).click(); 1`);
+    }
+    await T.js(`document.querySelectorAll(".mirage-settings").forEach((x) => x.remove()); 1`);
+    await until(async () => { const x = await storedSettings(); return x.coverStyle === k && (im == null || k === "cover" || !!x.coverImmersive === im) && x; }, 2000, `disc: „${k}“ gemerkt`);
+  };
+  // das kleine Cover der Wiedergabeleiste (Klasse am Dokument)
+  const mini = () => T.js(`["vinyl", "cd"].filter((k) => document.documentElement.classList.contains("mirage-" + k)).join()`);
+  const shots = async (name) => {
+    if (!SHOTS) return;
+    T.win.setContentSize(1600, 900);
+    for (const m of ["cover", "lyrics"]) {
+      await toMode(m);
+      await wait(1500);
+      await snap(`disc-${name}-${m}`, []);
+    }
+    T.win.setContentSize(1280, 800);
+    await wait(400);
+    await toMode("cover");
+  };
+  COVERS = true;
+  try {
+    await T.js(`__sp.pairAlbums(false, 700); 1`);
+    if (!(await T.js(`Spicetify.Player.isPlaying()`))) await T.js(`Spicetify.Player.play(); 1`);
+    // (ein zweiter Versuch beginnt wieder ab Werk)
+    if ((await storedSettings()).coverImmersive) await pick("vinyl", false);
+    await toMode("cover");
+    await until(async () => { const x = await st(); return x.src.endsWith(hex(700 + x.now.i)) && x.rgb && x; }, 6000, "disc: das Cover des Songs lädt");
+    // die Farben fließen nach einem Songwechsel noch ~1 s zum neuen Cover: erst die ruhenden vergleichen
+    let s0 = await st();
+    await until(async () => { await wait(400); const x = await st(); const same = x.rgb === s0.rgb; s0 = x; return same; }, 5000, "disc: die Farben des Covers ruhen");
+    ok(!s0.disc && s0.anims === 0, "disc: ab Werk das normale große Cover, nichts dreht sich: " + JSON.stringify({ disc: s0.disc, anims: s0.anims }));
+    ok((await mini()) === "vinyl", "disc: ab Werk dreht sich das kleine Cover als Platte (wie der frühere Schalter): " + (await mini()));
+    // zum Vergleich: das normale Cover
+    await shots("plain");
+    for (const [k, ratio] of [["vinyl", 0.34], ["cd", 0.7]]) {
+      await pick(k, true);
+      ok((await mini()) === k, `disc ${k}: auch das kleine Cover: ${await mini()}`);
+      const s = await until(async () => { const x = await st(); return x.disc === k && x.play === "running" && x.rate > 0.99 && x.radius === "50%" && Math.abs(x.ratio - ratio) < 0.02 && x; }, 5000, `disc ${k}: Scheibe erscheint, dreht sich, das Etikett hat seine Größe`).catch(async (e) => { throw new Error(e.message + " " + JSON.stringify(await st())); });
+      ok(s.src === s0.src, `disc ${k}: auf dem Etikett steht das echte Cover: ${s.src}`);
+      ok(/gradient/.test(s.body), `disc ${k}: gezeichnet: ${s.body.slice(0, 60)}`);
+      ok(s.rgb === s0.rgb, `disc ${k}: die Farben kommen weiter vom Cover: ${s.rgb} / ${s0.rgb}`);
+      await wait(250);
+      const s1 = await st();
+      ok(Math.abs(s1.angle - s.angle) > 1, `disc ${k}: dreht sich beim Abspielen: ${s.angle.toFixed(1)}° → ${s1.angle.toFixed(1)}°`);
+      // Pause: läuft weich aus (Tempo dazwischen), dann steht die Scheibe
+      await T.js(`Spicetify.Player.pause(); 1`);
+      const mid = await until(async () => { const x = await st(); return x.rate < 0.95 && x; }, 1500, `disc ${k}: läuft nach der Pause aus`);
+      ok(mid.play === "running" && mid.rate > 0.02, `disc ${k}: kein Sprung in den Stillstand – das Tempo sinkt weich: ${mid.rate.toFixed(2)} (${mid.play})`);
+      const p0 = await until(async () => { const x = await st(); return x.play === "paused" && x; }, 4000, `disc ${k}: steht nach dem Auslaufen`);
+      await wait(500);
+      const p1 = await st();
+      ok(Math.abs(p1.angle - p0.angle) < 0.01, `disc ${k}: steht still, solange pausiert: ${p0.angle.toFixed(2)}° → ${p1.angle.toFixed(2)}°`);
+      await T.js(`Spicetify.Player.play(); 1`);
+      await until(async () => { const x = await st(); return x.play === "running" && x.rate > 0.99 && x; }, 4000, `disc ${k}: läuft beim Abspielen wieder an`);
+      await shots(k);
+    }
+    // „Cover“: groß und klein wieder das Bild, keine Animation
+    await pick("cover", true);
+    ok((await mini()) === "", "disc: auch das kleine Cover ist wieder ein Bild: " + (await mini()));
+    const e = await until(async () => { const x = await st(); return !x.disc && !x.anims && x.ratio > 0.99 && x; }, 3000, "disc: zurück zum normalen Cover");
+    ok(e.rgb === s0.rgb, `disc: die Farben bleiben: ${e.rgb}`);
+  } finally {
+    // zurück ab Werk: Platte klein, das große Cover ein Bild
+    await pick("vinyl", false).catch(() => {});
+    COVERS = false;
+    await T.js(`Spicetify.Player.isPlaying() || Spicetify.Player.play(); __sp.pairAlbums(false); 1`).catch(() => {});
+  }
+}
+CASES.push(["disc-cover", discCover]);
 // [1.35] Größenwechsel überlebt der Renderer: Party und ruhige Cover-Ansicht offen, das Fenster mehrmals größer und
 // kleiner. Früher stürzte der Renderer dabei ab (Übergänge auf angemeldeten Variablen, tests/unit/regprop.test.js):
 // Party meist nach 5–20 Wechseln – so hing auch der Fall „playful“ (nach seinen Größenwechseln „Render frame was

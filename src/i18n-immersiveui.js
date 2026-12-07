@@ -32,6 +32,9 @@ export const IMUI_TEXT = {
     k_editKeys: "While fixing timing: line starts now · undo", k_confetti: "Confetti (party)", k_gameKeys: "In games: answer · tap / join",
     k_toggle: "Open / close immersive mode",
     hintConfetti: "Confetti only works in the party view", hintConfettiCalm: "Confetti is off in calm mode",
+    coverStyle: "Cover as", coverStyleHint: "The small cover in the player bar spins as a CD or record while music plays – the colours still come from the cover",
+    coverStyle_cover: "Cover", coverStyle_cd: "CD", coverStyle_vinyl: "Vinyl", imCvDisc: "rests while the cover is a disc",
+    coverImmersive: "Also in immersive mode", coverImmersiveHint: "The big cover becomes the disc too – the album art is only its label",
   },
   de: {
     imThisSong: "Dieser Song", imThisView: "Diese Ansicht", imParty: "Party",
@@ -63,6 +66,9 @@ export const IMUI_TEXT = {
     k_editKeys: "Beim Timing: Zeile beginnt jetzt · rückgängig", k_confetti: "Konfetti (Party)", k_gameKeys: "In Spielen: antworten · tippen / mitspielen",
     k_toggle: "Immersiv-Modus öffnen / schließen",
     hintConfetti: "Konfetti gibt es nur in der Party-Ansicht", hintConfettiCalm: "Konfetti ist im ruhigen Modus aus",
+    coverStyle: "Cover als", coverStyleHint: "Das kleine Cover in der Wiedergabeleiste dreht sich beim Abspielen als CD oder Platte – die Farben kommen weiter vom Cover",
+    coverStyle_cover: "Cover", coverStyle_cd: "CD", coverStyle_vinyl: "Platte", imCvDisc: "ruht, solange das Cover eine Scheibe ist",
+    coverImmersive: "Auch im Immersiv-Modus", coverImmersiveHint: "Auch das große Cover wird zur Scheibe – das Albumbild ist nur noch ihr Etikett",
   },
   es: {
     imThisSong: "Esta canción", imThisView: "Esta vista", imParty: "Fiesta",
@@ -94,6 +100,9 @@ export const IMUI_TEXT = {
     k_editKeys: "Al corregir el tiempo: la línea empieza ahora · deshacer", k_confetti: "Confeti (fiesta)", k_gameKeys: "En los juegos: responder · tocar / unirse",
     k_toggle: "Abrir / cerrar el modo inmersivo",
     hintConfetti: "El confeti solo funciona en la vista de fiesta", hintConfettiCalm: "El confeti está desactivado en el modo tranquilo",
+    coverStyle: "Portada como", coverStyleHint: "La portada pequeña de la barra de reproducción gira como un CD o un vinilo mientras suena la música; los colores siguen saliendo de la portada",
+    coverStyle_cover: "Portada", coverStyle_cd: "CD", coverStyle_vinyl: "Vinilo", imCvDisc: "en pausa mientras la portada es un disco",
+    coverImmersive: "También en el modo inmersivo", coverImmersiveHint: "La portada grande también se convierte en el disco: la imagen del álbum queda solo como su etiqueta",
   },
   fr: {
     imThisSong: "Ce titre", imThisView: "Cette vue", imParty: "Fête",
@@ -125,6 +134,9 @@ export const IMUI_TEXT = {
     k_editKeys: "En corrigeant le timing : la ligne commence maintenant · annuler", k_confetti: "Confettis (fête)", k_gameKeys: "Dans les jeux : répondre · taper / rejoindre",
     k_toggle: "Ouvrir / fermer le mode immersif",
     hintConfetti: "Les confettis ne marchent que dans la vue fête", hintConfettiCalm: "Les confettis sont désactivés en mode calme",
+    coverStyle: "Pochette en", coverStyleHint: "La petite pochette de la barre de lecture tourne comme un CD ou un vinyle pendant la lecture – les couleurs viennent toujours de la pochette",
+    coverStyle_cover: "Pochette", coverStyle_cd: "CD", coverStyle_vinyl: "Vinyle", imCvDisc: "en pause tant que la pochette est un disque",
+    coverImmersive: "Aussi en mode immersif", coverImmersiveHint: "La grande pochette devient aussi le disque – l’image de l’album n’en est plus que l’étiquette",
   },
   it: {
     imThisSong: "Questo brano", imThisView: "Questa vista", imParty: "Festa",
@@ -156,6 +168,9 @@ export const IMUI_TEXT = {
     k_editKeys: "Durante la correzione dei tempi: la riga inizia ora · annulla", k_confetti: "Coriandoli (festa)", k_gameKeys: "Nei giochi: rispondi · tocca / partecipa",
     k_toggle: "Apri / chiudi la modalità immersiva",
     hintConfetti: "I coriandoli funzionano solo nella vista festa", hintConfettiCalm: "I coriandoli sono disattivati in modalità calma",
+    coverStyle: "Copertina come", coverStyleHint: "La copertina piccola nella barra di riproduzione gira come un CD o un vinile mentre suona la musica: i colori vengono ancora dalla copertina",
+    coverStyle_cover: "Copertina", coverStyle_cd: "CD", coverStyle_vinyl: "Vinile", imCvDisc: "in pausa finché la copertina è un disco",
+    coverImmersive: "Anche nella modalità immersiva", coverImmersiveHint: "Anche la copertina grande diventa il disco: l’immagine dell’album resta solo la sua etichetta",
   },
   pt: {
     imThisSong: "Esta música", imThisView: "Esta visualização", imParty: "Festa",
@@ -187,6 +202,9 @@ export const IMUI_TEXT = {
     k_editKeys: "Ao corrigir o tempo: a linha começa agora · desfazer", k_confetti: "Confete (festa)", k_gameKeys: "Nos jogos: responder · tocar / participar",
     k_toggle: "Abrir / fechar o modo imersivo",
     hintConfetti: "O confete só funciona na visualização de festa", hintConfettiCalm: "O confete fica desligado no modo calmo",
+    coverStyle: "Capa como", coverStyleHint: "A capa pequena na barra de reprodução gira como um CD ou vinil enquanto a música toca – as cores continuam vindo da capa",
+    coverStyle_cover: "Capa", coverStyle_cd: "CD", coverStyle_vinyl: "Vinil", imCvDisc: "em pausa enquanto a capa for um disco",
+    coverImmersive: "Também no modo imersivo", coverImmersiveHint: "A capa grande também vira o disco – a arte do álbum fica só como o rótulo",
   },
   nl: {
     imThisSong: "Dit nummer", imThisView: "Deze weergave", imParty: "Feest",
@@ -218,6 +236,9 @@ export const IMUI_TEXT = {
     k_editKeys: "Bij het corrigeren van de timing: regel begint nu · ongedaan maken", k_confetti: "Confetti (feest)", k_gameKeys: "In spellen: antwoorden · tikken / meedoen",
     k_toggle: "Immersieve modus openen / sluiten",
     hintConfetti: "Confetti werkt alleen in de feestweergave", hintConfettiCalm: "Confetti staat uit in de rustige modus",
+    coverStyle: "Hoes als", coverStyleHint: "De kleine hoes in de afspeelbalk draait als cd of plaat terwijl er muziek speelt – de kleuren komen nog steeds uit de hoes",
+    coverStyle_cover: "Hoes", coverStyle_cd: "Cd", coverStyle_vinyl: "Plaat", imCvDisc: "rust zolang de hoes een schijf is",
+    coverImmersive: "Ook in de meeslepende modus", coverImmersiveHint: "Ook de grote hoes wordt de schijf – de albumhoes is alleen nog het label",
   },
   pl: {
     imThisSong: "Ten utwór", imThisView: "Ten widok", imParty: "Impreza",
@@ -249,6 +270,9 @@ export const IMUI_TEXT = {
     k_editKeys: "Przy poprawianiu synchronizacji: wiersz zaczyna się teraz · cofnij", k_confetti: "Konfetti (impreza)", k_gameKeys: "W grach: odpowiedz · stuknij / dołącz",
     k_toggle: "Otwórz / zamknij tryb immersyjny",
     hintConfetti: "Konfetti działa tylko w widoku imprezy", hintConfettiCalm: "Konfetti jest wyłączone w trybie spokojnym",
+    coverStyle: "Okładka jako", coverStyleHint: "Mała okładka na pasku odtwarzania obraca się jak płyta CD lub winylowa, gdy gra muzyka – kolory nadal pochodzą z okładki",
+    coverStyle_cover: "Okładka", coverStyle_cd: "CD", coverStyle_vinyl: "Winyl", imCvDisc: "wstrzymane, dopóki okładka jest płytą",
+    coverImmersive: "Także w trybie immersyjnym", coverImmersiveHint: "Duża okładka też staje się płytą – obraz albumu zostaje tylko jej naklejką",
   },
   tr: {
     imThisSong: "Bu şarkı", imThisView: "Bu görünüm", imParty: "Parti",
@@ -280,6 +304,9 @@ export const IMUI_TEXT = {
     k_editKeys: "Zamanlamayı düzeltirken: satır şimdi başlar · geri al", k_confetti: "Konfeti (parti)", k_gameKeys: "Oyunlarda: cevapla · dokun / katıl",
     k_toggle: "Sürükleyici modu aç / kapat",
     hintConfetti: "Konfeti yalnızca parti görünümünde çalışır", hintConfettiCalm: "Sakin modda konfeti kapalı",
+    coverStyle: "Kapak biçimi", coverStyleHint: "Çalma çubuğundaki küçük kapak müzik çalarken CD ya da plak gibi döner – renkler yine kapaktan gelir",
+    coverStyle_cover: "Kapak", coverStyle_cd: "CD", coverStyle_vinyl: "Plak", imCvDisc: "kapak bir disk olduğu sürece durur",
+    coverImmersive: "Sürükleyici modda da", coverImmersiveHint: "Büyük kapak da diske dönüşür – albüm görseli yalnızca etiketi olur",
   },
   ru: {
     imThisSong: "Эта песня", imThisView: "Этот вид", imParty: "Вечеринка",
@@ -311,6 +338,9 @@ export const IMUI_TEXT = {
     k_editKeys: "При правке тайминга: строка начинается сейчас · отменить", k_confetti: "Конфетти (вечеринка)", k_gameKeys: "В играх: ответить · тапнуть / присоединиться",
     k_toggle: "Открыть / закрыть режим погружения",
     hintConfetti: "Конфетти работает только в виде «Вечеринка»", hintConfettiCalm: "В спокойном режиме конфетти выключено",
+    coverStyle: "Обложка как", coverStyleHint: "Маленькая обложка на панели воспроизведения вращается как CD или пластинка, пока играет музыка, – цвета по-прежнему берутся из обложки",
+    coverStyle_cover: "Обложка", coverStyle_cd: "CD", coverStyle_vinyl: "Винил", imCvDisc: "на паузе, пока обложка – диск",
+    coverImmersive: "И в режиме погружения", coverImmersiveHint: "Большая обложка тоже становится диском – картинка альбома остаётся лишь его наклейкой",
   },
   uk: {
     imThisSong: "Ця пісня", imThisView: "Цей вигляд", imParty: "Вечірка",
@@ -342,6 +372,9 @@ export const IMUI_TEXT = {
     k_editKeys: "Під час правки таймінгу: рядок починається зараз · скасувати", k_confetti: "Конфеті (вечірка)", k_gameKeys: "В іграх: відповісти · торкнутися / приєднатися",
     k_toggle: "Відкрити / закрити режим занурення",
     hintConfetti: "Конфеті працює лише у вигляді «Вечірка»", hintConfettiCalm: "У спокійному режимі конфеті вимкнено",
+    coverStyle: "Обкладинка як", coverStyleHint: "Маленька обкладинка на панелі відтворення обертається як CD чи платівка, поки грає музика, – кольори й далі беруться з обкладинки",
+    coverStyle_cover: "Обкладинка", coverStyle_cd: "CD", coverStyle_vinyl: "Вініл", imCvDisc: "на паузі, поки обкладинка – диск",
+    coverImmersive: "І в режимі занурення", coverImmersiveHint: "Велика обкладинка теж стає диском – зображення альбому лишається тільки його наліпкою",
   },
   ja: {
     imThisSong: "この曲", imThisView: "この表示", imParty: "パーティー",
@@ -373,6 +406,9 @@ export const IMUI_TEXT = {
     k_editKeys: "タイミング修正中: 行の開始を今に · 元に戻す", k_confetti: "紙吹雪（パーティー）", k_gameKeys: "ゲーム中: 回答 · タップ / 参加",
     k_toggle: "イマーシブモードを開く / 閉じる",
     hintConfetti: "紙吹雪はパーティー表示でのみ使えます", hintConfettiCalm: "控えめモードでは紙吹雪はオフです",
+    coverStyle: "ジャケットの表示", coverStyleHint: "再生バーの小さなジャケットが、再生中に CD やレコードのように回転します。色は引き続きジャケットから取ります",
+    coverStyle_cover: "ジャケット", coverStyle_cd: "CD", coverStyle_vinyl: "レコード", imCvDisc: "ジャケットがディスクの間は休止",
+    coverImmersive: "没入モードでも", coverImmersiveHint: "大きなジャケットもディスクになり、アルバムアートはそのレーベルだけになります",
   },
   ko: {
     imThisSong: "이 곡", imThisView: "이 보기", imParty: "파티",
@@ -404,6 +440,9 @@ export const IMUI_TEXT = {
     k_editKeys: "타이밍 수정 중: 지금 줄 시작 · 실행 취소", k_confetti: "컨페티 (파티)", k_gameKeys: "게임 중: 답하기 · 탭 / 참가",
     k_toggle: "몰입 모드 열기 / 닫기",
     hintConfetti: "컨페티는 파티 보기에서만 작동합니다", hintConfettiCalm: "차분한 모드에서는 컨페티가 꺼집니다",
+    coverStyle: "커버 표시", coverStyleHint: "재생 바의 작은 커버가 음악이 재생되는 동안 CD나 레코드처럼 회전합니다. 색은 계속 커버에서 가져옵니다",
+    coverStyle_cover: "커버", coverStyle_cd: "CD", coverStyle_vinyl: "레코드", imCvDisc: "커버가 디스크인 동안 쉼",
+    coverImmersive: "몰입 모드에서도", coverImmersiveHint: "큰 커버도 디스크가 되고, 앨범 아트는 라벨로만 남습니다",
   },
   zh: {
     imThisSong: "这首歌", imThisView: "此视图", imParty: "派对",
@@ -435,5 +474,8 @@ export const IMUI_TEXT = {
     k_editKeys: "校正时间时：此行现在开始 · 撤销", k_confetti: "彩纸（派对）", k_gameKeys: "游戏中：回答 · 点按 / 加入",
     k_toggle: "打开 / 关闭沉浸模式",
     hintConfetti: "彩纸只在派对视图中可用", hintConfettiCalm: "安静模式下彩纸已关闭",
+    coverStyle: "封面样式", coverStyleHint: "播放栏中的小封面在播放时像 CD 或黑胶唱片一样旋转——颜色仍取自封面",
+    coverStyle_cover: "封面", coverStyle_cd: "CD", coverStyle_vinyl: "黑胶", imCvDisc: "封面为唱片时暂停",
+    coverImmersive: "沉浸模式中也使用", coverImmersiveHint: "大封面也变成唱片——专辑封面只作为中间的标签",
   },
 };

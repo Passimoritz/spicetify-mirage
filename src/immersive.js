@@ -32,6 +32,7 @@ import { songPos } from "./clock.js";
 // resetSong, songOffset) – über den Namensraum, damit die Bedienung auch ohne diese Funktionen läuft (Zeilen fehlen dann)
 import * as lyricsApi from "./lyrics.js";
 import { focusCanvas, resetFocus } from "./canvasfocus.js";
+import { PERIOD as DISC_PERIOD, styleOf as discStyleOf, createSpin } from "./disc.js";
 import * as clockApi from "./clock.js";
 import { instruments } from "./instruments.js";
 import { live } from "./live.js";
@@ -276,7 +277,7 @@ Probe-FX: ${pfx}`;
           <button type="button" class="m-im-sm m-im-help" data-menu="keys">${UI.keyboard}</button>
         </div>
       </div>
-      <div class="m-im-cover-wrap"><div class="m-im-cover"><img alt=""><img alt=""><video class="m-im-cvid" muted loop playsinline preload="none" aria-hidden="true"></video></div></div>
+      <div class="m-im-cover-wrap"><div class="m-im-cover"><div class="m-im-spin"><div class="m-im-label"><img alt=""><img alt=""></div></div><video class="m-im-cvid" muted loop playsinline preload="none" aria-hidden="true"></video><i class="m-im-sheen" aria-hidden="true"></i></div></div>
       <div class="m-im-meta">
         <div class="m-im-kicker"></div>
         <div class="m-im-smartpick" hidden>${ICON.sparkle}<span></span></div>
@@ -468,6 +469,7 @@ Probe-FX: ${pfx}`;
     nb(".m-im-nudge-val", "", t("syReset"), () => nudge(0));
     q.video = el.querySelector(".m-im-canvas");
     q.cvid = el.querySelector(".m-im-cvid");
+    spin = createSpin(el.querySelector(".m-im-spin"));
     q.wishbtn = el.querySelector(".m-im-wishbtn");
     q.wishbtn.onclick = () => showSide(side === "wishes" ? null : "wishes");
     q.photobtn = el.querySelector(".m-im-photobtn");
@@ -795,6 +797,8 @@ Probe-FX: ${pfx}`;
     const vv = q.volume.value + "%";
     if (q.volume.style.getPropertyValue("--v") !== vv) q.volume.style.setProperty("--v", vv);
     syncFull();
+    // alle 250 ms: auch „Ruhig“, reduzierte Bewegung und Ansichtswechsel erreichen die Scheibe
+    applyDisc();
   }
   // Vollbild wie Spotify selbst: das Immersiv-Fenster SELBST wird Vollbild – ohne Spotifys Kopfleiste darüber
   const canFull = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
@@ -4129,7 +4133,7 @@ Probe-FX: ${pfx}`;
   // Spotify für jeden Song „kein Canvas“.
   const CV_MODES = new Set(["cover", "lyrics", "viz", "mix", "party"]);
   const CV_HOW = { cover: "imCvCover", viz: "imCvCover", mix: "imCvMix", party: "imCvMix", lyrics: "imCvLyrics" };
-  const canvasHint = (mode) => t(CV_HOW[mode] || "imCvCover");
+  const canvasHint = (mode) => t(discOn() && mode !== "lyrics" ? "imCvDisc" : CV_HOW[mode] || "imCvCover");
   // Spotify-Canvas einschalten (falls aus) und den laufenden Song neu fragen; true: ist jetzt an
   async function spotifyCanvasOn() {
     if (!(await enableSpotifyCanvas())) return false;
@@ -4225,9 +4229,34 @@ Probe-FX: ${pfx}`;
     q.cvbtn.title = q.cvbtn.ariaLabel = !canvasUrl ? t("canvasNone") : `${t(on ? "canvasOff" : "canvasOn")} · ${canvasHint(mode)}`;
     el.classList.toggle("has-canvas", on);
     requestAnimationFrame(fitTop);
-    playIn(q.cvid, on);
+    playIn(q.cvid, on && !discOn());
     playIn(q.video, on && mode === "lyrics");
   }
+  /* === 1.36 Cover als CD oder Platte (disc.js, Issue #6) === */
+  // Die Scheibe zeichnet user.css (data-disc an der Ebene); das echte Cover bleibt das Etikett in der Mitte, die Farben
+  // kommen weiter aus dem Bild (color.js). Gedreht wird nur, solange sie zu sehen ist und Musik läuft. Das Canvas-Video
+  // im Cover weicht der Scheibe (ein Film auf einer drehenden Platte sähe unruhig aus); im Liedtext läuft es weiter
+  // gedämpft im Hintergrund.
+  let spin = null, discKey = "";
+  // („Cover als“ gilt für das kleine Cover; das große macht mit, wenn „Auch im Immersiv-Modus“ an ist)
+  const discNow = () => (cfg.coverImmersive ? discStyleOf(cfg.coverStyle) : "");
+  const discOn = () => !!discNow();
+  function applyDisc() {
+    if (!el || !spin) return;
+    const style = discNow(), mode = el.dataset.mode;
+    const seen = !!style && isOpen() && mode !== "clock" && !document.hidden;
+    const playing = seen && !!PLR.isPlaying(), still = !seen || stillMotion();
+    const key = `${style}|${playing}|${still}`;
+    if (key === discKey) return;
+    const was = discKey.split("|")[0];
+    discKey = key;
+    if (style) el.dataset.disc = style;
+    else delete el.dataset.disc;
+    // Wechsel Cover ↔ Scheibe: das Canvas im Cover kommt bzw. geht mit
+    if (was !== style) applyCanvas();
+    spin.set(style ? DISC_PERIOD[style] : 0, playing, still);
+  }
+  /* === end disc === */
   // Tastenkürzel-Übersicht (Taste ?): aus derselben Tabelle wie die Tastatursteuerung (shortcuts.js)
   // Es ist immer nur ein Menü offen: das neue schließt das vorherige
   let liveToken = 0;
@@ -4785,6 +4814,7 @@ Probe-FX: ${pfx}`;
     const seen = el.classList.contains("is-on") && !document.hidden;
     const oldTitle = seen ? grabText(q.title) : null, oldArtist = seen ? grabText(q.artist) : null;
     setCover(item);
+    applyDisc();
     setCanvas(item);
     // 1.35: automatische Ansicht – einmal je Song, sobald die Liedtext-Suche fertig ist
     avSong(item);
@@ -6304,12 +6334,13 @@ Probe-FX: ${pfx}`;
       raf = 0;
       // 1.27 views: geschlossen tickt auch die Uhr nicht weiter
       clockView.show(false);
+      applyDisc();
     } finally {
       document.dispatchEvent(new Event("mirage:im-close"));
     }
   }
   const isOpen = () => !!el && (showing || el.classList.contains("is-on"));
-  const playState = () => el && (kick(), avPlay(), clockView.playing(), (q.play.innerHTML = PLR.isPlaying() ? ICON.pause : ICON.play), playLabel());
+  const playState = () => el && (kick(), avPlay(), clockView.playing(), (q.play.innerHTML = PLR.isPlaying() ? ICON.pause : ICON.play), playLabel(), applyDisc());
   const seekBy = (ms) => PLR.seek(clamp((PLR.getProgress() || 0) + ms, 2, PLR.getDuration() || 2));
   const volBy = (d) => { S.Player.setVolume(clamp((S.Player.getVolume?.() ?? 1) + d, 0, 1)); setTimeout(syncState, 80); };
   return {
