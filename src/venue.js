@@ -11,6 +11,7 @@ import { createInstFx } from "./instfx.js";
 import { addStops } from "./fxenv.js";
 import { paintMoon, paintPlanet } from "./moon.js";
 import { createDepthFx } from "./depthfx.js";
+import { WAVE_V, SWEEP_V, WAVE_D0 } from "./roomcam.js";
 import { clamp } from "./num.js";
 
 const rgbaF = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a, 0, 1).toFixed(4)})`;
@@ -1308,6 +1309,8 @@ function createVenue(mkCanvas) {
   };
   let crowd = null, crowdA = 0;
   const rowA = [1, 1, 1];
+  // Farbe des Lichts der Welle (aus der Bühnenfarbe, aufgehellt; ein Feld für alle Bilder)
+  const washC = [255, 255, 255];
   // Frisuren und Kopfbedeckungen, von hinten gesehen: viele verschiedene Umrisse statt einer Reihe gleicher Köpfe
   const HAIR = ["", "short", "short", "buzz", "long", "long", "bob", "pony", "bun", "pigtails", "cap", "beanie", "hat", "afro", "curl", "spiky", "hood"];
   // hintere, kleine Reihen: nur grobe Umrisse – feine Unterschiede sieht dort niemand, und es braucht weniger Körperbilder
@@ -1669,7 +1672,26 @@ function createVenue(mkCanvas) {
     // Luftperspektive: nach jeder hinteren Reihe ein Schleier Dunst in der Farbe des Bühnenlichts – wer weiter hinten
     // steht, liegt unter mehr Schleiern (heller, flauer, weniger Kontrast); die vorderste Reihe bleibt schwarz und scharf
     const medNow = st.med ?? 0.7, veilC = crowd.veilC;
+    // 1.36 Licht der Welle (Stoßwelle des Drops, Lichtwelle im Takt – roomcam.js): rollt Reihe für Reihe von der Bühne
+    // nach vorn, als heller Schein über den Köpfen der Reihe (die Reihen davor verdecken ihn)
+    const washAt = (lv) => {
+      const d = 0.6 + 0.45 * (v.rows.length > 1 ? lv / (v.rows.length - 1) : 1);
+      let w = 0;
+      if (wvA >= 0) w = wvS * Math.exp(-(((wvA - (d - WAVE_D0) / WAVE_V - 0.05) / 0.12) ** 2)) * (st.noFlash ? 0.35 : 1);
+      if (btA >= 0 && !st.noFlash) w = Math.max(w, 0.3 * Math.exp(-(((btA - (d - WAVE_D0) / SWEEP_V - 0.04) / 0.15) ** 2)));
+      return w * lvK;
+    };
+    const wash = (lv) => {
+      const w = washAt(lv);
+      if (w < 0.01) return;
+      const sc = v.rows[lv][1], top = vh - 150 * sc * u, hgt = 170 * sc * u;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = Math.min(0.45, w * 0.42) * A;
+      ctx.drawImage(glowSprite(washC, true), -vw * 0.15, top - hgt * 0.45, vw * 1.3, hgt);
+      ctx.globalCompositeOperation = "source-over";
+    };
     const veil = (lv) => {
+      wash(lv);
       const [row, sc] = v.rows[lv], top = vh - 150 * sc * u, al = (0.05 + 0.1 * medNow) * Math.min(1.5, v.haze) * A * rowA[row];
       if (al < 0.01 || (st.quality ?? 2) < 1) return;
       ctx.globalCompositeOperation = "lighter";
@@ -1684,6 +1706,13 @@ function createVenue(mkCanvas) {
     // (in Ruhe genau der Ausschnitt der flachen Bühne – auch wer am Rand nur mit einem Arm ins Bild ragt, wird gleich behandelt)
     const sv = st.view, moving = !!sv && !!(sv.x || sv.y || sv.z || sv.r);
     const mg = moving ? vw * 0.12 : 0, vx0 = -ctx0 / cs - mg, vx1 = (vw - ctx0) / cs + mg;
+    // 1.36 Spiel mit dem Raum (roomcam.js): Jubel um einen Klick (ein Ring von der Stelle aus – Hände hoch, ein Hüpfer),
+    // Hände hoch im Lichtkreis des Verfolgers, die Stoßwelle des Drops springt Reihe für Reihe von der Bühne nach vorn
+    const ckA = sv && sv.ca >= 0 ? sv.ca : -1, ckX = (sv?.cx || 0) * vw, ckY = Math.max(sv?.cy || 0, 0.62) * vh;
+    const spA = sv?.sa || 0, spX = (sv?.sx || 0) * vw, spY = (sv?.sy || 0) * vh, spR = vh * 0.17;
+    const wvA = sv && sv.wv >= 0 && sv.ws > 0 ? sv.wv : -1, wvS = sv?.ws || 0, btA = sv && sv.bt >= 0 ? sv.bt : -1;
+    const play = ckA >= 0 || spA > 0.04 || wvA >= 0, lvK = (px.level ?? 3) >= 3 ? 1 : 0.75;
+    if (wvA >= 0 || btA >= 0) for (let k = 0; k < 3; k++) washC[k] = (pal[0][k] * 2 + 255) / 3;
     for (const p of crowd.people) {
       if (p.lv !== curLv) {
         if (curLv >= 0) {
@@ -1728,6 +1757,32 @@ function createVenue(mkCanvas) {
       else if (style === "skank" && me > 0.25) lift = 7 * s1 * me * Math.exp(-((ph - 0.5) ** 2) * 40);
       else if (me > 0.35) lift = 2.5 * s1 * me * Math.sin(Math.PI * ph);
       lift -= build * 4 * s1 * (0.4 + me * 0.6);
+      // (Spiel mit dem Raum, siehe oben: react = Hände hoch 0..1)
+      let react = 0;
+      if (play) {
+        const hy = vh - 70 * s1, sxp = lt.a * p.x + lt.c * hy + lt.e, syp = lt.b * p.x + lt.d * hy + lt.f;
+        if (ckA >= 0) {
+          // Ring von der Klickstelle aus (hintere Reihen liegen höher im Bild – sie kommen ein wenig später dran)
+          const dd = Math.hypot(sxp - ckX, (syp - ckY) * 1.4) / vh, loc = ckA - dd * 1.1 - p.lag * 2;
+          if (dd < 0.5 && loc > 0 && loc < 1.8) {
+            const w = Math.min(1, 1.25 * (1 - dd / 0.5));
+            react = w * Math.min(1, loc * 6) * (loc > 1.4 ? (1.8 - loc) / 0.4 : 1);
+            if (loc < 0.5 && !v.seated) lift += (9 + me * 9) * s1 * w * Math.sin((Math.PI * loc) / 0.5);
+          }
+        }
+        if (spA > 0.04) {
+          const dd = Math.hypot(sxp - spX, (syp - spY) * 1.8);
+          if (dd < spR) react = Math.max(react, Math.min(1, spA * (1 - dd / spR) * 1.6));
+        }
+        if (wvA >= 0) {
+          // jede Reihe springt, wenn die Welle ihre Tiefe erreicht (die Reihe auf einmal, mit kleinem Versatz je Person)
+          const loc = wvA - (0.6 + 0.45 * (v.rows.length > 1 ? p.lv / (v.rows.length - 1) : 1) - WAVE_D0) / WAVE_V - p.lag * 0.6;
+          if (loc > 0 && loc < 1.3) {
+            if (loc < 0.42 && !v.seated) lift += wvS * (12 + me * 14) * s1 * Math.sin((Math.PI * loc) / 0.42);
+            react = Math.max(react, wvS * (loc < 1 ? 1 : (1.3 - loc) / 0.3));
+          }
+        }
+      }
       // Wiegen mit Nachschwung: der Kopf folgt den Schultern etwas später und weiter
       const th = (bp / 2) * Math.PI + p.ph, swA = (2 + (1 - me) * 4) * s1;
       const sway = Math.sin(th) * swA;
@@ -1767,11 +1822,13 @@ function createVenue(mkCanvas) {
       const gadget = inSea ? p.gadget || (hash(p.id, 9) < 0.55 ? "phone" : "lighter") : p.gadget;
       // „Hands up“: im Refrain gehen (fast) alle Hände gleichzeitig hoch – beide Arme, als großes V
       // (dazu im Refrain ein Teil der Menge von selbst – wer, steht je Person fest: crowd.js dance().hands)
-      const allUp = !v.seated && (((st.handsUp || 0) > 0.05 && hash(p.id, 11) < 0.92) || (D.hands > 0 && me > 0.4 && hash(p.id, 13) < D.hands));
+      const allUp = !v.seated && (react > 0.45 || ((st.handsUp || 0) > 0.05 && hash(p.id, 11) < 0.92) || (D.hands > 0 && me > 0.4 && hash(p.id, 13) < D.hands));
       const au = armsUp(D, me, p.up);
       let wantUp = allUp ? 1 : v.seated && !inSea ? 0 : lifted || inWave || au === 1 ? 1 : inSea ? 0.9 : p.gadget && me < 0.5 ? 0.8 : au;
       if (!v.seated && build > 0.2 && me > 0.4 && p.up < 0.6) wantUp = Math.max(wantUp, 0.55 * build);
-      p.arm += (wantUp - p.arm) * (1 - Math.exp(-dt * 5));
+      if (react > 0.2) wantUp = Math.max(wantUp, Math.min(1, react * 1.2));
+      // (wer jubelt, reißt die Arme schneller hoch)
+      p.arm += (wantUp - p.arm) * (1 - Math.exp(-dt * (react > 0.2 ? 9 : 5)));
       const clapOn = style === "clap" && (inBar === 1 || inBar === 3) ? down : 0;
       const Wb = BUILD[p.wd];
       // (Zählschleife statt „of [-1, 1]“: kein neues Feld je Person und Bild)
@@ -1823,6 +1880,7 @@ function createVenue(mkCanvas) {
     if (curLv >= 0) {
       flushArms(curLv);
       flushLights(curLv);
+      wash(curLv);
     }
     ctx.globalCompositeOperation = "lighter";
     if (crowd.flashes.length > 160) crowd.flashes.splice(0, crowd.flashes.length - 160);
@@ -2047,7 +2105,8 @@ function createVenue(mkCanvas) {
     [layCtx, laySt] = [ctx, st];
     // Tiefe: Vordergrund und Teilchen blenden nur ein, während die Kamera aus der Ruhelage fährt (in Ruhe genau die
     // flache Bühne); Tiefenunschärfe für Fernes, wenn die Kamera nah heran ist (Drop-Schwung, Heranfahren)
-    const sv = st.view, dm = sv ? smoothstep((Math.abs(sv.x) + Math.abs(sv.y) + Math.abs(sv.z) * 1.3 - 0.03) / 0.35) : 0;
+    // (der Zeiger allein – hx/hy, ein leichtes Lehnen – blendet nichts ein)
+    const sv = st.view, dm = sv ? smoothstep((Math.abs(sv.x - (sv.hx || 0)) + Math.abs(sv.y - (sv.hy || 0)) + Math.abs(sv.z) * 1.3 - 0.03) / 0.35) : 0;
     dofG = sv ? clamp((sv.z - 0.12) / 0.45, 0, 1) : 0;
     if (st.stage) {
       if (st.view) layer(ctx, st, 0.12);
@@ -2116,6 +2175,8 @@ function createVenue(mkCanvas) {
     lap(7);
     if (crowdA > 0.01) drawCrowd(ctx, st.px, st.pal, st.dpr, rgba, st.dt, st, v, crowdA);
     lap(8);
+    // 1.36 Verfolger (Halten auf dem Hintergrund): auf der Menge, vor dem Vordergrund (der verdeckt ihn)
+    if (st.view && st.view.sa > 0.005) dfx.drawSpot(ctx, st, vw, vh);
     // Tiefe: Teilchen vor der Menge, dann der Vordergrund ganz nah (zieht beim Fahren vorbei)
     if (st.view && st.stage) {
       dfx.drawMotes(ctx, st, 2, lay, vw, vh, dm);

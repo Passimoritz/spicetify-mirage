@@ -10,6 +10,12 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 <!-- Filled in by the theme author: add Added / Changed / Fixed / Removed entries here before tagging the next release. -->
 
+### Added
+
+| | Before | Now |
+|---|---|---|
+| **3D depth: play with the room (beta)** | The 3D stage only moved by itself: the camera drifted with the song, but the room itself did not react to the music, and the mouse could only drag, scroll and double-click. | The room answers the song in depth: a drop sends a shockwave from the stage through the rows – each row jumps and is lit in turn, the foreground flares, the camera gets a small push when it arrives; a chorus after a build-up sends a smaller one; in choruses and drops a soft light wave rolls from the stage to the front on the bar; on build-ups the light shafts close in and brighten; in breaks the camera breathes. With the mouse: the view leans slightly towards the pointer, a click makes the guests around it cheer in a ring, pressing and holding aims a warm follow spot from the rig that follows the pointer (the guests in it raise their hands). Drag, scroll and double-click work as before; only on the empty background, never selecting text. Calm and reduced motion keep the room still (follow spot and clicks stay); "No flashes" dims the waves and drops the bar sweeps. |
+
 ## [1.35.0] – 2026-11-30
 
 Each entry says what it was like before and what it is like now.

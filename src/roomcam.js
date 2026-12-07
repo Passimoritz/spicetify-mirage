@@ -82,8 +82,22 @@ const LIM = { x: 1, yLo: -0.7, yHi: 0.9, zLo: -0.5, zHi: 0.9, back: 6000, roll: 
 const HEAVY_ROLL = 7 * DEG;
 const heavyDrop = (kind, key, energy) => kind === "drop" && energy > 0.75 && (familyOf(key) === "rock" || familyOf(key) === "techno");
 
+// Spiel mit dem Raum (1.36): Zeit bis aus einem stillen Druck ein Verfolger wird, Weite des Blicks mit dem Zeiger
+const HOLD_MS = 280, HOVER = { x: 0.12, y: 0.07 };
+// Stoßwelle des Drops: Tiefe je Sekunde (von der Bühne, 0,35, durch die Reihen, 0,6 … 1,05, bis vor die Kamera, ~2) und
+// die Lichtwelle im Takt (langsamer) – venue.js und depthfx.js rechnen damit, wann die Welle wo ist
+const WAVE_V = 2.6, SWEEP_V = 1.6, WAVE_D0 = 0.35;
+
 function createRoomCam(rnd = Math.random) {
-  const view = { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0, calm: 0 };
+  // ca/cx/cy = Jubel nach einem Klick (Alter in s, −1 = keiner; Stelle als Anteil des Fensters), sa/sx/sy = Verfolger
+  // (Stärke 0..1, Ziel), wv/ws = Stoßwelle des Songs (Alter in s, −1 = keine; Stärke), bt = Lichtwelle im Takt,
+  // hx/hy = Anteil des Zeigers an x/y (der Vordergrund blendet dafür nicht ein – halb durchsichtige Gäste sähen billig aus)
+  const view = { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0, calm: 0, hx: 0, hy: 0, ca: -1, cx: 0, cy: 0, sa: 0, sx: 0, sy: 0, wv: -1, ws: 0, bt: -1 };
+  // Zeiger ohne Taste (Blick folgt ein wenig), Klick, Halten; Song im Raum (Stoßwelle, Takt-Lichtwelle, Atmen im Break)
+  const h = { x: 0, y: 0, tx: 0, ty: 0 };
+  const tap = { x: 0, y: 0, age: -1 };
+  const spot = { on: false, x: 0, y: 0, tx: 0, ty: 0, a: 0 };
+  const song = { wv: -1, ws: 0, bt: -1, bar: -1, kind: "", br: 0 };
   // Fahrt der Musik: von f nach t (über v, wenn ein Bogen) ab t0 über dur; c = aktuelle Stellung
   const a = { kind: "", shot: "", next: "", f: [0, 0, 0, 0], v: null, to: [0, 0, 0, 0], c: [0, 0, 0, 0], t0: 0, dur: 1, fg: 0, fly: 0, t: 0, lastIn: -1e9, freeze: false, swoop: -1 };
   const u = { x: 0, y: 0, z: 0, vx: 0, vy: 0, drag: false, home: 0 };
@@ -108,6 +122,25 @@ function createRoomCam(rnd = Math.random) {
     u.vx = u.vy = 0;
     a.lastIn = -1e9;
   }
+  // Zeiger über dem Bild (Anteile 0..1 des Fensters): der Blick lehnt sich ein wenig dorthin; out() = Zeiger weg
+  function hover(fx, fy) {
+    h.tx = clamp(fx * 2 - 1, -1, 1) * HOVER.x;
+    h.ty = -clamp(fy * 2 - 1, -1, 1) * HOVER.y;
+  }
+  const hoverOut = () => (h.tx = h.ty = 0);
+  // Klick ins Leere: die Gäste dort jubeln (ein Doppelklick löst keinen zweiten Jubel aus)
+  function tapAt(fx, fy) {
+    if (tap.age >= 0 && tap.age < 0.35) return;
+    [tap.x, tap.y, tap.age] = [clamp(fx, 0, 1), clamp(fy, 0, 1), 0];
+  }
+  // Halten: ein Verfolger aus dem Rig folgt dem Zeiger, bis losgelassen wird
+  function spotOn(fx, fy) {
+    spot.on = true;
+    [spot.tx, spot.ty] = [clamp(fx, 0, 1), clamp(fy, 0, 1)];
+    if (spot.a < 0.02) [spot.x, spot.y] = [spot.tx, spot.ty];
+  }
+  const spotMove = (fx, fy) => ([spot.tx, spot.ty] = [clamp(fx, 0, 1), clamp(fy, 0, 1)]);
+  const spotOff = () => (spot.on = false);
   const userActive = (now) => u.drag || now - a.lastIn < LIM.back;
   // Einstellung beginnen: ab der aktuellen Stellung (kein Sprung)
   function start(id, slow = 1, heavy = false) {
@@ -168,6 +201,62 @@ function createRoomCam(rnd = Math.random) {
       if (mode === "auto" && px?.dropHit && a.swoop < 0 && a.shot !== "flyThrough") a.swoop = 0;
     }
     let x = a.c[0], y = a.c[1], z = a.c[2];
+    // Song im Raum (nicht bei Ruhe/weniger Bewegung; venue.js zeichnet es): der Drop schickt eine Stoßwelle von der
+    // Bühne durch die Reihen bis vor die Kamera (die Reihen springen nacheinander, Licht rollt mit), ein Refrain nach
+    // Aufbau oder Break eine kleinere; im Refrain jeden zweiten, im Drop jeden Takt eine leise Lichtwelle von der
+    // Bühne nach vorn
+    const e0 = px?.energy || 0;
+    if (still) {
+      song.wv = song.bt = -1;
+      song.ws = 0;
+    } else {
+      if (px?.dropHit && (song.wv < 0 || song.wv > 1.2)) [song.wv, song.ws] = [0, 1];
+      else if (kind === "chorus" && song.kind !== kind && /^(pre|break|bridge)$/.test(song.kind) && e0 > 0.5 && song.wv < 0) [song.wv, song.ws] = [0, 0.6];
+      const bar = px?.barIdx ?? -1;
+      if (bar !== song.bar) {
+        if (bar >= 0 && e0 > 0.55 && song.wv < 0 && (kind === "drop" || (kind === "chorus" && bar % 2 === 0))) song.bt = 0;
+        song.bar = bar;
+      }
+      if (song.wv >= 0 && (song.wv += dt) > 2.4) [song.wv, song.ws] = [-1, 0];
+      if (song.bt >= 0 && (song.bt += dt) > 1.4) song.bt = -1;
+    }
+    song.kind = kind;
+    // die Kamera spürt die Welle, wenn sie bei ihr ankommt (ein kurzer Stoß nach vorn), und atmet im Break
+    song.br += ((kind === "break" && !quiet ? 1 : 0) - song.br) * (1 - Math.exp(-dt * 0.8));
+    if (!quiet) {
+      if (mode === "auto" && song.wv >= 0) z += 0.09 * song.ws * Math.exp(-(((song.wv - (2 - WAVE_D0) / WAVE_V) / 0.16) ** 2));
+      if (song.br > 1e-3) {
+        z += 0.05 * song.br * Math.sin((a.t * Math.PI * 2) / 8);
+        y += 0.035 * song.br * Math.sin((a.t * Math.PI * 2) / 12 + 1);
+      }
+    }
+    if (song.br < 1e-3 && quiet) song.br = 0;
+    // Zeiger: der Blick lehnt sich weich dorthin (nicht beim Ziehen, nicht bei weniger Bewegung)
+    const hk = 1 - Math.exp(-dt * 2.4), hon = !still && !u.drag;
+    h.x += ((hon ? h.tx : 0) - h.x) * hk;
+    h.y += ((hon ? h.ty : 0) - h.y) * hk;
+    if (Math.abs(h.x) + Math.abs(h.y) < 1e-4 && !(hon && (h.tx || h.ty))) h.x = h.y = 0;
+    x += h.x;
+    y += h.y;
+    // Klick und Verfolger altern bzw. folgen (der Verfolger mit etwas Verzug, wie von Hand geführt)
+    if (tap.age >= 0 && (tap.age += dt) > 3) tap.age = -1;
+    spot.a += ((spot.on ? 1 : 0) - spot.a) * (1 - Math.exp(-dt * (spot.on ? 6 : 2.2)));
+    if (!spot.on && spot.a < 0.003) spot.a = 0;
+    const sk = 1 - Math.exp(-dt * 7);
+    spot.x += (spot.tx - spot.x) * sk;
+    spot.y += (spot.ty - spot.y) * sk;
+    // (einzeln zugewiesen: kein neues Feld je Bild)
+    view.hx = h.x;
+    view.hy = h.y;
+    view.ca = tap.age;
+    view.cx = tap.x;
+    view.cy = tap.y;
+    view.sa = spot.a;
+    view.sx = spot.x;
+    view.sy = spot.y;
+    view.wv = song.wv;
+    view.ws = song.ws;
+    view.bt = song.bt;
     if (a.swoop >= 0) {
       a.swoop += dt / 5;
       if (a.swoop >= 1) a.swoop = -1;
@@ -230,7 +319,7 @@ function createRoomCam(rnd = Math.random) {
     a.next = "";
     start(id, 1, heavy);
   }
-  return { update, drag, wheel, reset, force, user: u, auto: a, view, setDrag: (v) => (u.drag = v), userActive };
+  return { update, drag, wheel, reset, force, hover, hoverOut, tap: tapAt, spotOn, spotMove, spotOff, user: u, auto: a, view, song, spot, setDrag: (v) => (u.drag = v), userActive };
 }
 
 // Eingabe auf dem leeren Hintergrund der Party: nie auf Knöpfen, Cover, Liedtext-Zeilen, Menüs oder Leisten
@@ -241,8 +330,22 @@ function isBackground(host, t) {
   return !t.closest?.(UI_SEL);
 }
 // Zeiger an den Hintergrund binden; gibt eine Funktion zum Lösen zurück. on() = ist die Tiefe gerade aktiv?
+// Gesten auf dem leeren Hintergrund: ziehen = umsehen, kurzer Klick = die Gäste dort jubeln, still halten (280 ms) =
+// ein Verfolger folgt dem Zeiger bis zum Loslassen, Rad = näher/weiter, Doppelklick = zurück. Ohne Taste: der Blick
+// lehnt sich ein wenig zum Zeiger (überall im Bild – gelesen wird nur die Stelle, nichts wird abgefangen).
+const isMouse = (e) => e.pointerType === "mouse" || !e.pointerType;
 function bindRoomInput(host, cam, on) {
-  let id = -1, x0 = 0, y0 = 0, lx = 0, ly = 0, moved = false;
+  let id = -1, x0 = 0, y0 = 0, lx = 0, ly = 0, moved = false, t0 = 0, held = false, holdT = 0, fx = 0, fy = 0;
+  // Stelle als Anteil des Fensters (die Bühne füllt es ganz)
+  const at = (e) => {
+    const r = host.getBoundingClientRect();
+    fx = clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1);
+    fy = clamp((e.clientY - r.top) / Math.max(1, r.height), 0, 1);
+  };
+  const endHold = () => {
+    clearTimeout(holdT);
+    holdT = 0;
+  };
   const down = (e) => {
     if (!on() || e.button > 0 || !isBackground(host, e.target)) return;
     // (kein Markieren von Text beginnen: die Maus-Ersatzereignisse entfallen, Klick und Doppelklick bleiben)
@@ -250,13 +353,38 @@ function bindRoomInput(host, cam, on) {
     id = e.pointerId;
     x0 = lx = e.clientX;
     y0 = ly = e.clientY;
-    moved = false;
+    moved = held = false;
+    t0 = performance.now();
+    at(e);
+    endHold();
+    holdT = setTimeout(() => {
+      holdT = 0;
+      if (id < 0 || moved || !on()) return;
+      held = true;
+      cam.spotOn(fx, fy);
+      host.classList.add("m-depth-spot");
+      getSelection?.()?.removeAllRanges();
+      try { host.setPointerCapture(id); } catch {}
+    }, HOLD_MS);
   };
   const move = (e) => {
-    if (e.pointerId !== id) return;
+    if (e.pointerId !== id) {
+      // ohne Taste: der Blick folgt ein wenig (nur die Maus – ohne Angabe ebenfalls; Finger und Stift tippen)
+      if (id < 0 && isMouse(e) && on()) {
+        at(e);
+        cam.hover(fx, fy);
+      }
+      return;
+    }
+    if (held) {
+      at(e);
+      cam.spotMove(fx, fy);
+      return;
+    }
     if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return;
     if (!moved) {
       moved = true;
+      endHold();
       cam.setDrag(true);
       // (beim Ziehen keinen Text markieren – Liedtext und Titel liegen unter der Hand)
       host.classList.add("m-depth-drag");
@@ -270,11 +398,26 @@ function bindRoomInput(host, cam, on) {
   const up = (e) => {
     if (e.pointerId !== id) return;
     id = -1;
+    endHold();
+    if (held) {
+      held = false;
+      cam.spotOff();
+      host.classList.remove("m-depth-spot");
+      getSelection?.()?.removeAllRanges();
+      try { host.releasePointerCapture(e.pointerId); } catch {}
+      return;
+    }
     cam.setDrag(false);
     host.classList.remove("m-depth-drag");
     if (moved) getSelection?.()?.removeAllRanges();
+    // kurzer Klick ohne Ziehen: Jubel an dieser Stelle
+    else if (e.type === "pointerup" && performance.now() - t0 < 450 && on()) {
+      at(e);
+      cam.tap(fx, fy);
+    }
     try { host.releasePointerCapture(e.pointerId); } catch {}
   };
+  const leave = (e) => isMouse(e) && cam.hoverOut();
   const wheel = (e) => {
     if (!on() || !isBackground(host, e.target) || e.ctrlKey) return;
     e.preventDefault();
@@ -293,16 +436,19 @@ function bindRoomInput(host, cam, on) {
   host.addEventListener("pointermove", move);
   host.addEventListener("pointerup", up);
   host.addEventListener("pointercancel", up);
+  host.addEventListener("pointerleave", leave);
   host.addEventListener("wheel", wheel, { passive: false });
   host.addEventListener("dblclick", dbl);
   // (während eine Hand auf dem Hintergrund liegt, beginnt keine Textmarkierung)
   const sel = (e) => id >= 0 && e.preventDefault();
   host.addEventListener("selectstart", sel);
   return () => {
+    endHold();
     host.removeEventListener("pointerdown", down);
     host.removeEventListener("pointermove", move);
     host.removeEventListener("pointerup", up);
     host.removeEventListener("pointercancel", up);
+    host.removeEventListener("pointerleave", leave);
     host.removeEventListener("wheel", wheel);
     host.removeEventListener("dblclick", dbl);
     host.removeEventListener("mousedown", md);
@@ -310,4 +456,4 @@ function bindRoomInput(host, cam, on) {
   };
 }
 
-export { createRoomCam, bindRoomInput, isBackground, pickShot, familyOf, hardCut, heavyDrop, SHOTS, LIM };
+export { createRoomCam, bindRoomInput, isBackground, pickShot, familyOf, hardCut, heavyDrop, SHOTS, LIM, HOLD_MS, WAVE_V, SWEEP_V, WAVE_D0 };
