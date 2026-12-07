@@ -58,6 +58,9 @@ function autoRows({ setPreset, again }) {
 
 // Zeilen kennzeichnen, die Automatik gerade stellt, und merken, wenn der Mensch eine davon selbst anfasst
 const bound = new WeakSet();
+// zusammengelegte Bedienelemente (settings.js, 1.36) tragen alle ihre Schlüssel in data-keys, sonst nur data-key
+const keysOf = (x) => (x.dataset.keys ? x.dataset.keys.split(" ") : [x.dataset.key]);
+const autoKey = (k) => PRESET_KEYS.includes(k) || EXTRA_KEYS.includes(k);
 let liveOff = null;
 function decorate(box, again) {
   if (!bound.has(box)) {
@@ -65,9 +68,10 @@ function decorate(box, again) {
     // in der Fangphase: so steht „angefasst“ schon fest, bevor der Schalter selbst den Dialog neu zeichnet
     const on = (e) => {
       const x = e.target.closest?.("[data-key]");
-      if (!x || !auto.owns(x.dataset.key)) return;
+      const own = x ? keysOf(x).filter((k) => auto.owns(k)) : [];
+      if (!own.length) return;
       if (e.type === "click" && !(x.matches(".m-seg") && e.target.closest("button"))) return;
-      auto.touch(x.dataset.key);
+      for (const k of own) auto.touch(k);
       queueMicrotask(() => box.isConnected && decorate(box, again));
     };
     box.addEventListener("change", on, true);
@@ -90,18 +94,19 @@ function decorate(box, again) {
     pick.title = t("autoPick");
   }
   for (const x of box.querySelectorAll("[data-key]")) {
-    const k = x.dataset.key, row = x.closest(".m-row");
-    if (!row || !(PRESET_KEYS.includes(k) || EXTRA_KEYS.includes(k))) continue;
+    // „Auto“, sobald einer der Schlüssel der Automatik gehört; „Wieder automatisch“ gibt alle zurück
+    const ks = keysOf(x).filter(autoKey), row = x.closest(".m-row");
+    if (!row || !ks.length) continue;
     const head = row.querySelector("b");
     if (!head) continue;
-    if (auto.touched(k)) {
+    if (ks.every((k) => auto.touched(k))) {
       // selbst gestellt: ein kleiner Weg zurück zur Automatik
       const back = el("button", "m-autoback", t("autoBack"));
       back.type = "button";
       back.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        auto.untouch([k]);
+        auto.untouch(ks);
         again();
       };
       head.after(back);

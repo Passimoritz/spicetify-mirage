@@ -3254,6 +3254,18 @@ html.mirage-light .mirage-settings .m-blocked {
   border-color: rgba(29, 26, 43, 0.18);
   background: rgba(29, 26, 43, 0.06);
 }
+/* zusammengelegter Schalter oder Auswahl, deren Teile vorher einzeln gestellt waren (settings.js: multi, choice) */
+.mirage-settings .m-mixed {
+  display: block;
+  margin-top: 4px;
+  color: var(--spice-subtext);
+  font: italic 500 12px / 1.35 var(--m-font);
+}
+/* Schaltknöpfe (settings.js: chips): wie eine Knopfreihe, aber mehrere dürfen an sein – an trägt ein Häkchen */
+.mirage-settings .m-chips button[aria-pressed="true"]::before {
+  content: "✓";
+  margin-inline-end: 6px;
+}
 /* Ziel eines Sprungs leuchtet kurz auf */
 .mirage-settings .is-jump {
   animation: m-jump 1.6s var(--m-ease);

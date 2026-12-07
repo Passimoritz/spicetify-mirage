@@ -276,6 +276,11 @@ function migrateVinyl(c, saved) {
   if (!("coverStyle" in saved) && saved.vinyl === false) c.coverStyle = "cover";
   delete c.vinyl;
 }
+// 1.36: „Party-Rückblick“ und „Party auf anderem Bildschirm“ sind keine Schalter mehr – das Menü „Mehr“ bietet beide
+// immer an. Die Schlüssel bleiben (immersive.js liest sie) und stehen fest auf an, auch nach dem Laden einer Sicherung.
+function migrateMenus(c) {
+  c.partyScreen = c.partyRecap = true;
+}
 function migrateCalm(c, saved) {
   if (!saved.calmPreset128 && "calm" in saved) {
     const base = c.preset === "custom" ? c.presetBase : c.preset;
@@ -336,6 +341,7 @@ try {
   delete cfg.canvasIn;
   migrateCalm(cfg, saved);
   migrateVinyl(cfg, saved);
+  migrateMenus(cfg);
 } catch {}
 // eigene Schemata stehen gleichberechtigt neben den mitgelieferten
 for (const [name, sc] of Object.entries(cfg.customSchemes || {})) if (!BUILT_IN.includes(name)) SCHEMES[name] = sc;
@@ -369,4 +375,4 @@ function buildScheme({ base, accent, deep, light } = {}) {
   };
 }
 
-export { calmNow, motionMq, SCHEMES, BUILT_IN, hexRgb, isHex, validScheme, cleanSchemes, cleanSettings, applyScheme, schemePalette, KEY, DEFAULTS, CALM_PRESET, migrateCalm, migrateVinyl, cfg, save, resetSettings, buildScheme };
+export { calmNow, motionMq, SCHEMES, BUILT_IN, hexRgb, isHex, validScheme, cleanSchemes, cleanSettings, applyScheme, schemePalette, KEY, DEFAULTS, CALM_PRESET, migrateCalm, migrateVinyl, migrateMenus, cfg, save, resetSettings, buildScheme };

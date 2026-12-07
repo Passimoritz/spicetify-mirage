@@ -22,6 +22,8 @@ const SCHEMES = arg("schemes", "Mirage,Pearl").split(",");
 const SIZES = arg("sizes", "1280x800,820x620,2560x1440").split(",").map((s) => s.split("x").map(Number));
 // nur Bilder des sichtbaren Fensters (ohne die langen Bilder aller Gruppen)
 const QUICK = process.argv.includes("--quick");
+// --groups party,viz: nur diese Gruppen je als ganzes Bild (<id>-<gruppe>.png), ohne Messung
+const GROUPS = arg("groups", "").split(",").filter(Boolean);
 const THEME = path.resolve(arg("theme", path.join(REPO, "Mirage", "theme.js")));
 const CSS = path.resolve(arg("css", path.join(REPO, "Mirage", "user.css")));
 const XPUI = arg("xpui", path.join(process.env.APPDATA || "", "Spotify", "Apps", "xpui"));
@@ -176,6 +178,24 @@ app.whenReady().then(async () => {
         await until(`!!document.querySelector(".mirage-settings .m-search")`, wc);
         await wait(900);
         const shot = async (name) => fs.writeFileSync(path.join(OUT, `${id}-${name}.png`), (await wc.capturePage()).toPNG());
+        if (GROUPS.length) {
+          // nur diese Gruppen, jede für sich aufgeklappt und als ganzes Bild (das Fenster so hoch wie der Dialog)
+          for (const g of GROUPS) {
+            const full = await wc.executeJavaScript(`(() => { const box = document.querySelector(".mirage-settings"); box.querySelectorAll("details.m-group").forEach((d) => (d.open = d.dataset.group === ${JSON.stringify(g)}));
+              const c = box.querySelector(".m-scroll"); c.scrollTop = 0; return innerHeight + c.scrollHeight - c.clientHeight; })()`);
+            win.setContentSize(w, Math.min(full + 40, 15000));
+            await wait(700);
+            const r = await wc.executeJavaScript(`(() => { const d = document.querySelector('.mirage-settings details[data-group=${JSON.stringify(g)}]'); if (!d) return null; const r = d.getBoundingClientRect(); return { x: Math.floor(r.x) - 8, y: Math.floor(r.y) - 8, w: Math.ceil(r.width) + 16, h: Math.ceil(r.height) + 16 }; })()`);
+            if (!r) { console.log(id, "keine Gruppe", g); continue; }
+            fs.writeFileSync(path.join(OUT, `${id}-${g}.png`), (await wc.capturePage({ x: r.x, y: r.y, width: r.w, height: Math.min(r.h, 14000) })).toPNG());
+          }
+          // Zahl der Schalter je Gruppe (Schalter, Knopfreihen, Regler) zum Vergleichen vor/nach einem Umbau
+          const n = await wc.executeJavaScript(`Object.fromEntries([...document.querySelectorAll(".mirage-settings details.m-group")].map((d) => [d.dataset.group,
+            [d.querySelectorAll('input[role="switch"]').length, d.querySelectorAll(".m-seg").length, d.querySelectorAll('input[type="range"]').length].join("/")]))`);
+          win.destroy();
+          console.log(id, "Gruppen:", GROUPS.join(), "– Schalter/Knopfreihen/Regler:", JSON.stringify(n));
+          continue;
+        }
         await shot("top");
         // Suche aktiv
         await wc.executeJavaScript(`(() => { const s = document.querySelector(".mirage-settings .m-search"); s.focus(); s.value = ${JSON.stringify(lang === "de" ? "blitz" : "flash")}; s.dispatchEvent(new Event("input")); return 1; })()`);
@@ -187,7 +207,7 @@ app.whenReady().then(async () => {
         await wc.executeJavaScript(`(() => { const c = document.querySelector('.mirage-settings input[data-key="lyrPlayful"]'); if (c && !c.checked) c.click(); document.querySelectorAll(".mirage-settings details.m-group").forEach((d) => (d.open = true)); return 1; })()`);
         await wait(400);
         // mitten in der Party-Gruppe: bleibt die Suche oben stehen?
-        await wc.executeJavaScript(`(() => { document.querySelector('.mirage-settings input[data-key="partyFog"]')?.closest(".m-row").scrollIntoView({ block: "center" }); return 1; })()`);
+        await wc.executeJavaScript(`(() => { document.querySelector('.mirage-settings input[data-key="partyFx"]')?.closest(".m-row").scrollIntoView({ block: "center" }); return 1; })()`);
         await wait(300);
         await shot("scrolled");
         report[id] = await wc.executeJavaScript(AUDIT);

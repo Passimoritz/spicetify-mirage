@@ -41,11 +41,9 @@ for (const l of LANGS) {
 // ---- Hinweise auf Knöpfe, die heute Zeilen im Menü „Mehr“ sind (Party-Modus)
 for (const l of LANGS) {
   const more = tr(l, "pmTitle");
-  for (const k of ["partyScreenHint", "partyRecapHint", "canvasHint"]) assert.ok(tr(l, k).includes(more), `${l}.${k} verweist auf „${more}“`);
+  // (1.36: „Party-Rückblick“ und „Party auf anderem Bildschirm“ sind keine Schalter mehr – immer im Menü „Mehr“)
+  for (const k of ["canvasHint"]) assert.ok(tr(l, k).includes(more), `${l}.${k} verweist auf „${more}“`);
 }
-assert.ok(!/shows a button|a button appears/i.test(I18N.en.partyScreenHint + I18N.en.partyRecapHint), "kein „Knopf erscheint“ mehr");
-// Schalter heißt wie die Zeile im Menü
-for (const l of LANGS) assert.strictEqual(tr(l, "partyScreen"), tr(l, "toScreen"), `${l}: partyScreen = toScreen`);
 
 // ---- ein Begriff je Sache
 for (const l of LANGS) {
@@ -61,6 +59,18 @@ const body = st.slice(st.indexOf("function render(box)"), st.indexOf("// Fokus i
 const keys = [...body.matchAll(/\b(?:toggle|range|rangeZero)\("(\w+)"/g)].map((m) => m[1]);
 // wishRules() baut drei Regler/Schalter außerhalb von render()
 keys.push(...[...st.slice(st.indexOf("function wishRules()"), st.indexOf("function remoteButton()")).matchAll(/\b(?:toggle|range|rangeZero)\("(\w+)"/g)].map((m) => m[1]));
+// 1.36: zusammengelegte Bedienelemente (multi, choice, chips) schreiben eine Liste von Schlüsseln
+const merged = [...body.matchAll(/\b(multi|choice|chips)\("(\w+)", \[([^\]]*)\]/g)];
+for (const [, fn, label, list] of merged) {
+  const ks = [...list.matchAll(/"(\w+)"/g)].map((m) => m[1]);
+  assert.ok(ks.length >= 2, `${fn}(${label}) mit mehreren Schlüsseln`);
+  keys.push(...ks);
+  for (const l of LANGS) assert.ok(tr(l, fn === "chips" ? ks[0] : label) && tr(l, label), `${l}.${label}`);
+}
+assert.ok(merged.length >= 9, "zusammengelegte Bedienelemente gefunden: " + merged.length);
+// zusammengelegt: die alten Einzelschalter stehen nicht mehr daneben (jeder Schlüssel genau einmal, siehe dup)
+for (const k of ["partyScreen", "partyRecap"]) assert.ok(!keys.includes(k), k + " ist kein Schalter mehr");
+assert.ok(/c\.partyScreen = c\.partyRecap = true/.test(read("config.js")), "partyScreen/partyRecap fest an (migrateMenus)");
 const dup = keys.filter((k, i) => keys.indexOf(k) !== i);
 assert.deepStrictEqual(dup, [], "doppelt im Dialog: " + dup.join(", "));
 assert.ok(!keys.includes("calm"), "„Ruhig“ gibt es nur als Preset, nicht als eigenen Schalter");
@@ -135,7 +145,7 @@ assert.ok(/calm: false,/.test(cfgSrc.slice(cfgSrc.indexOf("const DEFAULTS = {"))
   const { DEFAULTS } = load("config.js");
   // jede Unter-Einstellung hängt an einem Schalter, den es gibt (sonst wäre sie immer gesperrt)
   const subs = [...st.matchAll(/\bsub\(\s*"(\w+)"/g)].map((m) => m[1]);
-  assert.deepStrictEqual([...subs].sort(), ["canvas", "glass", "lyrPlayful", "party3d", "partyInstruments", "partyLive", "partyWishes"], "Unter-Einstellungen: " + subs.join());
+  assert.deepStrictEqual([...subs].sort(), ["canvas", "glass", "lyrPlayful", "overlay", "party3d", "partyCrowd", "partyLive", "partyWishes"], "Unter-Einstellungen: " + subs.join());
   for (const k of subs) {
     assert.strictEqual(typeof DEFAULTS[k], "boolean", `Unter-Einstellung unter „${k}“: ein Schalter in DEFAULTS`);
     assert.ok(keys.includes(k), `${k} ist selbst ein Schalter im Dialog`);

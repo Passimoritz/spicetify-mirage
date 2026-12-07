@@ -2297,26 +2297,30 @@ async function settingsDeps() {
   const before = await stored();
   await T.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`);
   await until(() => T.js(`!!document.querySelector(".mirage-settings .m-search")`), 2000, "abhängig: Einstellungen gehen auf");
-  const row = (k) => T.js(`(() => { const i = document.querySelector('.mirage-settings input[data-key="${k}"]'), r = i?.closest(".m-row");
-    return i && { disabled: i.disabled, blocked: r.classList.contains("is-blocked"), why: r.querySelector(".m-blocked")?.textContent || "" }; })()`);
+  // Schalter (input) oder zusammengelegte Auswahl (Knopfreihe mit data-key, z. B. „Blitze“ = partyFlash + Strobe + Blitzlichtgewitter)
+  const row = (k) => T.js(`(() => { const i = document.querySelector('.mirage-settings [data-key="${k}"]'), r = i?.closest(".m-row");
+    const dis = i && (i.matches("input") ? i.disabled : [...i.querySelectorAll("button")].every((b) => b.disabled));
+    return i && { disabled: dis, blocked: r.classList.contains("is-blocked"), why: r.querySelector(".m-blocked")?.textContent || "" }; })()`);
   const click = (sel) => T.js(`(() => { const x = document.querySelector(${JSON.stringify(".mirage-settings " + sel)}); x?.click(); return !!x; })()`);
   ok((await T.js(`[...document.querySelectorAll(".mirage-settings details.m-group")].map((d) => d.dataset.group).join()`)).startsWith("perf,comfort,"), "abhängig: Aussehen & Leistung und Sicherheit & Komfort zuerst");
   if (before.noFlash) {
     await click('input[data-key="noFlash"]');
     await until(async () => !(await stored()).noFlash, 2000, "abhängig: Blitze erst erlaubt");
   }
-  let r = await row("partyStrobe");
-  ok(r && !r.disabled && !r.blocked, "abhängig: ohne „Keine Blitze“ ist das Stroboskop frei: " + JSON.stringify(r));
+  // 1.36: Blitz, Stroboskop und Blitzlichtgewitter sind eine Auswahl „Blitze“ (data-key = partyFlash)
+  let r = await row("partyFlash");
+  ok(r && !r.disabled && !r.blocked, "abhängig: ohne „Keine Blitze“ ist „Blitze“ frei: " + JSON.stringify(r));
   await click('input[data-key="noFlash"]');
-  r = await until(async () => { const x = await row("partyStrobe"); return x?.blocked && x; }, 2000, "abhängig: Stroboskop ausgegraut");
+  r = await until(async () => { const x = await row("partyFlash"); return x?.blocked && x; }, 2000, "abhängig: „Blitze“ ausgegraut");
   ok(r.disabled && r.why.length > 3, "abhängig: gesperrt mit Hinweis: " + JSON.stringify(r));
-  for (const k of ["partyFlash", "partyFlashStorm"]) ok((await row(k)).blocked, "abhängig: auch " + k);
-  ok(!(await row("partyLasers")).blocked, "abhängig: Laser bleiben frei");
-  await click('.m-row:has(input[data-key="partyStrobe"]) .m-blocked');
+  // Bühnenlicht (Moving Heads, Spots, Laser) hängt nicht an „Keine Blitze“; „Drama am Drop“ nur zum Teil – bleibt frei
+  ok(!(await row("partyRig")).blocked, "abhängig: Bühnenlicht bleibt frei");
+  ok(!(await row("partyDirector")).blocked, "abhängig: Drama am Drop (nur ein Teil gesperrt) bleibt frei");
+  await click('.m-row:has([data-key="partyFlash"]) .m-blocked');
   const j = await until(() => T.js(`(() => { const a = document.activeElement; return a?.dataset?.key === "noFlash" && a.closest(".m-row").classList.contains("is-jump"); })()`), 2000, "abhängig: Hinweis springt zu „Keine Blitze“");
   ok(j, "abhängig: Fokus auf „Keine Blitze“");
   await click('input[data-key="noFlash"]');
-  await until(async () => !(await row("partyStrobe")).blocked, 2000, "abhängig: wieder frei");
+  await until(async () => !(await row("partyFlash")).blocked, 2000, "abhängig: wieder frei");
   // Ruhig als Schalter = Preset „Ruhig“
   const from = before.preset && before.preset !== "custom" && before.preset !== "calm" ? before.preset : "balanced";
   if ((await stored()).preset !== from) {
@@ -2332,6 +2336,89 @@ async function settingsDeps() {
   if (before.noFlash) await click('input[data-key="noFlash"]');
   if ((before.preset || "balanced") !== from) await click(`.m-presets [data-preset="${before.preset || "balanced"}"]`);
   await T.js(`document.querySelector(".mirage-settings")?.remove(); 1`);
+}
+// 1.36: zusammengelegte Bedienelemente (settings.js: multi, choice, chips) schreiben mehrere bestehende Schlüssel.
+// Gemischter Stand (aus einer Sicherung) bleibt beim Zeichnen erhalten und wird erst beim Klick vereinheitlicht;
+// „Keine Blitze“ sperrt „Blitze“ (alle drei Schlüssel), die Automatik-Marke hängt weiter an ihren Schlüsseln
+async function settingsMerged() {
+  const stored = () => T.js(`JSON.parse(localStorage.getItem("mirage:settings") || "{}")`);
+  const KEYS = ["partyRig", "partyLasers", "partyMelody", "partyFlash", "partyStrobe", "partyFlashStorm", "partyFraming", "partyZoom", "partyInstruments", "instrSound", "vizSpin", "noFlash"];
+  const before = await stored();
+  const open = async () => {
+    await T.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`);
+    await until(() => T.js(`!!document.querySelector(".mirage-settings .m-search")`), 2000, "zusammen: Einstellungen gehen auf");
+  };
+  // Sicherung einlesen wie von Hand (Code ins Feld unter „Teilen, sichern & Hilfe“, dann „Einstellungen laden“)
+  const load = (obj) => T.js(`(() => { const i = document.querySelector('.mirage-settings details[data-group="more"] input.m-text');
+    i.value = "MIRAGE-SETTINGS:" + btoa(unescape(encodeURIComponent(JSON.stringify(${JSON.stringify(obj)})))); i.previousElementSibling.children[1].click(); return 1; })()`);
+  const q = (sel, fn) => T.js(`(() => { const x = document.querySelector(${JSON.stringify(".mirage-settings " + sel)}); return x ? (${fn})(x) : null; })()`);
+  const click = (sel) => q(sel, "(x) => (x.click(), true)");
+  const pressed = (k) => q(`[data-key="${k}"]`, `(s) => [...s.querySelectorAll("button")].map((b) => b.getAttribute("aria-pressed") === "true" ? 1 : 0).join("")`);
+  const has = (cfg, want) => Object.entries(want).every(([k, v]) => cfg[k] === v);
+  try {
+    await open();
+    // gemischter Stand aus einer älteren Sicherung, dazu ein abgeschalteter Menü-Eintrag, den es als Schalter nicht mehr gibt
+    await load({ partyRig: true, partyLasers: false, partyMelody: true, partyFlash: true, partyStrobe: true, partyFlashStorm: false, partyFraming: true, partyZoom: false, noFlash: false, partyScreen: false, partyRecap: false });
+    await until(async () => (await stored()).partyLasers === false, 2000, "zusammen: Sicherung geladen");
+    await open();
+    let s = await stored();
+    ok(s.partyScreen === true && s.partyRecap === true, "zusammen: Bildschirm und Rückblick bleiben im Menü „Mehr“ (fest an)");
+    ok(!(await T.js(`!!document.querySelector('.mirage-settings [data-key="partyScreen"], .mirage-settings [data-key="partyRecap"], .mirage-settings [data-key="instrSound"]')`)), "zusammen: alte Einzelschalter sind weg");
+    const lights = 'input[data-key="partyRig"]';
+    let st = await q(lights, `(i) => ({ on: i.checked, keys: i.dataset.keys, mixed: !!i.closest(".m-row").querySelector(".m-mixed") })`);
+    ok(st && st.on && st.mixed && st.keys === "partyRig partyLasers partyMelody", "zusammen: Bühnenlicht gemischt = an mit Hinweis: " + JSON.stringify(st));
+    ok(has(await stored(), { partyLasers: false }), "zusammen: Zeichnen ändert nichts am gemischten Stand");
+    ok((await pressed("partyFlash")) === "000" && (await q('[data-key="partyFlash"]', `(s) => !!s.closest(".m-row").querySelector(".m-mixed")`)), "zusammen: „Blitze“ ohne passende Wahl: keine gedrückt, mit Hinweis");
+    // erster Klick auf gemischt: alles an
+    await click(lights);
+    await until(async () => has(await stored(), { partyRig: true, partyLasers: true, partyMelody: true }), 2000, "zusammen: erster Klick schaltet alle drei an");
+    ok(await q(lights, `(i) => i.checked && !i.closest(".m-row").querySelector(".m-mixed")`), "zusammen: danach an ohne Hinweis");
+    await click(lights);
+    await until(async () => has(await stored(), { partyRig: false, partyLasers: false, partyMelody: false }), 2000, "zusammen: zweiter Klick schaltet alle drei aus");
+    await click(lights);
+    await until(async () => has(await stored(), { partyRig: true, partyLasers: true, partyMelody: true }), 2000, "zusammen: wieder an");
+    // Auswahl „Blitze“: Aus · Sanft · Voll
+    const FL = { 0: [false, false, false], 1: [true, false, false], 2: [true, true, true] };
+    for (const i of [1, 0, 2]) {
+      await click(`[data-key="partyFlash"] button:nth-child(${i + 1})`);
+      const [a, b, c] = FL[i];
+      await until(async () => has(await stored(), { partyFlash: a, partyStrobe: b, partyFlashStorm: c }), 2000, "zusammen: Blitze Wahl " + i);
+      ok((await pressed("partyFlash")) === ["100", "010", "001"][i], "zusammen: Blitze Wahl " + i + " gedrückt");
+    }
+    // Kamera: Still · Ruhig · Lebhaft
+    await click('[data-key="partyFraming"] button:nth-child(3)');
+    await until(async () => has(await stored(), { partyFraming: true, partyZoom: true }), 2000, "zusammen: Kamera lebhaft");
+    await click('[data-key="partyFraming"] button:nth-child(1)');
+    await until(async () => has(await stored(), { partyFraming: false, partyZoom: false }), 2000, "zusammen: Kamera still");
+    // Instrumente: ein Schalter für Erkennung und Klang-Raten (der erste Schlüssel zeigt den Stand)
+    const inst = await q('input[data-key="partyInstruments"]', "(i) => i.checked");
+    await click('input[data-key="partyInstruments"]');
+    await until(async () => has(await stored(), { partyInstruments: !inst, instrSound: !inst }), 2000, "zusammen: Instrumente schreibt beide");
+    // Visualizer-Effekte: jeder Knopf sein eigener Schlüssel
+    const spin = !!(await stored()).vizSpin;
+    await click('.m-chips [data-key="vizSpin"]');
+    await until(async () => (await stored()).vizSpin === !spin, 2000, "zusammen: Knopf „Langsame Drehung“ schreibt vizSpin");
+    ok((await q('.m-chips [data-key="vizSpin"]', `(b) => b.getAttribute("aria-pressed")`)) === String(!spin), "zusammen: Knopf zeigt seinen Stand");
+    ok(!!(await stored()).vizGlow === ((await q('.m-chips [data-key="vizGlow"]', `(b) => b.getAttribute("aria-pressed")`)) === "true"), "zusammen: andere Knöpfe unberührt");
+    // gesperrt nur, wenn alle Schlüssel gesperrt sind
+    await click('input[data-key="noFlash"]');
+    await until(() => q('[data-key="partyFlash"]', `(s) => s.closest(".m-row").classList.contains("is-blocked") && [...s.querySelectorAll("button")].every((b) => b.disabled)`), 2000, "zusammen: „Keine Blitze“ sperrt „Blitze“");
+    ok(!(await q('input[data-key="partyDirector"]', `(i) => i.disabled`)), "zusammen: „Drama am Drop“ (nur ein Teil gesperrt) bleibt frei");
+    await click('input[data-key="noFlash"]');
+    await until(() => q('[data-key="partyFlash"]', `(s) => !s.closest(".m-row").classList.contains("is-blocked")`), 2000, "zusammen: wieder frei");
+    // Automatik: die Marke hängt weiter an ihren Schlüsseln (Canvas), die zusammengelegten Party-Schalter stellt sie nicht
+    const pre = (await stored()).preset;
+    if (pre !== "auto") await click("input[data-auto]");
+    await until(() => q('input[data-key="canvas"]', `(i) => !!i.closest(".m-row").querySelector(".m-auto-tag")`), 4000, "zusammen: Auto-Marke an Canvas");
+    ok(!(await T.js(`!!document.querySelector('.mirage-settings [data-keys] ~ * .m-auto-tag, .mirage-settings .m-row:has([data-keys]) .m-auto-tag')`)), "zusammen: keine Auto-Marke an zusammengelegten Party-Schaltern");
+    if (pre !== "auto") await click(`.m-presets [data-preset="${pre && pre !== "custom" ? pre : "balanced"}"]`);
+  } finally {
+    // alter Stand der berührten Schlüssel
+    await open();
+    await load(Object.fromEntries(KEYS.map((k) => [k, k in before ? before[k] : k === "partyZoom" || k === "instrSound" || k === "vizSpin" || k === "noFlash" ? false : true])));
+    await wait(300);
+    await T.js(`document.querySelector(".mirage-settings")?.remove(); 1`);
+  }
 }
 async function settingsSearch() {
   await T.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`);
@@ -3226,7 +3313,7 @@ CASES.push(["perf-menu", perfMenu]);
 CASES.push(["idle-hidden", idleHidden]);
 CASES.push(["soak-lite", soakLite]);
 CASES.push(["photo-wall", photoWall]);
-CASES.push(["settings-search", settingsSearch], ["settings-deps", settingsDeps], ["settings-layout", settingsLayout], ["coach-once", coachOnce]);
+CASES.push(["settings-search", settingsSearch], ["settings-deps", settingsDeps], ["settings-merged", settingsMerged], ["settings-layout", settingsLayout], ["coach-once", coachOnce]);
 
 // Notiz nach einem Spotify-Update (src/updnote.js): nie bei der ersten Installation, genau einmal nach einem
 // Versionswechsel, beim nächsten Start mit derselben Version nicht mehr; fehlt etwas, sagt sie was. Eigenes,

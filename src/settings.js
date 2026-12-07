@@ -1,6 +1,6 @@
 import { S, root, VERSION } from "./core.js";
 import { t, I18N, LANG } from "./i18n.js";
-import { SCHEMES, BUILT_IN, DEFAULTS, applyScheme, cfg, save, resetSettings, buildScheme, migrateCalm, migrateVinyl, isHex, cleanSettings } from "./config.js";
+import { SCHEMES, BUILT_IN, DEFAULTS, applyScheme, cfg, save, resetSettings, buildScheme, migrateCalm, migrateVinyl, migrateMenus, isHex, cleanSettings } from "./config.js";
 import { current } from "./color.js";
 import { beat } from "./audio.js";
 import { dust } from "./dust.js";
@@ -159,47 +159,108 @@ function jumpTo(box, target) {
   row.classList.add("is-jump");
   setTimeout(() => row.classList.remove("is-jump"), 1600);
 }
+// still abgeschaltet von einer anderen Einstellung (settingsdeps.js): ausgegraut, der Hinweis springt zur Ursache
+function blockNote(row, txt, dep, ctls) {
+  row.classList.add("is-blocked");
+  const why = el("button", "m-blocked", t("offBy").replace("{s}", t(dep.label)));
+  why.type = "button";
+  why.title = t("offByGo");
+  why.id = "m-ob-" + ++blockN;
+  for (const c of ctls) {
+    c.disabled = true;
+    c.setAttribute("aria-describedby", why.id);
+  }
+  why.onclick = (e) => {
+    e.preventDefault();
+    jumpTo(row.closest(".mirage-settings"), dep.jump);
+  };
+  txt.append(why);
+}
+// 1.36: zusammengelegte Bedienelemente schreiben mehrere Schlüssel zugleich (die Schlüssel und der Code, der sie
+// liest, bleiben, wie sie sind). Gesperrt ist so ein Element nur, wenn alle seine Schlüssel gesperrt sind.
+const blockedAll = (keys) => (keys.every((k) => blockedBy(k, cfg)) ? blockedBy(keys[0], cfg) : null);
+// data-key = erster Schlüssel (Sprungziele, Suche, Fokus nach dem Neuaufbau), data-keys = alle
+// („Bereich zurücksetzen“ und die Automatik-Marken in autoui.js lesen beide)
+const keyedAll = (keys, x) => (keyed(keys[0], x), keys.length > 1 && (x.dataset.keys = keys.join(" ")), x);
 function toggle(key, after) {
+  return switchRow(key, [key], after);
+}
+// Ein Schalter für mehrere Schlüssel (Bühnenlicht = Moving Heads + Spots + Melodie-Laser). An, wenn alle an sind.
+// Gemischt (einzeln gestellt, z. B. in einer älteren Version): steht auf „an“ mit dem Hinweis „Teilweise an“, und der
+// erste Klick schaltet alle an – beim Zeichnen ändert sich nichts. lead: nur der erste Schlüssel zeigt den Zustand,
+// die übrigen folgen ihm beim Klick (Instrumente: „am Klang erkennen“ war ab Werk aus).
+function multi(label, keys, after, lead) {
+  const on = keys.filter((k) => cfg[k]).length;
+  const mixed = !lead && on > 0 && on < keys.length;
+  return switchRow(label, keys, after, lead ? !!cfg[keys[0]] : on > 0, mixed);
+}
+function switchRow(label, keys, after, checked = !!cfg[keys[0]], mixed = false) {
   const row = el("label", "m-row");
   const txt = el("span");
-  const b = el("b", "", t(key));
-  if (COSTLY.has(key)) b.append(" ", bolt());
+  const b = el("b", "", t(label));
+  if (COSTLY.has(label)) b.append(" ", bolt());
   // 1.35: noch in Arbeit – kleine Pille „Beta“ (wird mitgelesen und von der Suche gefunden)
-  if (BETA.has(key)) b.append(" ", el("span", "m-beta", t("betaTag")));
+  if (BETA.has(label)) b.append(" ", el("span", "m-beta", t("betaTag")));
   txt.append(b);
-  const hint = t(key + "Hint");
-  if (hint !== key + "Hint") txt.append(hintEl(hint));
+  const hint = t(label + "Hint");
+  if (hint !== label + "Hint") txt.append(hintEl(hint));
+  if (mixed) txt.append(el("small", "m-mixed", t("mergedMixed")));
   const cb = el("input");
   cb.type = "checkbox";
   // sieht aus wie ein Schalter – Screenreader sagen dann „Schalter, an/aus“ statt „Kontrollkästchen“
   cb.setAttribute("role", "switch");
-  cb.dataset.key = key;
-  cb.checked = !!cfg[key];
-  // still abgeschaltet von einer anderen Einstellung (settingsdeps.js): ausgegraut, der Hinweis springt zur Ursache
-  const dep = blockedBy(key, cfg);
-  if (dep) {
-    row.classList.add("is-blocked");
-    cb.disabled = true;
-    const why = el("button", "m-blocked", t("offBy").replace("{s}", t(dep.label)));
-    why.type = "button";
-    why.title = t("offByGo");
-    why.id = "m-ob-" + ++blockN;
-    cb.setAttribute("aria-describedby", why.id);
-    why.onclick = (e) => {
-      e.preventDefault();
-      jumpTo(row.closest(".mirage-settings"), dep.jump);
-    };
-    txt.append(why);
-  }
+  keyedAll(keys, cb);
+  cb.checked = checked;
+  const dep = blockedAll(keys);
+  if (dep) blockNote(row, txt, dep, [cb]);
   cb.onchange = () => {
-    cfg[key] = cb.checked;
-    if (PRESET_KEYS.includes(key)) detectPreset();
+    const v = mixed || cb.checked;
+    for (const k of keys) cfg[k] = v;
+    if (keys.some((k) => PRESET_KEYS.includes(k))) detectPreset();
     save();
     after ? after() : applySettings();
     render.again?.();
   };
   row.append(txt, cb);
   return row;
+}
+// Auswahl, die mehrere Schlüssel auf einmal stellt: opts = [[Name, [Wert je Schlüssel]], …]. Passt der jetzige Stand
+// zu keiner Wahl (einzeln gestellt), ist keine gedrückt und ein Hinweis sagt es – erst eine Wahl schreibt etwas.
+function choice(label, keys, opts, after) {
+  const cur = opts.find(([, vals]) => vals.every((v, i) => !!cfg[keys[i]] === v));
+  const s = seg(opts.map(([k]) => [k, t(label + "_" + k)]), cur?.[0], (k) => {
+    const vals = opts.find(([n]) => n === k)[1];
+    keys.forEach((key, i) => (cfg[key] = vals[i]));
+    save();
+    after?.();
+    render.again?.();
+  });
+  keyedAll(keys, s);
+  const f = field(t(label), t(label + "Hint"), s);
+  const h = f.querySelector(".m-schemes-head");
+  if (!cur) h.append(el("small", "m-mixed", t("mergedMixedPick")));
+  const dep = blockedAll(keys);
+  if (dep) blockNote(f, h, dep, [...s.querySelectorAll("button")]);
+  return f;
+}
+// Eine Zeile mit kleinen Schaltknöpfen nebeneinander (Visualizer-Effekte): jeder Knopf schaltet seinen eigenen
+// Schlüssel (aria-pressed), mehrere dürfen an sein. Aussehen wie die Knopfreihen (seg).
+function chips(label, keys) {
+  const s = el("div", "m-seg m-chips");
+  s.setAttribute("role", "group");
+  for (const k of keys) {
+    const b = keyed(k, el("button", "", t(k)));
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(!!cfg[k]));
+    b.disabled = !!blockedBy(k, cfg);
+    b.onclick = () => {
+      cfg[k] = !cfg[k];
+      b.setAttribute("aria-pressed", String(cfg[k]));
+      save();
+    };
+    s.append(b);
+  }
+  return field(t(label), t(label + "Hint"), s);
 }
 // Regler: Füllung in der Akzentfarbe, Wert mit Einheit, Striche bei wenigen Stufen, Marke beim Standardwert,
 // darunter in Klartext, was er kostet. Beim Ziehen ändert sich nur der Regler selbst (eine Variable am Element);
@@ -552,7 +613,8 @@ function sectionReset(d, extra, after) {
   row.append(button(t("resetSection"), () => {
     const title = d.querySelector("summary").textContent;
     if (!confirm(t("resetSectionConfirm").replace("{s}", title))) return;
-    const keys = [...new Set([...[...d.querySelectorAll("[data-key]")].map((x) => x.dataset.key), ...(extra || [])])];
+    // zusammengelegte Schalter und Auswahlen tragen alle ihre Schlüssel in data-keys
+    const keys = [...new Set([...[...d.querySelectorAll("[data-key]")].flatMap((x) => [x.dataset.key, ...(x.dataset.keys || "").split(" ").filter(Boolean)]), ...(extra || [])])];
     // 1.35: zurückgesetzte Werte gehören wieder der Automatik (falls sie an ist)
     auto.untouch(keys);
     for (const k of keys) if (k in DEFAULTS) cfg[k] = DEFAULTS[k];
@@ -1023,10 +1085,8 @@ function render(box) {
       range("vizBars", 48, 180, 12, ""),
       range("vizHeight", 50, 200, 10, " %"),
       range("vizSmooth", 1, 10, 1, ""),
-      toggle("vizGlow", () => {}),
-      toggle("vizRings", () => {}),
-      toggle("vizMirror", () => {}),
-      toggle("vizSpin", () => {}),
+      // 1.36: vier Schalter ohne Hinweis als eine Zeile mit Schaltknöpfen (jeder Knopf sein eigener Schlüssel)
+      chips("vizFx", ["vizGlow", "vizRings", "vizMirror", "vizSpin"]),
       toggle("mixInstruments", () => {})
     ), ["vizStyle"], () => immersive.refresh()
   ));
@@ -1061,23 +1121,18 @@ function render(box) {
         cfg.party3dCam = k;
         save();
       }))),
+      // 1.36: verwandte Schalter zusammengelegt (multi/choice schreiben mehrere Schlüssel, der Party-Code liest weiter
+      // jeden einzeln). „Keine Blitze“ sperrt „Blitze“ ganz (alle drei Schlüssel hängen daran, settingsdeps.js).
       subhead(t("ps_light")),
-      toggle("partyRig", () => {}),
-      toggle("partyInstruments", () => {}),
-      // am Klang erkennen ergänzt die Instrument-Erkennung: nur mit ihr
-      sub("partyInstruments", toggle("instrSound", () => {})),
-      toggle("partyFlash", () => {}),
-      toggle("partyLasers", () => {}),
-      toggle("partyMelody", () => {}),
-      toggle("partyFx", () => {}),
-      toggle("partyStrobe", () => {}),
-      toggle("partyZoom", () => {}),
-      toggle("partyFraming", () => {}),
-      toggle("partyBlend", () => {}),
+      multi("mgLights", ["partyRig", "partyLasers", "partyMelody"], () => {}),
+      choice("mgFlash", ["partyFlash", "partyStrobe", "partyFlashStorm"], [["off", [false, false, false]], ["soft", [true, false, false]], ["full", [true, true, true]]]),
+      multi("partyFx", ["partyFx", "partyFog", "partyDrones"], () => {}),
+      choice("mgCam", ["partyFraming", "partyZoom"], [["still", [false, false]], ["calm", [true, false]], ["lively", [true, true]]]),
+      multi("mgBlend", ["partyBlend", "partyDJ"], () => {}),
+      // am Klang erkennen (instrSound) gehört zur Instrument-Erkennung: ein Schalter für beide
+      multi("partyInstruments", ["partyInstruments", "instrSound"], () => {}, true),
       subhead(t("ps_moments")),
-      toggle("partyDirector", () => {}),
-      toggle("partySlowmo", () => {}),
-      toggle("partyDJ", () => {}),
+      multi("mgDrama", ["partyDirector", "partySlowmo", "partyShatter"], () => {}),
       toggle("partyHype", () => immersive.reloadLyrics()),
       toggle("partyWords", () => immersive.reloadLyrics()),
       toggle("partyUnsynced", () => immersive.reloadLyrics()),
@@ -1089,15 +1144,10 @@ function render(box) {
       adultRow(() => (immersive.reloadLyrics(), render.again?.())),
       // eigene Wörter (adultownui.js): gesperrt, solange der Modus aus ist
       adultOwnRow(() => immersive.reloadLyrics()),
-      toggle("partyHandsUp", () => {}),
-      toggle("partyFlashStorm", () => {}),
-      toggle("partyFog", () => {}),
-      toggle("partyDrones", () => {}),
-      toggle("partyShatter", () => {}),
       subhead(t("ps_crowd")),
       toggle("partyCrowd", () => {}),
-      toggle("partyJamLight", () => {}),
-      toggle("partyJam", () => {}),
+      sub("partyCrowd", toggle("partyHandsUp", () => {})),
+      multi("mgJam", ["partyJamLight", "partyJam"], () => {}),
       subhead(t("ps_extras")),
       toggle("partyLive", () => cfg.partyLive && live.prepare()),
       // alles, was über die Handys läuft (Wünsche, Reaktionen, Fotos, Lichtwelle), gibt es nur mit dem Live-Link
@@ -1114,10 +1164,9 @@ function render(box) {
           save();
         }))
       ),
-      toggle("partyRecap", () => immersive.refresh()),
+      // „Party-Rückblick“ und „Party auf anderem Bildschirm“ sind keine Schalter mehr: das Menü „Mehr“ bietet sie
+      // immer an (config.js setzt beide fest auf an); das Kantenlicht steht jetzt unter „Overlay“
       subhead(t("ps_screen")),
-      toggle("partyScreen", () => immersive.refresh()),
-      toggle("partyEdge", () => {}),
       toggle("partyIdle", () => {})
     ), ["partyStyle", "partyLevel", "partyVenue"], () => (immersive.reloadLyrics(), immersive.refresh(), window.dispatchEvent(new Event("mirage:wishes")))
   ));
@@ -1196,7 +1245,8 @@ function render(box) {
   kids.push(group("library", t("g_library"), false, toggle("libBpm", () => bpm.refresh()), el("small", "m-note", t("libDupNote"))));
   const ovBox = el("div", "m-row m-field");
   ovBox.append(ovState, ovRow);
-  kids.push(group("overlay", t("g_overlay"), false, toggle("overlay"), ovBox));
+  // Kantenlicht der Party braucht die Overlay-App: eingerückt unter ihrem Schalter (vorher in der Party-Gruppe)
+  kids.push(group("overlay", t("g_overlay"), false, toggle("overlay"), sub("overlay", toggle("partyEdge", () => {})), ovBox));
   // ---- System: was Mirage aus dem Netz holt und wie es sich selbst repariert
   kids.push(sectionReset(
     group(
@@ -1231,7 +1281,8 @@ function render(box) {
       if (!d) return notify(t("badCode"), true);
       Object.assign(cfg, d);
       migrateCalm(cfg, d);
-        migrateVinyl(cfg, d);
+      migrateVinyl(cfg, d);
+      migrateMenus(cfg);
       for (const [n, sc] of Object.entries(cfg.customSchemes || {})) if (!BUILT_IN.includes(n)) SCHEMES[n] = sc;
       save();
       refreshColors();
@@ -1260,6 +1311,7 @@ function render(box) {
         Object.assign(cfg, d);
         migrateCalm(cfg, d);
         migrateVinyl(cfg, d);
+        migrateMenus(cfg);
         for (const [n, sc] of Object.entries(cfg.customSchemes || {})) if (!BUILT_IN.includes(n)) SCHEMES[n] = sc;
         save();
         refreshColors();
