@@ -165,7 +165,7 @@ function markSidebar(top) {
 // Klassen-Liste nicht kennt – die CSS-Regel greift dann nie und die Titel laufen sichtbar durch.
 // Darum am Aufbau erkennen: das sticky-Element um die erste Kopfzeile der Liste. Ein data-Attribut
 // statt Klasse, weil React className bei jedem Neuzeichnen überschreibt.
-let stickyEl = null, stickyQueued = false, stickySettle = 0;
+let stickyEl = null, stickyQueued = false, stickySettle = 0, stickyAt = 0;
 function findSticky() {
   const row = document.querySelector(`:is(${SEL.mainView}) [role="grid"] [role="row"][aria-rowindex="1"]`);
   for (let e = row; e && e !== document.body; e = e.parentElement) {
@@ -194,7 +194,11 @@ document.addEventListener(
     // nach dem letzten Scrollen noch einmal nachmessen – beim schnellen Hochscrollen ist das letzte Bild manchmal zu früh
     clearTimeout(stickySettle);
     stickySettle = setTimeout(markSticky, 160);
-    if (stickyQueued) return;
+    // höchstens alle 120 ms messen statt nach jedem Bild (getBoundingClientRect nach Spotifys Listenumbau kostete beim
+    // Scrollen spürbar); das Nachmessen oben fängt den Endstand
+    const now = performance.now();
+    if (stickyQueued || now - stickyAt < 120) return;
+    stickyAt = now;
     stickyQueued = true;
     // erst NACH dem Bild messen (rAF → Aufgabe danach): im rAF selbst war das Layout nach Spotifys Umbau der Liste
     // noch offen, getBoundingClientRect erzwang es vorzeitig (beim Scrollen der größte Einzelposten des Themes)

@@ -201,6 +201,28 @@ body {
 /* ==========================================================================
    KARTEN: Glas, Lichtkegel unter dem Mauszeiger, 3D-Neigung
    ========================================================================== */
+/* nicht vererbt: cards.js setzt sie bei jeder Mausbewegung – vererbt hätte das jedes Mal Bild, Titel und Knöpfe der
+   Karte neu berechnen lassen; ::before/::after holen sich --mx/--my ausdrücklich (inherit) */
+@property --mx {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+@property --my {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+@property --rx {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --ry {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
 .main-card-card,
 [data-encore-id="card"] {
   --mx: 50%;
@@ -226,6 +248,8 @@ body {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  --mx: inherit;
+  --my: inherit;
   background: radial-gradient(260px circle at var(--mx) var(--my), rgba(var(--m-c-rgb), 0.22), transparent 60%);
   opacity: 0;
   transition: opacity 0.35s var(--m-ease);
@@ -241,6 +265,8 @@ body {
   border-radius: inherit;
   padding: 1px;
   pointer-events: none;
+  --mx: inherit;
+  --my: inherit;
   background: radial-gradient(180px circle at var(--mx) var(--my), rgba(var(--m-a-rgb), 0.95), transparent 70%);
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
