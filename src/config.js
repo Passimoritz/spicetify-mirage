@@ -62,7 +62,11 @@ const CALM_PRESET = { glass: false, particles: false, grain: true, beat: false, 
 const DEFAULTS = {
   dynamic: schemeIsDynamic,
   particles: true,
-  vinyl: true,
+  // Cover als Scheibe (disc.js): "cover" (das Bild) · "cd" · "vinyl" – das kleine Cover der Wiedergabeleiste dreht sich
+  // beim Abspielen, mit coverImmersive auch das große im Immersiv-Modus; die Farben kommen weiter vom Bild.
+  // (bis 1.35 der Schalter „vinyl“: an = "vinyl", aus = "cover" – migrateVinyl)
+  coverStyle: "vinyl",
+  coverImmersive: false,
   tilt: true,
   beat: true,
   cascade: true,
@@ -266,6 +270,12 @@ if (reducedMotion) Object.assign(DEFAULTS, CALM_PRESET, { preset: "calm" });
 // wer den Schalter an hatte, behält seine übrigen Schalter und steht auf „Eigene“ mit „Ruhig“ als Grundlage
 // (Bildrate wie „Ruhig“); calm ohne Preset-Grundlage gibt es danach nicht mehr. Auch für eingelesene
 // Sicherungen aus älteren Versionen (settings.js: Code oder Datei laden).
+// 1.36: der Schalter „Vinyl-Cover“ ist jetzt die Wahl „Cover als“ (Cover · CD · Platte), die auch für den
+// Immersiv-Modus gilt – war er aus, bleibt das kleine Cover ein Bild. Auch für eingelesene Sicherungen.
+function migrateVinyl(c, saved) {
+  if (!("coverStyle" in saved) && saved.vinyl === false) c.coverStyle = "cover";
+  delete c.vinyl;
+}
 function migrateCalm(c, saved) {
   if (!saved.calmPreset128 && "calm" in saved) {
     const base = c.preset === "custom" ? c.presetBase : c.preset;
@@ -325,6 +335,7 @@ try {
   if (!("canvasShow" in saved) && saved.canvasIn) cfg.canvasShow = Object.values(saved.canvasIn).some(Boolean);
   delete cfg.canvasIn;
   migrateCalm(cfg, saved);
+  migrateVinyl(cfg, saved);
 } catch {}
 // eigene Schemata stehen gleichberechtigt neben den mitgelieferten
 for (const [name, sc] of Object.entries(cfg.customSchemes || {})) if (!BUILT_IN.includes(name)) SCHEMES[name] = sc;
@@ -358,4 +369,4 @@ function buildScheme({ base, accent, deep, light } = {}) {
   };
 }
 
-export { calmNow, motionMq, SCHEMES, BUILT_IN, hexRgb, isHex, validScheme, cleanSchemes, cleanSettings, applyScheme, schemePalette, KEY, DEFAULTS, CALM_PRESET, migrateCalm, cfg, save, resetSettings, buildScheme };
+export { calmNow, motionMq, SCHEMES, BUILT_IN, hexRgb, isHex, validScheme, cleanSchemes, cleanSettings, applyScheme, schemePalette, KEY, DEFAULTS, CALM_PRESET, migrateCalm, migrateVinyl, cfg, save, resetSettings, buildScheme };

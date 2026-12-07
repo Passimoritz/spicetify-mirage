@@ -17,6 +17,8 @@ assert.ok(DEFAULT_KEYS.size > 100, "DEFAULTS gefunden");
 const ALLOW = new Set([
   // nur noch zum Aufräumen alter Einstellungen (Migration auf canvasShow)
   "canvasIn",
+  // nur noch zum Aufräumen: der Schalter „Vinyl-Cover“ wurde 1.36 zur Wahl coverStyle (migrateVinyl)
+  "vinyl",
   "schemeCfg", // Spotify-Schema beim Speichern (erkennt einen Wechsel per „spicetify config“)
   "presetBase", // zuletzt gewähltes Preset als Kostenrahmen für „Eigene“ (perf.js)
   "lite", // gehört zu den Presets (PRESETS in perf.js setzt ihn immer)

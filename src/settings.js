@@ -1,6 +1,6 @@
 import { S, root, VERSION } from "./core.js";
 import { t, I18N, LANG } from "./i18n.js";
-import { SCHEMES, BUILT_IN, DEFAULTS, applyScheme, cfg, save, resetSettings, buildScheme, migrateCalm, isHex, cleanSettings } from "./config.js";
+import { SCHEMES, BUILT_IN, DEFAULTS, applyScheme, cfg, save, resetSettings, buildScheme, migrateCalm, migrateVinyl, isHex, cleanSettings } from "./config.js";
 import { current } from "./color.js";
 import { beat } from "./audio.js";
 import { dust } from "./dust.js";
@@ -31,7 +31,9 @@ function applySettings() {
   // 1.35 Automatik: stellt zuerst die Schalter nach dem geltenden Plan (tut nichts, wenn Automatik aus ist)
   auto.sync();
   applyScheme(effectiveScheme());
-  root.classList.toggle("mirage-vinyl", cfg.vinyl);
+  // 1.36: kleines Cover als Platte oder CD (das große im Immersiv-Modus liest immersive.js selbst)
+  root.classList.toggle("mirage-vinyl", cfg.coverStyle === "vinyl");
+  root.classList.toggle("mirage-cd", cfg.coverStyle === "cd");
   root.classList.toggle("mirage-no-tilt", !cfg.tilt);
   root.classList.toggle("mirage-no-grain", !cfg.grain);
   root.classList.toggle("mirage-calm", cfg.calm);
@@ -110,10 +112,13 @@ const subhead = (title) => el("h3", "m-subhead", title);
 // Unter-Einstellungen: eingerückt mit Führungslinie unter ihrem Schalter. Ist der Schalter aus, bleiben sie
 // sichtbar, aber gesperrt – mit dem Hinweis, wovon sie abhängen. Der Schalter zeichnet den Dialog neu (toggle).
 function sub(parentKey, ...kids) {
-  const on = !!cfg[parentKey];
+  return subIf(parentKey, !!cfg[parentKey], t(parentKey), ...kids);
+}
+// dasselbe mit eigener Bedingung (eine Auswahl statt eines Schalters): need = Name dessen, was fehlt
+function subIf(parentKey, on, need, ...kids) {
   const box = el("div", on ? "m-sub" : "m-sub is-off");
   box.dataset.parent = parentKey;
-  if (!on) box.append(el("small", "m-sub-off", t("needsParent").replace("{s}", t(parentKey))));
+  if (!on) box.append(el("small", "m-sub-off", t("needsParent").replace("{s}", need)));
   box.append(...kids.flat().filter(Boolean));
   if (!on) {
     box.setAttribute("aria-disabled", "true");
@@ -959,7 +964,17 @@ function render(box) {
       sub("glass", range("blur", 0, 60, 1, " px", () => root.style.setProperty("--m-blur", cfg.blur + "px")))
     )
   ));
-  kids.push(sectionReset(group("motion", t("g_motion"), false, toggle("cascade"), toggle("vinyl"), toggle("tilt"), toggle("burst"))));
+  // 1.36: „Cover als“ (vorher der Schalter „Vinyl-Cover“): das kleine Cover als Bild, CD oder Platte, darunter, ob das
+  // große im Immersiv-Modus mitmacht (disc.js) – gesperrt, solange das Cover ein Bild bleibt
+  const discPick = field(t("coverStyle"), t("coverStyleHint"), keyed("coverStyle", seg(["cover", "cd", "vinyl"].map((k) => [k, t("coverStyle_" + k)]), cfg.coverStyle, (k) => {
+    cfg.coverStyle = k;
+    save();
+    applySettings();
+    immersive.refresh();
+    render.again?.();
+  })));
+  const discIm = subIf("coverStyle", cfg.coverStyle !== "cover", t("coverStyle_cd") + " / " + t("coverStyle_vinyl"), toggle("coverImmersive", () => immersive.refresh()));
+  kids.push(sectionReset(group("motion", t("g_motion"), false, toggle("cascade"), discPick, discIm, toggle("tilt"), toggle("burst")), ["coverStyle"], () => immersive.refresh()));
   kids.push(sectionReset(
     group(
       "lyrics",
@@ -1216,6 +1231,7 @@ function render(box) {
       if (!d) return notify(t("badCode"), true);
       Object.assign(cfg, d);
       migrateCalm(cfg, d);
+        migrateVinyl(cfg, d);
       for (const [n, sc] of Object.entries(cfg.customSchemes || {})) if (!BUILT_IN.includes(n)) SCHEMES[n] = sc;
       save();
       refreshColors();
@@ -1243,6 +1259,7 @@ function render(box) {
         if (!d) return notify(t("badCode"), true);
         Object.assign(cfg, d);
         migrateCalm(cfg, d);
+        migrateVinyl(cfg, d);
         for (const [n, sc] of Object.entries(cfg.customSchemes || {})) if (!BUILT_IN.includes(n)) SCHEMES[n] = sc;
         save();
         refreshColors();
