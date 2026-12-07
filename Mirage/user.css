@@ -4762,6 +4762,11 @@ html.mirage-light :is(.Root__main-view, #main-view) [data-encore-id="buttonTerti
   user-select: none;
   cursor: grabbing;
 }
+/* 1.36 Halten auf dem Hintergrund: ein Verfolger folgt dem Zeiger (roomcam.js) */
+#mirage-immersive.m-depth-spot {
+  user-select: none;
+  cursor: crosshair;
+}
 /* === end === */
 /* === 1.35 beta badge === */
 /* „Beta“ an Funktionen, die noch reifen (3D-Raum): kleine Pille in der Leitfarbe, Schrift wie das Label daneben */

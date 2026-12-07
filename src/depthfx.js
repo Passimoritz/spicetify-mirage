@@ -10,6 +10,14 @@
 
 import { createPeople, FIGS } from "./people.js";
 import { clamp } from "./num.js";
+import { WAVE_V, WAVE_D0 } from "./roomcam.js";
+
+// Stoßwelle des Drops (roomcam.js): wie hell sie gerade in Tiefe d ist (0 = noch nicht da / vorbei … Stärke)
+const waveAt = (st, d) => {
+  const v = st.view;
+  if (!v || !(v.wv >= 0) || !v.ws) return 0;
+  return v.ws * Math.exp(-(((v.wv - (d - WAVE_D0) / WAVE_V) / 0.12) ** 2));
+};
 
 // Vordergrund je Ort: [Art, Seite (−1 links, 1 rechts), Höhe (Anteil der Bildhöhe), Tiefe]
 const NEAR = {
@@ -302,7 +310,8 @@ function createDepthFx(makeCanvas, glowSprite) {
     if (m < 0.01) return;
     const list = NEAR[v.decor === "towers" ? "festival" : v.decor === "stands" ? "stadium" : v.decor === "fairy" ? "home" : v.decor];
     if (!list) return;
-    const pal = st.pal, px = st.px || {}, glow = Math.max(px.accent || 0, (px.kickEnv || 0) * (px.energy || 0));
+    // (die Stoßwelle des Drops erreicht zuletzt den Vordergrund: sein Gegenlicht leuchtet kurz auf)
+    const pal = st.pal, px = st.px || {}, glow = Math.max(px.accent || 0, (px.kickEnv || 0) * (px.energy || 0), waveAt(st, 1.6) * (st.noFlash ? 0.4 : 0.9));
     // Wippen der vordersten Gäste im Takt (wie die Menge: auf dem Schlag tief)
     const ph = ((px.phase ?? 0) % 1 + 1) % 1, bob = st.paused ? 0 : (1 - Math.cos(ph * Math.PI * 2)) * 0.5 * (0.4 + (px.energy || 0) * 0.6);
     // Gegenlicht der Gäste: so hell wie die Lichter gerade (ohne Blitze ruhiger)
@@ -407,12 +416,14 @@ function createDepthFx(makeCanvas, glowSprite) {
   const SHAFTS = [[0.18, 0.42], [0.4, 0.58], [0.63, 0.72], [0.86, 0.86]];
   function drawShafts(ctx, st, layer, vw, vh, m) {
     if (m < 0.01) return;
-    const pal = st.pal, e = st.px?.energy || 0, sp = shaftSprite();
+    // im Aufbau rücken die Säulen näher heran und zur Mitte zusammen und werden heller (das Licht kommt auf die Menge
+    // zu); die Stoßwelle des Drops lässt jede kurz aufleuchten, wenn sie ihre Tiefe erreicht
+    const pal = st.pal, e = st.px?.energy || 0, sp = shaftSprite(), b = clamp(st.px?.build || 0, 0, 1);
     for (let i = 0; i < SHAFTS.length; i++) {
-      const [fx, d] = SHAFTS[i];
+      const [fx0, d0] = SHAFTS[i], d = d0 + 0.3 * b, fx = fx0 + (0.5 - fx0) * 0.22 * b;
       layer(d);
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = clamp(0.1 * m * (0.6 + e * 0.5), 0, 1);
+      ctx.globalAlpha = clamp(0.1 * m * (0.6 + e * 0.5) * (1 + 0.9 * b) + 0.14 * m * waveAt(st, d) * (st.noFlash ? 0.4 : 1), 0, 1);
       const W = vw * 0.16, c = pal[i % 3];
       ctx.drawImage(tintOf(sp, c, i), fx * vw - W / 2, -vh * 0.05, W, vh * 0.95);
     }
@@ -839,7 +850,69 @@ function createDepthFx(makeCanvas, glowSprite) {
     }
     ctx.globalAlpha = 1;
   }
-  return { drawNear, drawMotes, drawShafts, drawHanging, drawBallSpots, drawFly, drawFlare };
+  /* ---- Verfolger (Halten auf dem Hintergrund, roomcam.js): ein Lichtkegel aus dem Rig über der Bühne auf die Stelle
+     unter dem Zeiger, mit Staub im Kegel und einem Lichtkreis auf den Köpfen; der Rest des Raums tritt etwas zurück.
+     Ruhiges, warmweißes Licht (kein Blitz), Kegel einmal vorgezeichnet */
+  let coneCv = null;
+  function coneSprite() {
+    if (coneCv) return coneCv;
+    const W = 96, H = 256;
+    coneCv = makeCanvas(W, H);
+    [coneCv.width, coneCv.height] = [W, H];
+    const x = coneCv.getContext("2d"), img = x.createImageData(W, H), d = img.data;
+    for (let j = 0; j < H; j++) {
+      const v = j / (H - 1), half = 0.035 + v * 0.465;
+      for (let i = 0; i < W; i++) {
+        const u = Math.abs((i + 0.5) / W - 0.5) / half, o = (j * W + i) * 4;
+        // weicher Rand, nahe der Lampe heller, unten läuft der Kegel in den Lichtkreis aus
+        const a = u < 1 ? (1 - u * u) ** 1.3 * (0.3 + 0.7 * (1 - v) ** 1.5) * Math.min(1, v * 25) * (1 - 0.5 * smooth01((v - 0.8) / 0.2)) : 0;
+        d[o] = d[o + 1] = d[o + 2] = 255;
+        d[o + 3] = Math.round(a * 255);
+      }
+    }
+    x.putImageData(img, 0, 0);
+    return coneCv;
+  }
+  const smooth01 = (x) => {
+    const t = clamp(x, 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  const SPOTC = [255, 244, 228], spotC = [255, 244, 228], SPOT_DUST = Array.from({ length: 9 }, (_, i) => ({ f: 0.18 + (i / 9) * 0.75, o: (((i * 37) % 11) / 11 - 0.5) * 0.7, ph: i * 1.7, s: 0.6 + ((i * 5) % 4) / 5 }));
+  function drawSpot(ctx, st, vw, vh) {
+    const v = st.view, a = v?.sa || 0;
+    if (a < 0.005) return;
+    const pal = st.pal, t = st.t, k = (st.px?.level ?? 3) >= 3 ? 1 : 0.8;
+    for (let i = 0; i < 3; i++) spotC[i] = SPOTC[i] * 0.85 + pal[1][i] * 0.15;
+    const tx = v.sx * vw, ty = v.sy * vh, ox = vw * (0.5 + (v.sx - 0.5) * 0.3), oy = -vh * 0.03;
+    const dx = tx - ox, dy = ty - oy, L = Math.hypot(dx, dy) || 1, R = vh * 0.13;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // der Raum tritt zurück (ein Hauch dunkler), damit der Kegel trägt
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 0.2 * a;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, vw, vh);
+    ctx.globalCompositeOperation = "lighter";
+    // Kegel: vom Rig zur Stelle, unten so breit wie der Lichtkreis
+    ctx.translate(ox, oy);
+    ctx.rotate(Math.atan2(dy, dx) - Math.PI / 2);
+    ctx.globalAlpha = clamp(0.42 * a * k, 0, 1);
+    ctx.drawImage(tintOf(coneSprite(), spotC, 21), -R * 1.05, 0, R * 2.1, L);
+    // Staub im Kegel: treibt langsam, blinkt nicht
+    for (const p of SPOT_DUST) {
+      const f = (p.f + t * 0.012 * p.s) % 1, w = 0.035 + f * 0.465, r = vh * 0.004 * (1 + f) * p.s;
+      ctx.globalAlpha = clamp(a * 0.5 * (0.5 + 0.5 * Math.sin(t * 0.7 + p.ph)) * (1 - f * 0.6), 0, 1);
+      ctx.drawImage(glowSprite(spotC), p.o * w * R * 2 + Math.sin(t * 0.4 + p.ph) * R * 0.08 - r * 2, f * L - r * 2, r * 4, r * 4);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Lichtkreis auf Köpfen und Boden (flach, weil schräg von oben), mit hellerem Kern
+    ctx.globalAlpha = clamp(0.42 * a * k, 0, 1);
+    ctx.drawImage(glowSprite(spotC, true), tx - R * 1.6, ty - R * 0.75, R * 3.2, R * 1.5);
+    ctx.globalAlpha = clamp(0.14 * a * k, 0, 1);
+    ctx.drawImage(glowSprite(spotC, true), tx - R * 0.9, ty - R * 0.4, R * 1.8, R * 0.8);
+    ctx.restore();
+  }
+  return { drawNear, drawMotes, drawShafts, drawHanging, drawBallSpots, drawFly, drawFlare, drawSpot };
 }
 
 export { createDepthFx, NEAR };

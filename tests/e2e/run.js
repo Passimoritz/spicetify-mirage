@@ -3063,6 +3063,29 @@ async function party3d() {
     ok((await cam()).u.z > 0.2, "3d: Rad fährt heran");
     await dbl(p);
     await until(async () => { const c = await cam(); return Math.abs(c.u.x) < 0.02 && Math.abs(c.u.z) < 0.02; }, 4000, "3d: Doppelklick führt zurück");
+    // 1.36 Spiel mit dem Raum: Zeiger ohne Taste lehnt den Blick an, Klick lässt die Gäste jubeln, Halten richtet einen
+    // Verfolger aus (ohne den Blick zu drehen); nichts davon markiert Text
+    T.wc.sendInputEvent({ type: "mouseMove", x: p.x + 30, y: p.y });
+    T.wc.sendInputEvent({ type: "mouseMove", x: p.x, y: p.y });
+    await until(async () => (await cam()).v.hx < -0.03, 3000, "3d: Blick lehnt sich zum Zeiger");
+    T.wc.sendInputEvent({ type: "mouseDown", x: p.x, y: p.y, button: "left", clickCount: 1 });
+    T.wc.sendInputEvent({ type: "mouseUp", x: p.x, y: p.y, button: "left", clickCount: 1 });
+    await until(async () => (await cam()).v.ca >= 0, 2000, "3d: Klick – die Gäste jubeln");
+    await wait(500);
+    T.wc.sendInputEvent({ type: "mouseDown", x: p.x, y: p.y, button: "left", clickCount: 1 });
+    await wait(600);
+    for (let i = 1; i <= 6; i++) {
+      T.wc.sendInputEvent({ type: "mouseMove", x: p.x + i * 25, y: p.y + i * 10, button: "left", modifiers: ["leftButtonDown"] });
+      await wait(40);
+    }
+    await wait(300);
+    const cs = await cam();
+    ok(cs.v.sa > 0.5 && Math.abs(cs.u.x) < 0.02 && cs.v.sx > 0, "3d: Halten – Verfolger statt Umsehen: " + JSON.stringify({ sa: cs.v.sa, sx: cs.v.sx, u: cs.u }));
+    ok(await T.js(`document.getElementById("mirage-immersive").classList.contains("m-depth-spot")`), "3d: Halten – Fadenkreuz");
+    if (SHOTS) await shot("depth-spot", 200);
+    T.wc.sendInputEvent({ type: "mouseUp", x: p.x + 150, y: p.y + 60, button: "left", clickCount: 1 });
+    await until(async () => (await cam()).v.sa < 0.05, 4000, "3d: Loslassen – Verfolger aus");
+    ok((await T.js(`getSelection().toString()`)) === "", "3d: Klick und Halten markieren keinen Text");
     // Knöpfe bleiben klickbar
     const was = await T.js(`__sp.now().playing`);
     await big.hover();

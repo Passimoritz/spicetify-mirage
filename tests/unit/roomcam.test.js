@@ -15,12 +15,14 @@ const run = (cam, secs, pxAt, still = false, t0 = 0) => {
   return { ...v };
 };
 const len = (v) => Math.hypot(v.x, v.y, v.z);
+// Ruhe: kein Blick, kein Jubel, kein Verfolger, keine Welle
+const REST = { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0, calm: 0, hx: 0, hy: 0, ca: -1, cx: 0, cy: 0, sa: 0, sx: 0, sy: 0, wv: -1, ws: 0, bt: -1 };
 
 // ---- Ruhe (Ruhe-Preset/weniger Bewegung) ohne Eingabe: genau 0 – das Bild ist die gewohnte flache Bühne
 {
   const cam = createRoomCam();
   const v = run(cam, 30, (t) => ({ kind: t < 10 ? "verse" : "drop", dropHit: Math.abs(t - 10) < 0.02, build: 0.7 }), true);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0, calm: 0 }, "Ruhe: keine Fahrten");
+  assert.deepStrictEqual(v, { ...REST }, "Ruhe: keine Fahrten");
 }
 // ---- die Musik bewegt; immer in Grenzen
 {
@@ -146,11 +148,68 @@ for (const [k, sh] of Object.entries(SHOTS)) {
   let v = run(cam, 3, () => ({}), true, 1000);
   assert.ok(len(v) > 0.5, "Ruhe: eigener Blick bleibt innerhalb von 6 s");
   v = run(cam, 14, () => ({}), true, 4000);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0, calm: 0 }, "nach 6 s zurück, genau auf 0");
+  assert.deepStrictEqual(v, { ...REST }, "nach 6 s zurück, genau auf 0");
   cam.drag(-200, 0, 1280, 30000);
   cam.reset();
   v = run(cam, 4, () => ({}), true, 30000);
-  assert.deepStrictEqual(v, { x: 0, y: 0, z: 0, r: 0, fg: 0, fly: 0, calm: 0 }, "Doppelklick: zurück");
+  assert.deepStrictEqual(v, { ...REST }, "Doppelklick: zurück");
+}
+// ---- Spiel mit dem Raum: Zeiger (Blick lehnt sich ein wenig hin, weg = zurück), Klick (Jubel), Halten (Verfolger)
+{
+  const cam = createRoomCam(() => 0);
+  cam.hover(1, 0);
+  let v = run(cam, 3, () => ({ kind: "" }), false);
+  assert.ok(v.x > 0.08 && v.x <= 0.13 && v.y > 0.04 && v.y <= 0.08, "Zeiger rechts oben: Blick nach rechts oben, nur ein wenig: " + JSON.stringify(v));
+  cam.hoverOut();
+  v = run(cam, 6, () => ({ kind: "" }), false);
+  assert.ok(v.x === 0 && v.y === 0, "Zeiger weg: genau zurück");
+  const still = createRoomCam();
+  still.hover(1, 1);
+  assert.deepStrictEqual(run(still, 3, () => ({ kind: "verse" }), true), REST, "weniger Bewegung: der Zeiger bewegt nichts");
+  cam.tap(0.3, 0.8);
+  v = run(cam, 0.5, () => ({ kind: "" }), false);
+  assert.ok(v.ca > 0.4 && v.ca < 0.6 && v.cx === 0.3 && v.cy === 0.8, "Klick: Jubel an der Stelle");
+  cam.tap(0.9, 0.9);
+  run(cam, 0.05, () => ({ kind: "" }), false);
+  assert.ok(cam.view.cx === 0.9, "nächster Klick: neue Stelle");
+  cam.tap(0.1, 0.1);
+  run(cam, 0.1, () => ({ kind: "" }), false);
+  assert.ok(cam.view.cx === 0.9, "Doppelklick: kein zweiter Jubel");
+  v = run(cam, 3.5, () => ({ kind: "" }), false);
+  assert.ok(v.ca === -1, "Jubel klingt ab");
+  cam.spotOn(0.2, 0.6);
+  v = run(cam, 0.6, () => ({ kind: "" }), false);
+  assert.ok(v.sa > 0.9 && Math.abs(v.sx - 0.2) < 1e-6, "Halten: Verfolger an");
+  cam.spotMove(0.8, 0.7);
+  v = run(cam, 0.15, () => ({ kind: "" }), false);
+  assert.ok(v.sx > 0.3 && v.sx < 0.75, "Verfolger folgt mit Verzug: " + v.sx);
+  cam.spotOff();
+  v = run(cam, 4, () => ({ kind: "" }), false);
+  assert.ok(v.sa === 0 && v.sx > 0.79, "Loslassen: Verfolger blendet aus");
+}
+// ---- Song im Raum: Drop = Stoßwelle (stark), Refrain nach Aufbau = kleinere, Takt-Lichtwellen; Ruhe: nichts
+{
+  const cam = createRoomCam(() => 0);
+  run(cam, 2, () => ({ kind: "pre", energy: 0.7 }));
+  let v = run(cam, 0.3, (t) => ({ kind: "drop", energy: 0.9, dropHit: t < 0.04, barIdx: 8 }), false, 2000);
+  assert.ok(v.wv > 0.2 && v.wv < 0.4 && v.ws === 1, "Drop: Stoßwelle läuft: " + JSON.stringify(v));
+  v = run(cam, 2.5, (t) => ({ kind: "drop", energy: 0.9, barIdx: 8 }), false, 2300);
+  assert.ok(v.wv === -1, "Stoßwelle vorbei");
+  v = run(cam, 0.2, () => ({ kind: "drop", energy: 0.9, barIdx: 9 }), false, 5000);
+  assert.ok(v.bt > 0.1 && v.bt < 0.3, "neuer Takt im Drop: Lichtwelle");
+  const c2 = createRoomCam(() => 0);
+  run(c2, 2, () => ({ kind: "pre", energy: 0.7 }));
+  v = run(c2, 0.2, () => ({ kind: "chorus", energy: 0.7, barIdx: 3 }), false, 2000);
+  assert.ok(v.wv > 0 && v.ws === 0.6, "Refrain nach dem Aufbau: kleinere Welle");
+  const calm = createRoomCam(() => 0);
+  run(calm, 1, () => ({ kind: "pre", energy: 0.7 }), true);
+  v = run(calm, 1, (t) => ({ kind: "drop", energy: 0.9, dropHit: t < 0.04, barIdx: 4 + Math.floor(t * 4) }), true, 1000);
+  assert.deepStrictEqual(v, REST, "Ruhe/weniger Bewegung: keine Welle");
+  // Break: die Kamera atmet (langsam, klein), nicht in der Kamera-Art „Von Hand“
+  const br = createRoomCam(() => 0);
+  let zs = [];
+  for (let i = 0; i < 20 * 30; i++) zs.push(br.update(1 / 30, (i * 1000) / 30, { kind: "break" }, false, "off").z);
+  assert.ok(zs.every((z) => z === 0), "Von Hand: kein Atmen");
 }
 // ---- Eingabe nur auf dem Hintergrund
 {
