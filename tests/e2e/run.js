@@ -5113,7 +5113,7 @@ async function autoSettings() {
     const tag = (k) => { const x = d.querySelector('[data-key="' + k + '"]'), r = x?.closest(".m-row"); return r ? (r.querySelector(".m-auto-tag") ? "auto" : r.querySelector(".m-autoback") ? "own" : "") : "none"; };
     return { auto: a?.checked, line: l ? l.querySelector("span").textContent : "", tier: l?.dataset.tier || "", re: !!l?.querySelector(".m-autoline-btn"), pick: d.querySelector(".m-presets .is-autopick")?.dataset.preset || "",
       pressed: [...d.querySelectorAll('.m-presets [aria-pressed="true"]')].map((b) => b.dataset.preset).join(), custom: !!d.querySelector(".m-presets ~ .m-note"),
-      tags: Object.fromEntries(["glass", "particles", "grain", "tilt", "vizBars", "canvas", "lyrSize", "lyrGap", "vizHeight", "partyLevel", "noFlash", "vinyl"].map((k) => [k, tag(k)])),
+      tags: Object.fromEntries(["glass", "particles", "grain", "tilt", "vizBars", "canvas", "lyrSize", "lyrGap", "vizHeight", "partyLevel", "noFlash", "coverStyle"].map((k) => [k, tag(k)])),
       noFlashDisabled: d.querySelector('input[data-key="noFlash"]').disabled };
   })()`);
   try {
@@ -5125,7 +5125,7 @@ async function autoSettings() {
     ok(/^(Voll|Ausgewogen|Leicht) – .{12,}/.test(s.line) && s.re, "auto-settings: Zeile mit Stufe und Grund, dazu „Neu messen“: " + s.line);
     ok(s.pick === s.tier, "auto-settings: das gewählte Preset ist markiert: " + s.pick + " / " + s.tier);
     for (const k of ["glass", "particles", "grain", "tilt", "vizBars", "canvas", "lyrSize", "lyrGap", "vizHeight", "partyLevel"]) ok(s.tags[k] === "auto", "auto-settings: „Auto“ an " + k + ": " + s.tags[k]);
-    ok(s.tags.noFlash === "" && s.tags.vinyl === "" && !s.noFlashDisabled, "auto-settings: „Keine Blitze“ und andere Schalter gehören nicht der Automatik");
+    ok(s.tags.noFlash === "" && s.tags.coverStyle === "" && !s.noFlashDisabled, "auto-settings: „Keine Blitze“ und andere Schalter gehören nicht der Automatik");
     // vor der Messung: sichere Mitte; nach der Messung (im Test ohne Grafikkarte) nennt die Zeile den Grund
     if (/Messung/.test(s.line)) {
       await until(() => W.js(`!!JSON.parse(localStorage.getItem("mirage:auto") || "{}").tier`), 30000, "auto-settings: die Messung läuft durch");
