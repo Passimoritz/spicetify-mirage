@@ -10,6 +10,10 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 <!-- Filled in by the theme author: add Added / Changed / Fixed / Removed entries here before tagging the next release. -->
 
+## [1.36.0] – 2026-12-09
+
+Each entry says what it was like before and what it is like now.
+
 ### Added
 
 | | Before | Now |
@@ -22,6 +26,7 @@ Release notes on GitHub are generated from the matching section of this file whe
 | | Before | Now |
 |---|---|---|
 | **Fewer, clearer settings** | Party mode alone had 36 switches in one long list – moving heads, stage light and melody lasers, colour flashes, strobe and flash storm, DJ and beat-synced transitions, camera kicks and re-framing each on their own; the visualizer had four bare switches for glow, rings, mirror and rotation. 71 switches in all. | Related switches are merged: Party now has 19 switches in clear sections (Light & effects, Moments, Crowd & Jam, Phones & sharing, Screen & controls) – "Stage lights", "Stage effects", "Song transitions", "Drop drama" and "Spotify Jam" are one switch each, "Flashes" (Off · Soft · Full) and "Camera" (Still · Calm · Lively) are choices, "Hands up" sits under "Crowd", recognising instruments by sound is part of "Recognise instruments". The visualizer effects are one row of small toggle buttons. "Party recap" and "Party on another screen" are always offered in "More"; "Edge light" moved to Overlay. 53 switches in all. Every setting keeps its value; a merged switch whose parts you had set differently says "Partly on" until you click it. |
+| **Smoother scrolling** | While a long list or playlist scrolled, Mirage measured the sticky header on every scroll event, and moving the pointer over a card recalculated the styles of everything inside it. | The header is measured at most every 120 ms while scrolling (and once more when it stops), and the pointer position on a card stays on the card – about a quarter less work for Mirage while scrolling. |
 
 ## [1.35.0] – 2026-11-30
 
