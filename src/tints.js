@@ -20,9 +20,12 @@ function alphaOf(c) {
   return 1;
 }
 const CANDIDATE = "div, section, header";
+// Titelzeilen sind nie Farbflächen: beim Scrollen baut Spotify sie laufend neu, und jede wurde samt Inhalt vermessen
+// (Größe, berechneter Stil, zwei Pseudo-Elemente) – 1.36.2 lässt sie aus, bevor irgendetwas gemessen wird
+const ROWS = "[role=\"row\"], [role=\"rowgroup\"]";
 
 function tame(el, minW) {
-  if (el.classList.contains("m-tint") || el.offsetWidth < minW || el.offsetHeight < 40) return;
+  if (el.classList.contains("m-tint") || el.closest(ROWS) || el.offsetWidth < minW || el.offsetHeight < 40) return;
   if (el.closest(SEL.tintSkip)) return;
   // Nach der tatsächlich berechneten Farbe gehen: egal ob Spotify sie inline, per Klasse
   // oder per Variable setzt – große, deckende, bildlose Flächen werden durchsichtig.
@@ -72,7 +75,7 @@ function run() {
   const batch = [...pending];
   pending.clear();
   for (const node of batch) {
-    if (!node.isConnected) continue;
+    if (!node.isConnected || node.closest(ROWS)) continue;
     if (node.matches(CANDIDATE)) tame(node, minW);
     // nur Elemente, die groß genug sein KÖNNEN: Kinder eines schmalen Elements sind es nie
     if (node.offsetWidth >= minW) for (const el of node.querySelectorAll(CANDIDATE)) tame(el, minW);

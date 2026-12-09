@@ -582,7 +582,7 @@ html.mirage-calm .x-progressBar-progressBarBg {
   }
 }
 
-/* Cover in der Insel: Vinyl, das sich dreht */
+/* Cover in der Insel (als CD oder Platte siehe unten) */
 .main-nowPlayingWidget-coverArt img,
 [data-testid="CoverSlotCollapsed__container"] img,
 .main-coverSlotCollapsed-container img {
@@ -590,42 +590,80 @@ html.mirage-calm .x-progressBar-progressBarBg {
   transition: border-radius 0.8s var(--m-ease), box-shadow 0.8s var(--m-ease);
   box-shadow: 0 8px 30px -8px rgba(var(--m-a-rgb), 0.8);
 }
-html.mirage-vinyl .main-nowPlayingWidget-coverArt img,
-html.mirage-vinyl [data-testid="CoverSlotCollapsed__container"] img,
-html.mirage-vinyl .main-coverSlotCollapsed-container img {
+/* 1.36.2 „Cover als“ in der Leiste: eine kleine Scheibe wie im Immersiv-Modus, nicht nur ein rundes Cover.
+   Es dreht sich die Hülle (.cover-art) samt Bild; das Cover wird zum Etikett (Platte) bzw. zum bedruckten Ring (CD).
+   Die Scheibe ist reines CSS; die Drehung läuft per transform auf der Grafikkarte (will-change), ohne Neuzeichnen. */
+/* (die Hülle um das Cover schnitt das Leuchten der Scheibe zu einem Quadrat) */
+html:is(.mirage-vinyl, .mirage-cd) .main-coverSlotCollapsed-container:has(.cover-art),
+html:is(.mirage-vinyl, .mirage-cd) .main-nowPlayingWidget-coverArtContainer {
+  background: transparent !important;
   border-radius: 50% !important;
-  -webkit-mask: radial-gradient(circle, transparent 9%, #000 10%);
-  mask: radial-gradient(circle, transparent 9%, #000 10%);
+  overflow: visible !important;
+  box-shadow:
+    0 0 0 1px rgba(var(--m-a-rgb), 0.45),
+    0 10px 26px -8px rgba(var(--m-a-rgb), 0.9);
+}
+html:is(.mirage-vinyl, .mirage-cd) :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art {
+  border-radius: 50%;
+  box-shadow: none;
   animation: m-spin 6s linear infinite;
   animation-play-state: paused;
-  box-shadow:
-    0 0 0 2px rgba(0, 0, 0, 0.6),
-    0 0 0 3px rgba(var(--m-a-rgb), 0.5),
-    0 10px 30px -8px rgba(var(--m-a-rgb), 0.9);
+  will-change: transform;
 }
-html.mirage-vinyl.mirage-playing .main-nowPlayingWidget-coverArt img,
-html.mirage-vinyl.mirage-playing [data-testid="CoverSlotCollapsed__container"] img,
-html.mirage-vinyl.mirage-playing .main-coverSlotCollapsed-container img {
-  animation-play-state: running;
+html:is(.mirage-vinyl, .mirage-cd) :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art:has(> img) > .cover-art-icon {
+  visibility: hidden;
 }
-/* 1.36 „Cover als CD“: dieselbe Drehung, gemächlicher, mit großem Loch und silbernem Rand (Platte siehe oben) */
-html.mirage-cd .main-nowPlayingWidget-coverArt img,
-html.mirage-cd [data-testid="CoverSlotCollapsed__container"] img,
-html.mirage-cd .main-coverSlotCollapsed-container img {
+html:is(.mirage-vinyl, .mirage-cd) :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art > img {
   border-radius: 50% !important;
-  -webkit-mask: radial-gradient(circle, transparent 12%, #000 13%);
-  mask: radial-gradient(circle, transparent 12%, #000 13%);
-  animation: m-spin 14s linear infinite;
-  animation-play-state: paused;
-  box-shadow:
-    0 0 0 1.5px #d6dae2,
-    0 0 0 3px rgba(var(--m-a-rgb), 0.45),
-    0 10px 30px -8px rgba(var(--m-a-rgb), 0.9);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
+  animation: none;
 }
-html.mirage-cd.mirage-playing .main-nowPlayingWidget-coverArt img,
-html.mirage-cd.mirage-playing [data-testid="CoverSlotCollapsed__container"] img,
-html.mirage-cd.mirage-playing .main-coverSlotCollapsed-container img {
+html:is(.mirage-vinyl, .mirage-cd).mirage-playing :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art {
   animation-play-state: running;
+}
+/* — Platte: schwarze Rillen mit Liedpausen, ein Lichtfleck, der sich mitdreht (so sieht man die Drehung), Cover als Etikett, Dorn — */
+html.mirage-vinyl :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art {
+  background:
+    radial-gradient(circle closest-side, transparent 96.5%, rgb(255 255 255 / 0.25) 98.5%, transparent 100%),
+    var(--m-sv-bands),
+    repeating-radial-gradient(circle closest-side, rgb(255 255 255 / 0.07) 0 1.2%, transparent 1.2% 2.6%),
+    var(--m-sv-shine),
+    #0b0b0e;
+  --m-sv-bands: radial-gradient(circle closest-side, transparent 44% 60%, rgb(255 255 255 / 0.1) 61%, rgb(0 0 0 / 0.7) 62.5%, transparent 64% 79%, rgb(255 255 255 / 0.1) 80%, rgb(0 0 0 / 0.7) 81.5%, transparent 83%);
+  --m-sv-shine: conic-gradient(from 40deg, rgb(255 255 255 / 0.16), transparent 13%, rgb(255 255 255 / 0.05) 40%, transparent 55%, rgb(255 255 255 / 0.12) 63%, transparent 78%);
+}
+html.mirage-vinyl :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art > img {
+  scale: 0.42;
+  -webkit-mask: none;
+  mask: none;
+}
+html.mirage-vinyl :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle closest-side, #eceef2 0 2.4%, #8a8f98 3.6%, rgb(0 0 0 / 0.5) 4.8%, transparent 6.5%);
+}
+/* — CD: Silber mit Regenbogen, das Cover als bedruckter Ring, Nabe mit Loch; dreht gemächlicher — */
+html.mirage-cd :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art {
+  animation-duration: 14s;
+  background:
+    radial-gradient(circle closest-side, transparent 96.5%, rgb(255 255 255 / 0.85) 98.5%, transparent 100%),
+    var(--m-sc-hub),
+    var(--m-sc-rainbow),
+    var(--m-sc-silver);
+  --m-sc-hub: radial-gradient(circle closest-side, rgb(255 255 255 / 0.55) 13%, rgb(225 229 236 / 0.5) 15% 31%, #c9ced7 32.5%, #aab0bb 34.5%, transparent 35.5%);
+  --m-sc-rainbow: conic-gradient(from 58deg, transparent 0, hsl(280 85% 62% / 0.6) 3%, hsl(225 95% 60% / 0.65) 6%, hsl(185 90% 50% / 0.6) 9%, hsl(115 75% 48% / 0.5) 12%, hsl(52 95% 55% / 0.55) 15%, transparent 19% 50%, hsl(280 85% 62% / 0.5) 53%, hsl(185 90% 50% / 0.5) 58%, hsl(52 95% 55% / 0.5) 63%, transparent 68%);
+  --m-sc-silver: repeating-conic-gradient(from 12deg, #eef0f4 0deg, #8e949f 22deg, #f7f8fa 45deg, #a9aeb8 67deg, #eef0f4 90deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 12%, #000 13.5%);
+  mask: radial-gradient(circle closest-side, transparent 12%, #000 13.5%);
+}
+html.mirage-cd :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art > img {
+  scale: 0.7;
+  -webkit-mask: radial-gradient(circle closest-side, transparent 48%, #000 50.5%);
+  mask: radial-gradient(circle closest-side, transparent 48%, #000 50.5%);
 }
 
 /* ==========================================================================
@@ -6436,7 +6474,8 @@ html:is(:not(.mirage-playing), .mirage-hidden, .mirage-rest) .main-trackList-tra
 html:is(:not(.mirage-playing), .mirage-hidden, .mirage-rest) .main-trackList-trackListRow:has(.main-trackList-playingIcon),
 html:is(.mirage-hidden, .mirage-rest) .main-nowPlayingWidget-coverArt img,
 html:is(.mirage-hidden, .mirage-rest) [data-testid="CoverSlotCollapsed__container"] img,
-html:is(.mirage-hidden, .mirage-rest) .main-coverSlotCollapsed-container img {
+html:is(.mirage-hidden, .mirage-rest) .main-coverSlotCollapsed-container img,
+html:is(.mirage-hidden, .mirage-rest) :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art {
   animation-play-state: paused !important;
 }
 /* Der Immersiv-Knopf oben schimmerte auch bei pausierter Musik ununterbrochen weiter: im Leerlauf ruht er

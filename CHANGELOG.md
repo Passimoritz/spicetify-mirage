@@ -10,6 +10,23 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 <!-- Filled in by the theme author: add Added / Changed / Fixed / Removed entries here before tagging the next release. -->
 
+## [1.36.2] – 2026-12-09
+
+Each entry says what it was like before and what it is like now.
+
+### Changed
+
+| | Before | Now |
+|---|---|---|
+| **Less work when nobody is looking** | The small decorations on Spotify's pages (the glimmering seam of the player bar, the floating cover on the right, the shine on the immersive button, the spinning disc) only rested when Spotify was in the background or after 90 seconds without mouse or keyboard. Until then, even one of them made the graphics card put the whole window together 60 times a second. | They rest after 20 seconds without input, so the graphics card does about half as much while you just listen. The first mouse movement wakes them, and they carry on where they stopped. |
+| **Scrolling long lists** | For every row Spotify added while scrolling, Mirage measured the row and everything in it to look for coloured areas to tone down. | List rows are skipped straight away – they never are such areas. |
+
+### Fixed
+
+| | Before | Now |
+|---|---|---|
+| **CD and record in the player bar** | With "Cover as" set to CD or Vinyl, the small cover in the player bar only got round corners and a tiny hole on a square dark tile – it still looked like the album art, not like a disc. | The small cover is a little disc of its own, like the big one in immersive mode: a black record with grooves, the cover as the round label and a spindle, or a silver CD with a rainbow sheen and the cover as the printed ring. It turns while music plays (a light spot on the record shows the motion) and rests like before when Spotify is in the background. |
+
 ## [1.36.1] – 2026-12-09
 
 Each entry says what it was like before and what it is like now.

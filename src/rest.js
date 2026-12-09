@@ -4,9 +4,11 @@
 // Playlist): jedes Hintergrundbild zieht sie durch Stil und Zeichnen, allein das Vinyl ~17 ms je Sekunde im
 // Hauptthread, alle zusammen gut die Hälfte der Leerlauf-Last. Darum ruhen sie, solange niemand hinsieht:
 // Spotify ist nicht das aktive Fenster (Musik läuft im Hintergrund, man arbeitet woanders) oder seit REST_IDLE_MS
-// keine Eingabe. Bei der ersten Bewegung, Taste oder beim Zurückholen des Fensters laufen sie weiter, wo sie standen.
+// keine Eingabe. 1.36.2: 20 s statt 90 s – gemessen lässt schon EINE laufende Zier-Animation den Compositor das ganze
+// Fenster 60-mal je Sekunde neu zusammensetzen (Grafikkarte ~340 statt ~120 ms je Sekunde), auch wenn niemand
+// hinsieht. Bei der ersten Bewegung, Taste oder beim Zurückholen des Fensters laufen sie weiter, wo sie standen.
 // (Minimiert oder ganz verdeckt hält perf.js mit mirage-hidden ohnehin alles an.)
-const REST_IDLE_MS = 90000;
+const REST_IDLE_MS = 20000;
 
 // ruht die Zierde? focused: Spotify ist das aktive Fenster; lastInput/now in ms
 function resting({ focused, lastInput, now, idleMs = REST_IDLE_MS }) {
