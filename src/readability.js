@@ -72,7 +72,10 @@ function checkOne(el) {
 }
 function check(deadline) {
   queued = false;
-  const until = performance.now() + Math.min(4, deadline?.timeRemaining?.() ?? 4);
+  // ist der Browser nie im Leerlauf (Party auf einem langsamen Rechner), kommt der Aufruf erst über das Zeitlimit,
+  // mit 0 ms Restzeit: dann trotzdem ein kleines Stück abarbeiten – sonst wuchs die Warteschlange ohne Ende und hielt
+  // längst entfernte Knoten fest
+  const until = performance.now() + (deadline?.didTimeout ? 2 : Math.min(4, deadline?.timeRemaining?.() ?? 4));
   while (pending.length && performance.now() < until) {
     const root = pending.pop();
     if (!root.isConnected || checked.has(root) || root.closest(OWN)) continue;
@@ -103,6 +106,8 @@ function queue(node) {
     if (!inner) return;
     node = inner;
   }
+  // auch der gefundene Dialog kann Mirages eigene Bühne sein (der Immersiv-Modus ist selbst ein Dialog)
+  if (node.closest(OWN)) return;
   pending.push(node);
   schedule();
 }

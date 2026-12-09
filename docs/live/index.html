@@ -1127,39 +1127,65 @@ async function sendUp(obj) {
   for (const c of conns) c.publish(topic + "/in", out);
   return true;
 }
+// Je Wunsch eine Zeile, die bleibt, solange es ihn gibt: eine neue Stimme ändert nur die Zahl. Früher wurde die ganze
+// Liste bei jeder Änderung neu gebaut – kam sie zwischen Drücken und Loslassen an, ging der Daumen-Tipp verloren.
+let wishRows = new Map();
 function drawWishes(list) {
   const k = JSON.stringify(list);
   if (k === wishKey) return;
   wishKey = k;
-  $("wList").replaceChildren(...(list.length ? list : [null]).map((w) => {
+  const box = $("wList");
+  if (!list.length) {
+    wishRows = new Map();
     const li = document.createElement("li");
-    if (!w) {
-      li.textContent = T.wEmpty;
-      return li;
-    }
-    li.append(...songRow(w, w.n));
-    if (w.st === "queued") {
-      const ok = document.createElement("span");
-      ok.className = "ok";
-      ok.textContent = T.wQueued;
-      li.append(ok);
-    } else {
-      const v = document.createElement("button");
-      v.type = "button";
-      icText(v, "thumb", w.v);
-      v.setAttribute("aria-pressed", String(voted.has(w.i)));
-      v.onclick = () => {
-        if (voted.has(w.i)) return;
-        voted.add(w.i);
-        v.setAttribute("aria-pressed", "true");
-        icText(v, "thumb", w.v + 1);
-        // nachgeschickt wie alle einmaligen Meldungen: der PC zählt je Handy nur eine Stimme
-        sendSure({ k: "vote", w: w.i });
-      };
-      li.append(v);
-    }
-    return li;
-  }));
+    li.textContent = T.wEmpty;
+    return void box.replaceChildren(li);
+  }
+  const next = new Map();
+  for (const w of list) {
+    const id = JSON.stringify([w.i, w.t, w.a, w.img, w.n, w.c, w.st]);
+    const row = next.get(id) || wishRows.get(id) || wishRow(w);
+    row.set(w);
+    next.set(id, row);
+  }
+  const keep = new Set([...next.values()].map((r) => r.li));
+  for (const n of [...box.children]) if (!keep.has(n)) n.remove();
+  // nur verschieben, was nicht schon an seinem Platz steht
+  [...keep].forEach((li, i) => box.children[i] !== li && box.insertBefore(li, box.children[i] || null));
+  wishRows = next;
+}
+function wishRow(w) {
+  const li = document.createElement("li");
+  li.append(...songRow(w, w.n));
+  if (w.st === "queued") {
+    const ok = document.createElement("span");
+    ok.className = "ok";
+    ok.textContent = T.wQueued;
+    li.append(ok);
+    return { li, set() {} };
+  }
+  const v = document.createElement("button");
+  v.type = "button";
+  icText(v, "thumb", "");
+  const num = v.lastChild;
+  let cur = w;
+  v.onclick = () => {
+    if (voted.has(cur.i)) return;
+    voted.add(cur.i);
+    v.setAttribute("aria-pressed", "true");
+    num.textContent = String(cur.v + 1);
+    // nachgeschickt wie alle einmaligen Meldungen: der PC zählt je Handy nur eine Stimme
+    sendSure({ k: "vote", w: cur.i });
+  };
+  li.append(v);
+  return {
+    li,
+    set(x) {
+      cur = x;
+      num.textContent = String(x.v);
+      v.setAttribute("aria-pressed", String(voted.has(x.i)));
+    },
+  };
 }
 // eine Zeile: Cover, Titel, Interpret (Cover nur von Spotifys Bildserver)
 function songRow(w, by) {
@@ -2926,11 +2952,26 @@ const rcClean = (x) => ({
   lvs: (Array.isArray(x.lvs) ? x.lvs : []).slice(0, 5).map((n) => String(n).slice(0, 24)),
   vns: (Array.isArray(x.vns) ? x.vns : []).slice(0, 30).filter((v) => Array.isArray(v)).map(([k, n]) => [String(k).slice(0, 20), String(n).slice(0, 40)]),
 });
+// Gebaut wird nur, wenn sich der Aufbau ändert (erster Stand, andere Sprache); jeder neue Stand vom PC (die Antwort
+// auf jeden Befehl kommt zweimal) ändert nur Texte und Markierungen. Früher wurde alles neu gebaut: traf ein Stand
+// zwischen Drücken und Loslassen ein, ging der Tipp verloren (der Knopf war schon ein anderer).
 function drawRc() {
   if ($("rc").hidden) return;
-  const body = $("rcBody"), s = rcS, key = JSON.stringify(s);
-  if (key === rcDrawn) return;
-  rcDrawn = key;
+  const body = $("rcBody"), s = rcS, key = JSON.stringify(s ? [s.lvs, s.vns, !!hostKey] : null);
+  if (key !== rcDrawn) {
+    rcDrawn = key;
+    rcBuild(body, s);
+  }
+  if (!s) return;
+  body.querySelector(".rcplay use")?.setAttribute("href", "#i-" + (s.pl ? "pause" : "play"));
+  const vol = body.querySelector(".rcvol");
+  if (vol) vol.textContent = T.rcVol + " · " + s.vol + " %";
+  body.querySelectorAll(".rclv button").forEach((b, i) => b.setAttribute("aria-pressed", String(s.lv === i + 1)));
+  // die Auswahl nicht unter dem Finger umstellen, solange sie offen ist
+  const sel = body.querySelector(".rcsel");
+  if (sel && sel.value !== s.vn && document.activeElement !== sel) sel.value = s.vn;
+}
+function rcBuild(body, s) {
   body.textContent = "";
   const btn = (text, label, fn, pressed) => {
     const b = document.createElement("button");
@@ -2950,19 +2991,23 @@ function drawRc() {
     d.append(...kids);
     return d;
   };
-  const cap = (text) => {
+  const cap = (text, cls) => {
     const c = document.createElement("small");
     c.textContent = text;
+    if (cls) c.className = cls;
     return c;
   };
-  const icBtn = (name, label, fn) => {
+  const icBtn = (name, label, fn, cls) => {
     const b = btn("", label, fn);
     b.append(ic(name));
+    if (cls) b.className = cls;
     return b;
   };
-  body.append(row("rcrow", icBtn("prev", T.rcPrev, () => rcCmd("prev")), icBtn(s?.pl ? "pause" : "play", T.rcPlay, () => rcCmd("play")), icBtn("skip", T.rcNext, () => rcCmd("next"))));
+  body.append(row("rcrow", icBtn("prev", T.rcPrev, () => rcCmd("prev")), icBtn(s?.pl ? "pause" : "play", T.rcPlay, () => rcCmd("play"), "rcplay"), icBtn("skip", T.rcNext, () => rcCmd("next"))));
   if (!s) return void body.append(cap(T.rcWait));
-  body.append(cap(T.rcVol + " · " + s.vol + " %"), row("rcrow", btn("−", T.rcVol + " −", () => rcCmd("vol", "", Math.max(0, s.vol - 10))), btn("+", T.rcVol + " +", () => rcCmd("vol", "", Math.min(100, s.vol + 10)))));
+  // die Lautstärke beim Tippen aus dem neuesten Stand, nicht aus dem beim Bauen
+  const vol = () => rcS?.vol ?? s.vol;
+  body.append(cap("", "rcvol"), row("rcrow", btn("−", T.rcVol + " −", () => rcCmd("vol", "", Math.max(0, vol() - 10))), btn("+", T.rcVol + " +", () => rcCmd("vol", "", Math.min(100, vol() + 10)))));
   if (s.lvs.length) body.append(cap(T.rcLvl), row("rcrow rclv", ...s.lvs.map((n, i) => btn(n, "", () => rcCmd("lvl", "", i + 1), s.lv === i + 1))));
   if (s.vns.length) {
     const sel = document.createElement("select");

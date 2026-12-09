@@ -10,6 +10,14 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 <!-- Filled in by the theme author: add Added / Changed / Fixed / Removed entries here before tagging the next release. -->
 
+### Fixed
+
+| | Before | Now |
+|---|---|---|
+| **Taps on guests' phones** | The phone remote and the wish list rebuilt their buttons on every update from the PC; a tap that landed at that moment was lost. | The buttons stay put and only their numbers change, so every tap counts. |
+| **Refused wishes** | A guest with too many open wishes got the reason only once; on a patchy connection it could get lost and the wish just vanished. | The answer is sent twice, so the guest learns why. |
+| **Long parties on slower PCs** | The background readability check only worked when the PC had a moment to spare; on a PC that was busy all party long it worked through almost nothing, and its queue – and the memory it held – kept growing. | It works through a small part even when the PC is busy, so the queue stays short. |
+
 ## [1.36.0] – 2026-12-09
 
 Each entry says what it was like before and what it is like now.

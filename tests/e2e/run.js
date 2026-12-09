@@ -6,6 +6,7 @@
 //   E2E_PART=2 npm run test:games          nur der zweite von fünf Teilen (so teilt CI die Fälle auf)
 //   E2E_RELAY=public npm run test:games    über die echten öffentlichen Relays statt lokal
 //   E2E_LANG=en npm run test:games         die Handys auf Englisch
+//   E2E_THROTTLE=4 E2E_SLOW=2 npm run test:games   wie auf einem langsamen GitHub-Rechner (siehe THROTTLE unten)
 const { app, BrowserWindow, session } = require("electron");
 const fs = require("fs"), path = require("path"), http = require("http");
 const { startBroker } = require("./broker.js");
@@ -90,6 +91,23 @@ async function measureSpeed() {
   const f = Math.max(node / SPEED_REF.node, pg / SPEED_REF.page);
   if (!SLOW_FIXED) SLOW = Math.round(Math.min(5, Math.max(process.env.CI ? 2 : 1, f)) * 10) / 10;
   console.log(`Tempo: Node ${node.toFixed(0)} ms, Seite ${pg.toFixed(0)} ms → Faktor ${f.toFixed(2)}, Zeitlimits × ${SLOW}${SLOW_FIXED ? " (E2E_SLOW)" : ""}`);
+}
+// Langsame Rechner nachstellen: E2E_THROTTLE=4 bremst jedes Fenster per DevTools (Emulation.setCPUThrottlingRate)
+// auf ein Viertel, E2E_THROTTLE=6,2 das große Bild sechsfach und die Handys doppelt. Zusammen mit E2E_SLOW=2 kommen
+// so die Wackler zum Vorschein, die sonst nur auf GitHub auftreten (zwei langsame Kerne, xvfb).
+const [THROTTLE_BIG, THROTTLE_PHONE] = (() => {
+  const [b, p = b] = String(process.env.E2E_THROTTLE || "").split(",").map(Number);
+  return [b > 1 ? b : 0, p > 1 ? p : 0];
+})();
+// E2E_THROTTLE: gleich und nach jedem Laden (ein neuer Renderer vergisst die Bremse) wieder setzen
+function brake(wc, rate, name) {
+  if (!rate) return;
+  const set = () => {
+    if (!wc.debugger.isAttached()) wc.debugger.attach("1.3");
+    wc.debugger.sendCommand("Emulation.setCPUThrottlingRate", { rate }).catch((e) => console.log(`E2E_THROTTLE (${name}): ${e.message}`));
+  };
+  set();
+  wc.on("did-finish-load", set);
 }
 async function until(fn, ms, what) {
   const t0 = Date.now(), lim = ms * SLOW;
@@ -206,12 +224,21 @@ class Win {
     ok(!p.moving, `${this.name}: „${sel}“ kommt nicht zur Ruhe`);
     ok(!p.off, `${this.name}: „${sel}“ liegt außerhalb des Bildes`);
     ok(p.on, `${this.name}: „${sel}“ ist verdeckt von ${p.hit}`);
+    // opts.at: genau zu dieser Zeit tippen (Takt) – die Prüfung oben braucht unter Last unterschiedlich lange
+    if (opts.at) await wait(opts.at - Date.now());
     this.wc.sendInputEvent({ type: "mouseMove", x: p.x, y: p.y });
     await wait(15);
     this.wc.sendInputEvent({ type: "mouseDown", x: p.x, y: p.y, button: "left", clickCount: 1 });
     await wait(15);
     this.wc.sendInputEvent({ type: "mouseUp", x: p.x, y: p.y, button: "left", clickCount: 1 });
     await wait(30);
+  }
+  // neu laden und warten, bis die Seite wirklich da ist (location.reload() per Skript kehrt sofort zurück; unter
+  // Last lief der Test dann schon gegen die alte oder eine halb geladene Seite)
+  async reload() {
+    const done = new Promise((r) => this.wc.once("did-finish-load", r));
+    this.wc.reload();
+    await done;
   }
   async shot(file) {
     if (this.gone) return;
@@ -235,6 +262,9 @@ const big = {
   hover: async () => {
     T.wc.sendInputEvent({ type: "mouseMove", x: 640, y: 300 + Math.floor(Math.random() * 40) });
     await wait(60);
+    // die Bewegung weckt die Bedienung aus dem Ruhemodus (Party): auf einem langsamen Rechner kommt sie erst einen
+    // Moment später an, bis dahin liegt nur der Verschiebe-Streifen oben
+    await until(() => T.js(`!document.getElementById("mirage-immersive")?.classList.contains("is-idle")`), 1500, "die Maus weckt die Bedienung");
   },
 };
 // Text der Zeile mit der goldenen Medaille (auf dem Podest oder in der Rangliste)
@@ -429,17 +459,18 @@ async function beatGame() {
   await allPhones((s) => s.k === "beat" && s.st === "go", 5000, "beat: läuft auf den Handys");
   const look = await T.js(`(async () => {
     const g = document.querySelector(".m-im-game"), seen = new Set();
-    for (let i = 0; i < 40; i++) { seen.add(g.querySelector(".m-g-light.is-on") ? [...g.querySelectorAll(".m-g-light")].findIndex((l) => l.classList.contains("is-on")) : -1); await new Promise((r) => setTimeout(r, 70)); }
+    // höchstens ~3 s hinsehen, aufhören, sobald die Lichter wandern: das Spiel dauert nur 10 s, getippt wird danach
+    for (let i = 0; i < 40 && seen.size < 2; i++) { seen.add(g.querySelector(".m-g-light.is-on") ? [...g.querySelectorAll(".m-g-light")].findIndex((l) => l.classList.contains("is-on")) : -1); await new Promise((r) => setTimeout(r, 70)); }
     return { lights: [...seen].length, ring: !!g.querySelector(".m-g-beat"), scale: g.querySelector(".m-g-beat")?.style.scale, bpm: g.querySelector(".m-g-bpm")?.textContent };
   })()`);
   ok(look.ring && look.lights >= 2, `beat: Ring und Lichter laufen auf dem großen Bild: ${JSON.stringify(look)}`);
   ok(/\d+ BPM/.test(look.bpm), `beat: Tempo wird angezeigt: ${look.bpm}`);
   const ms = 60000 / Number(look.bpm.split(" ")[0]);
-  for (let i = 0; i < 6; i++) {
-    await P[0].click(".gring");
-    await wait(Math.max(0, ms - 70));
-  }
-  const score = await P[0].js(`Number(document.getElementById("gBeatN")?.textContent || 0)`);
+  // im Takt: jeder Tipp zu seiner festen Zeit (früher Pause nach jedem Klick – dauerte der Klick selbst unter Last
+  // länger, lagen die Abstände neben dem Takt)
+  const t0 = Date.now() + 200;
+  for (let i = 0; i < 6; i++) await P[0].click(".gring", { at: t0 + i * ms });
+  const score = await until(() => P[0].js(`Number(document.getElementById("gBeatN")?.textContent || 0)`), 1500, "beat: Tippen im Takt bringt Punkte").catch(() => 0);
   ok(score > 0, `beat: Tippen im Takt bringt Punkte (${score})`);
   await until(async () => /Alpha/.test((await big.state()).text), 3000, "beat: Alpha erscheint im Rennen");
   await allPhones((s) => s.st === "end", 14000, "beat: Siegerehrung");
@@ -565,6 +596,9 @@ async function bombGame() {
         const b = await big.state();
         // schon explodiert, das Handy weiß es nur noch nicht
         if (b.st !== "go") break;
+        // das Handy zeigt noch die Bombe, der PC hat sie aber schon weitergegeben (der neue Stand ist unterwegs):
+        // ein Tipp darauf zählt zu Recht nicht – auf das Handy warten, das sie wirklich hat
+        if (!b.text.includes(ph.name + " hat")) continue;
         await ph.click("#game .gbombbtn");
         passes++;
         await until(async () => {
@@ -821,14 +855,27 @@ const bigGuest = (sel, name) => T.js(`(() => {
   const c = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.includes(${JSON.stringify(name)}));
   return c ? { dot: c.querySelector(".m-g-dot")?.style.background || "" } : null;
 })()`);
+// wieder Gamma, für die Fälle danach – auch wenn der Fall unterwegs scheitert (sonst scheitern late-join & Co. mit)
 async function guestProfile() {
+  try {
+    await guestProfileSteps();
+  } finally {
+    await P[2].js(`localStorage.setItem("mlName", "Gamma"); localStorage.setItem("mlProf", "1"); localStorage.removeItem("mlCol"); 1`).catch(() => {});
+    await P[2].reload();
+    await until(() => P[2].js(`document.body.classList.contains("on")`).catch(() => false), 10000, "profil: Gamma ist wieder verbunden").catch(() => {});
+  }
+}
+async function guestProfileSteps() {
   const Z = P[2];
   await ensurePhones("guest-profile");
-  await Z.js(`for (const k of ["mlName", "mlCol", "mlProf"]) localStorage.removeItem(k); location.reload(); 1`).catch(() => {});
-  await wait(500);
+  await Z.js(`for (const k of ["mlName", "mlCol", "mlProf"]) localStorage.removeItem(k); 1`);
+  await Z.reload();
   await until(() => Z.js(`!document.getElementById("prof").hidden`).catch(() => false), 10000, "profil: beim ersten Mal wird nach Name und Farbe gefragt");
   await Z.click("#pName");
+  // erst tippen, wenn das Feld den Fokus hat, und weiter, wenn der Name drinsteht (ein langsames Handy hängt hinterher)
+  await until(() => Z.js(`document.activeElement?.id === "pName"`), 2000, "profil: das Namensfeld hat den Fokus");
   await Z.wc.insertText("Zoë");
+  await until(() => Z.js(`document.getElementById("pName").value === "Zoë"`), 2000, "profil: der Name steht im Feld");
   await Z.click("#pSw .swb", { index: 5 });
   await Z.click("#pOk");
   const me = await Z.js(`({ n: localStorage.getItem("mlName"), c: localStorage.getItem("mlCol"), asked: localStorage.getItem("mlProf"), btn: document.getElementById("bMe").textContent, bg: document.getElementById("bMe").style.background, open: !document.getElementById("prof").hidden })`);
@@ -888,9 +935,6 @@ async function guestProfile() {
   await T.js(`document.querySelector(".m-im-wishtoast .m-im-wish-all")?.click(); 1`);
   await wait(400);
   await T.js(`document.querySelector(".m-im-wish-no")?.click(); document.querySelector(".m-im-side-x")?.click(); 1`);
-  // wieder Gamma, für die Fälle danach
-  await Z.js(`localStorage.setItem("mlName", "Gamma"); localStorage.removeItem("mlCol"); location.reload(); 1`).catch(() => {});
-  await wait(1500);
 }
 // Später einsteigen: ein Gast scannt mitten im Spiel, spielt ab sofort mit und behält seine Punkte auch nach dem Neuladen
 async function lateJoin() {
@@ -1348,7 +1392,8 @@ async function coverGame() {
       await P[1].click(...tile((right + 1) % 4));
       // später richtig: weniger Punkte, und das Bild ist inzwischen schärfer
       await wait(4000);
-      ok((await look()).n > first.n, "cover: das Bild wird mit der Zeit schärfer");
+      // die nächste Stufe setzt erst das nächste Zeichnen des großen Bilds: auf einem langsamen Rechner einen Moment später
+      await until(async () => (await look()).n > first.n, 1500, "cover: das Bild wird mit der Zeit schärfer");
       await P[2].click(...tile(right));
       const rev = await allPhones((s) => s.st === "rev" && s.round === `${r}/2`, 6000, `cover: Auflösung ${r}`);
       const plus = (s) => Number((/\+(\d+)/.exec(s.text) || [])[1] || 0);
@@ -1702,12 +1747,14 @@ async function karaokeGame() {
   // die Datei passend zur Stelle, ab dem Klick gerechnet (PC-Uhr wie das Handy sie kennt)
   // die Stelle (Einsätze, Tonhöhen) kommt mit dem „ready“-Stand; unter Last (CI) einen Moment später – erst danach
   // lesen, sonst singt die Testdatei nach einem halbfertigen Stand
-  await until(() => S.js(`!!(kPart?.d?.ch?.length && kPart.d.on?.length >= 3)`), 4000, "karaoke: das Handy hat Einsätze und Tonhöhen der Stelle");
+  await until(() => S.js(`!!(kPart?.d?.ch?.length && kPart.d.on?.length >= 3)`), 8000, "karaoke: das Handy hat Einsätze und Tonhöhen der Stelle");
   const info = await S.js(`({ at: cur.g.at, kp: kPart.d, pc: Date.now() - skew })`);
   ok(info.at - info.pc > 4000 && info.at - info.pc < 13000, `karaoke: Vorlauf vor der Stelle reicht fürs Mikro und den Grundpegel (${info.at - info.pc} ms)`);
   console.log(`    karaoke: Song ${await T.js(`__sp.now().i`)}, Stelle ${info.kp.ln.length} Zeilen (${info.kp.ln.map((l) => l[0] + "–" + l[1]).join(", ")}), ${info.kp.on.length} Einsätze, Länge ${info.kp.len} ms`);
   const open = info.pc + 120;
   writeWav(MIC_WAV, 48000, (info.at + info.kp.len + 1500 - open) / 1000, karaokeVoice(info.kp, info.at, open));
+  // Mitschrift fürs Protokoll: wie viel Ton in wie viel Zeit ankam (fehlende Blöcke) und ob der PC die Startzeit verschob
+  await S.js(`(() => { window.__kd = { at0: cur.g.at, ats: [], n: 0, w0: 0, w1: 0, sr: 0 }; const kh = kHop; kHop = (r, b) => { const d = __kd; if (!d.w0) d.w0 = Date.now(); d.w1 = Date.now(); d.n += b.length; d.sr = r.sr; if (r.at !== d.ats[d.ats.length - 1]) d.ats.push(r.at); return kh(r, b); }; })(); 1`);
   await S.click("#game .gkmic");
   const rec = await until(() => S.js(`kRec && kRec.t0 ? { t0: kRec.t0, worklet: !!kRec.node?.port } : null`), 5000, "karaoke: Mikro ist an");
   console.log(`    karaoke: Mikro liest ab ${Math.round(rec.t0 - open)} ms nach der angenommenen Zeit, AudioWorklet: ${rec.worklet}`);
@@ -1728,6 +1775,8 @@ async function karaokeGame() {
   ok(sent.length >= 1 && sent.every((v) => Array.isArray(v) && v.length === 4 && v.every((x) => typeof x === "number")), "karaoke: vom Handy kommen nur vier Zahlen: " + JSON.stringify(sent));
   const [s, t, p, d] = sent[0];
   console.log(`    karaoke: gesamt ${s}, Timing ${t}, Töne ${p}, Dabei ${d}`);
+  const kd = await S.js(`(() => { const d = __kd; return { at: d.ats.map((x) => x - d.at0), ton: Math.round(d.n / d.sr * 1000), zeit: d.w1 - d.w0 }; })()`);
+  console.log(`    karaoke: ${kd.ton} ms Ton in ${kd.zeit} ms, Startzeit vom PC verschoben um ${kd.at.join("/")} ms`);
   // Chromium beginnt die Datei beim Öffnen des Geräts, das Handy zählt ab dem ersten Block, der bei ihm ankommt: unter
   // Last liegen dazwischen bis zu einige hundert Millisekunden, die nur hier im Test als Verspätung zählen. Darum ist
   // die Grenze fürs Timing weit; wie fein es unterscheidet, prüfen die Unit-Tests (tests/unit/karaoke.test.js).
@@ -1886,10 +1935,13 @@ async function reactions() {
   // dasselbe Handy tippt zehnmal schnell hintereinander: höchstens eine Reaktion je 0,7 s kommt an
   await wait(1000);
   await T.js(`__rw.length = 0; 1`);
-  await P[1].js(`for (let i = 0; i < 10; i++) setTimeout(() => sendUp({ k: "react", r: "fire" }), i * 60); 1`);
+  await P[1].js(`window.__rt = []; for (let i = 0; i < 10; i++) setTimeout(() => (__rt.push(Date.now()), sendUp({ k: "react", r: "fire" })), i * 60); 1`);
   await wait(2200);
   const same = await T.js(`__rw.reduce((a, w) => a + w.n, 0)`);
-  ok(same === 1, "reaktion: ein Handy, zehn Taps in 0,6 s – angekommen: " + same);
+  // ein langsames Handy verschleppt die Zeitgeber: liegen die zehn Taps doch über 0,7 s auseinander, darf je
+  // angefangene 0,7 s eine durch
+  const span = await P[1].js(`__rt[__rt.length - 1] - __rt[0]`), most = span < 600 ? 1 : 1 + Math.ceil(span / 700);
+  ok(same >= 1 && same <= most, `reaktion: ein Handy, zehn Taps in ${span} ms – angekommen: ${same} (höchstens ${most})`);
   // 30 Gäste auf einmal: eine große Welle (höchstens zwei) statt 30 einzelner Zeichen
   await T.js(`__rw.length = 0; 1`);
   await P[2].js(`for (let i = 0; i < 30; i++) sendUp({ k: "react", r: ["heart", "fire", "clap", "wow"][i % 4], id: "crowd-" + i + "-abcdef" }); 1`);
@@ -2007,10 +2059,12 @@ async function idleHidden() {
   } finally {
     await T.js(`delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event("visibilitychange")); 1`);
   }
-  const n2 = await T.js("__rafN");
-  await wait(1000);
-  const n3 = await T.js("__rafN");
-  ok(n3 - n2 > 10, `wieder sichtbar: die Party zeichnet sofort weiter (${n3 - n2} Bilder in 1 s)`);
+  // mehr als 10 Bilder in der ersten Sekunde (auf langsamen Rechnern, E2E_SLOW, entsprechend länger: dort malt das
+  // Fenster weniger Bilder je Sekunde, gemeint ist nur, dass die Bildschleife sofort wieder läuft)
+  const n2 = await T.js("__rafN"), t2 = Date.now();
+  await until(async () => (await T.js("__rafN")) - n2 > 10, 1000, `wieder sichtbar: die Party zeichnet sofort weiter (mehr als 10 Bilder in ${SLOW} s)`).catch(async (e) => {
+    throw new Error(`${e.message}: ${(await T.js("__rafN")) - n2} Bilder in ${Date.now() - t2} ms`);
+  });
 }
 // Dauerlauf im Kleinen (1.27 perf): viele Songwechsel, Einstellungen auf und zu, Verdecken – danach dürfen Listener an
 // window/document, DOM-Knoten (auch abgehängte, die noch jemand festhält) und offene Objekt-URLs nicht mitwachsen.
@@ -2059,7 +2113,14 @@ async function soakLite() {
   const a = await snap();
   for (let i = 0; i < 12; i++) await cycle(i);
   await wait(1500);
-  const b = await snap();
+  let b = await snap();
+  // auf einem langsamen Rechner ist der letzte Songwechsel (Liedtext, Überblendung) nach 1,5 s noch nicht fertig:
+  // was dann noch hängt, ist unterwegs und keine Lücke – ein echtes Leck bleibt auch nach weiteren Sekunden
+  for (let i = 0; i < 4 && (b.nodes - a.nodes >= 2000 || b.win - a.win > 1 || b.doc - a.doc > 1); i++) {
+    console.log(`    soak: nach dem letzten Songwechsel noch +${b.nodes - a.nodes} Knoten, Listener +${b.win - a.win}/+${b.doc - a.doc} – noch einmal messen`);
+    await wait(1500);
+    b = await snap();
+  }
   const d = { win: b.win - a.win, doc: b.doc - a.doc, nodes: b.nodes - a.nodes, jsl: b.jsl - a.jsl, urls: b.urls - a.urls };
   ok(d.win <= 1 && d.doc <= 1, `soak: Listener an window/document wachsen nicht (${JSON.stringify(a)} -> ${JSON.stringify(b)})`);
   ok(d.nodes < 2000, `soak: keine festgehaltenen DOM-Bäume (+${d.nodes} Knoten nach 12 Songs und 4× Einstellungen)`);
@@ -3323,6 +3384,7 @@ async function updateNote() {
   session.fromPartition(part).webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(http|ws):\/\/(localhost|127\.0\.0\.1)|^data:|^blob:|^devtools:/.test(d.url) }));
   const W = new Win("Update", new BrowserWindow({ width: 1100, height: 760, useContentSize: true, show: false, webPreferences: { offscreen: true, backgroundThrottling: false, sandbox: false, contextIsolation: false, partition: part } }));
   W.wc.setFrameRate(12);
+  brake(W.wc, THROTTLE_BIG, "Update");
   const note = () => W.js(`(() => {
     const n = document.querySelector(".m-updnote");
     return n && !n.classList.contains("is-gone") ? { text: n.innerText.replace(/\\s+/g, " "), warn: n.classList.contains("is-warn"), buttons: n.querySelectorAll(".m-updnote-btn").length } : null;
@@ -6699,6 +6761,7 @@ app.whenReady().then(async () => {
       dbg.sendCommand("Network.setUserAgentOverride", { userAgent: win.webContents.getUserAgent(), acceptLanguage: PHONE_LANG }).catch((e) => console.log("E2E_LANG geht nicht: " + e.message));
       dbg.sendCommand("Emulation.setLocaleOverride", { locale: PHONE_LANG }).catch(() => {});
     }
+    brake(win.webContents, name === "Big" ? THROTTLE_BIG : THROTTLE_PHONE, name);
     return new Win(name, win);
   };
   T = make("Big", 1280, 800, "e2e-theme");
@@ -6740,7 +6803,8 @@ app.whenReady().then(async () => {
   const hard = setTimeout(() => {
     console.log("Gesamt-Zeitlimit erreicht");
     process.exit(2);
-  }, 70 * 60e3);
+  }, 70 * 60e3 * Math.max(1, THROTTLE_BIG / 2));
+  if (THROTTLE_BIG || THROTTLE_PHONE) console.log(`Gebremst: großes Bild ${THROTTLE_BIG || 1}×, Handys ${THROTTLE_PHONE || 1}× langsamer · Wartezeiten ×${SLOW}`);
   // ein Versuch eines Falls: "" = bestanden, sonst die Fehlermeldung (Bilder unter out/, danach aufgeräumt)
   // höchstens so lange je Versuch: ein hängender Fall darf nicht alle folgenden mitreißen
   const CASE_LIMIT = 8 * 60e3;

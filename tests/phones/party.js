@@ -3,6 +3,15 @@
 const crypto = require("crypto");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// statt fest zu warten: bis die Bedingung gilt (höchstens ms), dann den letzten Wert zurück – die Prüfung danach bleibt
+// dieselbe. Ein langsamer Rechner (GitHub, WebKit ohne GPU) braucht für dasselbe nur länger.
+async function settle(fn, ok, ms) {
+  let v;
+  for (const t0 = Date.now(); ; await sleep(100)) {
+    v = await fn();
+    if (ok(v) || Date.now() - t0 > ms) return v;
+  }
+}
 
 // wie seal() im Theme: 12 Byte IV, dann AES-GCM-Text samt Prüfsumme
 function sealWith(key) {
@@ -304,7 +313,8 @@ async function photoCheck(browser, env, o, check) {
     // Senden: Stücke mit Kennung, Nummer, Anzahl und Prüfsumme – abgefangen statt über den Relay
     await p.page.eval(`(() => { window.__sent = []; sendSure = (o) => (__sent.push(o), true); return 1; })()`);
     await p.page.eval(`photoPush(window.__bytes).then(() => 1)`);
-    await sleep(2400);
+    // die Stücke gehen im Abstand von 0,3 s hinaus: warten, bis das letzte gemeldet ist
+    await settle(() => p.page.eval(`document.getElementById("phMsg").textContent`), (m) => /100 %/.test(m), 8000);
     const sent = await p.page.eval(`(async () => {
       const l = __sent.filter((m) => m.k === "photo"), d = l.map((m) => m.d).join("");
       const b = Uint8Array.from(atob(d), (c) => c.charCodeAt(0));
@@ -319,13 +329,12 @@ async function photoCheck(browser, env, o, check) {
     // Antwort des Themes an dieses Handy: wartet auf Freigabe, dann freigegeben
     const me = await p.page.eval("myId");
     const ack = (st) => env.broker.publish(`${p.topic}/r/${me}`, sealWith(o.key)({ v: 1, s: Date.now(), r: -1, res: [], pho: { p: sent.p, st } }));
+    const phMsg = () => p.page.eval(`document.getElementById("phMsg").textContent`);
     ack("wait");
-    await sleep(500);
-    let msg = await p.page.eval(`document.getElementById("phMsg").textContent`);
+    let msg = await settle(phMsg, (m) => m === "Gesendet – wartet auf Freigabe.", 3000);
     if (msg !== "Gesendet – wartet auf Freigabe.") problems.push("nach dem Senden: " + msg);
     ack("ok");
-    await sleep(500);
-    msg = await p.page.eval(`document.getElementById("phMsg").textContent`);
+    msg = await settle(phMsg, (m) => /^Freigegeben/.test(m), 3000);
     if (!/^Freigegeben/.test(msg)) problems.push("nach der Freigabe: " + msg);
     // gleich noch eins: das Handy bremst selbst (30 s)
     await p.page.eval(`photoGo(window.__photo).then(() => 1)`);
