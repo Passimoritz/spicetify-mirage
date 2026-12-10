@@ -666,6 +666,19 @@ html.mirage-cd :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotColla
   mask: radial-gradient(circle closest-side, transparent 48%, #000 50.5%);
 }
 
+/* 1.36.3 „Albumbild auf der Scheibe“ aus: die Scheibe ohne Cover – die Platte bekommt ein Etikett in der
+   Akzentfarbe, die CD bleibt blankes Silber (das Bild liegt weiter im DOM: color.js liest daraus die Farben) */
+html.mirage-disc-plain :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art > img {
+  visibility: hidden;
+}
+html.mirage-disc-plain.mirage-vinyl :is(.main-nowPlayingWidget-coverArt, [data-testid="CoverSlotCollapsed__container"], .main-coverSlotCollapsed-container) .cover-art::after {
+  background:
+    radial-gradient(circle closest-side, #eceef2 0 2.4%, #8a8f98 3.6%, rgb(0 0 0 / 0.5) 4.8%, transparent 6.5%),
+    radial-gradient(circle closest-side, transparent 0 13%, rgb(255 255 255 / 0.18) 14%, transparent 15.5% 33%, rgb(0 0 0 / 0.45) 35%, transparent 37%),
+    var(--m-sv-label);
+  --m-sv-label: radial-gradient(circle closest-side, rgba(var(--m-b-rgb), 1) 0, rgba(var(--m-a-rgb), 1) 34%, transparent 34.6%);
+}
+
 /* ==========================================================================
    LYRICS: Bühnenlicht
    ========================================================================== */
@@ -1769,6 +1782,23 @@ html:is(.mirage-calm, .mirage-lite) #mirage-immersive .m-im-glx {
 #mirage-immersive.is-shatter[data-disc] .m-im-spin,
 #mirage-immersive.is-shatter[data-disc] .m-im-sheen {
   visibility: hidden;
+}
+/* 1.36.3 „Albumbild auf der Scheibe“ aus (data-disc-plain): ohne Cover – Etikett in der Akzentfarbe auf der Platte,
+   die CD ganz Silber bis an die Nabe */
+#mirage-immersive[data-disc-plain] .m-im-label img {
+  visibility: hidden;
+}
+#mirage-immersive[data-disc-plain][data-disc="vinyl"] .m-im-label {
+  background:
+    radial-gradient(circle closest-side, transparent 0 40%, rgb(255 255 255 / 0.16) 41.5%, transparent 43.5% 88%, rgb(255 255 255 / 0.12) 90%, transparent 92%),
+    radial-gradient(130% 130% at 30% 20%, rgba(var(--m-b-rgb), 1), rgba(var(--m-a-rgb), 1) 60%, rgba(var(--m-c-rgb), 1));
+}
+#mirage-immersive[data-disc-plain][data-disc="cd"] .m-im-label {
+  display: none;
+}
+#mirage-immersive[data-disc-plain][data-disc="cd"] .m-im-spin::before {
+  -webkit-mask: radial-gradient(circle closest-side, transparent 33.6%, #000 34.2%);
+  mask: radial-gradient(circle closest-side, transparent 33.6%, #000 34.2%);
 }
 /* === end disc === */
 /* Titel, Fortschritt, Steuerung */
@@ -12142,3 +12172,673 @@ html.mirage-light .x-progressBar-progressBarBg {
   outline: none !important;
 }
 /* === end 1.34 immersive === */
+
+/* === 1.36.3 Einstellungs-Rework (settings.js: PAGES, navBar, buildPages) ===
+   Leiste links mit zehn kurzen Seiten in vier Abschnitten und dem Filter „Von dir geändert“, rechts Suche und die Karten der Seite. Das Fenster
+   ist breiter und hat eine feste Höhe: beim Seitenwechsel springt es nicht. Schmal (unter 760 px) steht die Leiste als
+   waagrechte Reihe über der Suche. Beim Suchen und Filtern stehen alle Seiten untereinander, jede mit kleinem Titel. */
+.spicetify-popup-container-large:has(.mirage-settings.m-studio),
+.main-embedWidgetGenerator-container:has(.mirage-settings.m-studio) {
+  width: min(980px, calc(100vw - 48px));
+
+  /* nie höher als das Fenster erlaubt: sonst ließe sich der ganze Inhalt ein paar Pixel verschieben */
+  box-sizing: border-box;
+  height: min(820px, calc(100vh - 64px));
+}
+:is(.spicetify-popup-content, .main-trackCreditsModal-mainSection) > main > .mirage-settings.m-studio {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "nav bar"
+    "nav scroll";
+}
+/* nur die Karten scrollen: der Fensterinhalt selbst bleibt stehen (sonst rutschte die Suchleiste um ein paar Pixel mit) */
+.spicetify-popup-content:has(> main > .mirage-settings.m-studio) {
+  overflow: clip;
+}
+.spicetify-popup-content:has(.m-studio) > main:has(> .m-studio) {
+  overflow: clip;
+}
+.mirage-settings.m-studio > .m-nav {
+  grid-area: nav;
+}
+.mirage-settings.m-studio > .m-search-bar {
+  grid-area: bar;
+}
+.mirage-settings.m-studio > .m-scroll {
+  grid-area: scroll;
+}
+.mirage-settings .m-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 8px 10px 16px 16px;
+  border-right: 1px solid var(--m-line);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.mirage-settings .m-nav-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 11px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--spice-subtext);
+  font: 650 13.5px / 1 var(--m-font);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    color 0.18s,
+    box-shadow 0.18s;
+}
+.mirage-settings .m-nav-btn svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  transition: transform 0.25s var(--m-ease);
+}
+.mirage-settings .m-nav-btn span {
+  white-space: normal;
+  line-height: 1.2;
+}
+.mirage-settings .m-nav-btn:hover {
+  background: var(--ms-row-hover);
+  color: var(--spice-text);
+}
+.mirage-settings .m-nav-btn:hover svg {
+  transform: scale(1.1);
+}
+.mirage-settings .m-nav-btn:focus-visible {
+  outline: 2px solid rgba(var(--m-a-rgb), 0.9);
+  outline-offset: 1px;
+}
+.mirage-settings:not(.is-searching, .is-changed) .m-nav-btn.is-active,
+.mirage-settings .m-nav-changed[aria-pressed="true"] {
+  background: linear-gradient(90deg, rgba(var(--m-a-rgb), 0.3), rgba(var(--m-a-rgb), 0.06));
+  color: var(--spice-text);
+  box-shadow: inset 3px 0 0 var(--m-a);
+}
+.mirage-settings .m-nav-btn.is-active svg {
+  color: var(--m-a);
+}
+.mirage-settings .m-nav-sep {
+  flex: none;
+  height: 1px;
+  margin: 8px 8px;
+  background: var(--m-line);
+}
+.mirage-settings .m-nav-n {
+  margin-inline-start: auto;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(var(--m-a-rgb), 0.28);
+  color: var(--spice-text);
+  font: 700 11px / 1.3 var(--m-font);
+  font-style: normal;
+}
+.mirage-settings .m-nav-n:empty {
+  display: none;
+}
+/* Seiten: nur die aktive, außer beim Suchen und Filtern */
+.mirage-settings.m-studio .m-page {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.mirage-settings.m-studio:not(.is-searching, .is-changed) .m-page:not(.is-active) {
+  display: none;
+}
+.mirage-settings.m-studio .m-page.is-active {
+  animation: m-page-in 0.28s var(--m-ease) both;
+}
+@keyframes m-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.mirage-settings .m-page-head {
+  margin: 6px 4px 4px;
+  color: var(--spice-text);
+  font: 800 24px / 1.2 var(--m-font);
+  letter-spacing: -0.01em;
+}
+.mirage-settings:is(.is-searching, .is-changed) .m-page-head {
+  margin-top: 12px;
+  color: var(--spice-subtext);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* Karten auf der Seite stehen offen: kein Pfeil, der Kopf ist nur Überschrift */
+.mirage-settings.m-studio .m-group > summary {
+  min-height: 48px;
+  padding: 0 16px;
+  cursor: default;
+}
+.mirage-settings.m-studio .m-group > summary::before {
+  display: none;
+}
+.mirage-settings.m-studio .m-group {
+  position: relative;
+  padding: 0;
+  overflow: clip;
+  background: rgba(255, 255, 255, 0.035);
+}
+/* leerer Filter: „Nichts geändert“ statt „Nichts gefunden“ */
+.mirage-settings .m-search-none .m-none-changed,
+.mirage-settings .m-search-none.is-changed .m-none-search,
+.mirage-settings .m-search-none.is-changed .m-btn {
+  display: none;
+}
+.mirage-settings .m-search-none.is-changed .m-none-changed {
+  display: block;
+}
+/* schmal: Leiste als waagrechte Reihe über der Suche */
+@media (max-width: 760px) {
+  :is(.spicetify-popup-content, .main-trackCreditsModal-mainSection) > main > .mirage-settings.m-studio {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "nav"
+      "bar"
+      "scroll";
+  }
+  .mirage-settings .m-nav {
+    flex-direction: row;
+    padding: 4px 12px 6px;
+    border-right: 0;
+    overflow-x: auto;
+  }
+  .mirage-settings .m-nav-sep {
+    width: 1px;
+    height: auto;
+    margin: 6px 4px;
+  }
+  .mirage-settings:not(.is-searching, .is-changed) .m-nav-btn.is-active,
+  .mirage-settings .m-nav-changed[aria-pressed="true"] {
+    box-shadow: inset 0 -3px 0 var(--m-a);
+  }
+}
+/* === end studio === */
+
+/* === 1.36.3 Mirage in Spotifys Einstellungen (prefs.js) ===
+   Zwei Reiter oben auf der Einstellungsseite; „Mirage“ blendet Spotifys Abschnitte aus und zeigt dieselben
+   Einstellungen wie das Fenster, in einer Fläche mit fester Höhe (Leiste links, eigener Bildlauf rechts). */
+.m-prefs-tabs {
+  display: inline-flex;
+  gap: 4px;
+  align-self: flex-start;
+  margin: 8px 0 20px;
+  padding: 4px;
+  border: 1px solid var(--m-line);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.m-prefs-tab {
+  padding: 9px 20px;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--spice-subtext);
+  font: 700 14px / 1 var(--m-font);
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.m-prefs-tab:hover {
+  color: var(--spice-text);
+}
+.m-prefs-tab[aria-selected="true"] {
+  background: var(--m-a);
+  color: #000;
+  box-shadow: 0 6px 20px -8px rgba(var(--m-a-rgb), 0.9);
+}
+.m-prefs-tab:focus-visible {
+  outline: 2px solid var(--m-a);
+  outline-offset: 2px;
+}
+[data-m-prefs="mirage"] > :not(.m-prefs-tabs, .m-prefs-host, .x-settings-headerContainer) {
+  display: none !important;
+}
+/* Spotify hält seine Einstellungsseite auf 900px – die Breite freigeben, auf beiden Reitern gleich */
+[data-m-prefs] {
+  --ms-row: rgba(255, 255, 255, 0.045);
+  --ms-row-hover: rgba(255, 255, 255, 0.075);
+  --ms-ctl: rgba(255, 255, 255, 0.06);
+  --ms-off: rgba(255, 255, 255, 0.18);
+
+  max-width: min(1240px, 100%) !important;
+}
+[data-m-prefs="spotify"] > .m-prefs-host {
+  display: none;
+}
+.m-prefs-host > .mirage-settings.m-studio {
+  --ms-edge: 22px;
+
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "nav bar"
+    "nav scroll";
+  gap: 0;
+  height: calc(100vh - 260px);
+  min-height: 520px;
+  overflow: hidden;
+  border: 1px solid var(--m-line);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.m-prefs-host > .mirage-settings.m-studio > .m-nav {
+  padding-top: 14px;
+}
+.m-prefs-host > .mirage-settings.m-studio > .m-search-bar {
+  margin-top: 14px;
+}
+.m-prefs-host > .mirage-settings.m-studio > .m-scroll {
+  min-height: 0;
+  padding: 8px var(--ms-edge) 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  mask-image: linear-gradient(transparent, #000 12px);
+}
+@media (max-width: 760px) {
+  .m-prefs-host > .mirage-settings.m-studio {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "nav"
+      "bar"
+      "scroll";
+  }
+}
+/* Der Spotify-Reiter im Aussehen des Mirage-Reiters: Rahmen, Leiste links, Karten, Zeilen, Bedienelemente mit denselben
+   Maßen wie .mirage-settings. Spotifys Abschnitte sind Geschwister der Leiste und rollen mit der Seite. */
+html.mirage-light [data-m-prefs] {
+  --ms-row: rgba(29, 26, 43, 0.05);
+  --ms-row-hover: rgba(29, 26, 43, 0.08);
+  --ms-ctl: rgba(29, 26, 43, 0.045);
+  --ms-off: rgba(29, 26, 43, 0.24);
+}
+[data-m-prefs="spotify"] {
+  display: grid !important;
+  grid-template-columns: 232px minmax(0, 1fr);
+  align-content: start;
+  gap: 0 !important;
+  position: relative;
+}
+[data-m-prefs="spotify"] > .x-settings-section,
+[data-m-prefs="spotify"] > div {
+  grid-column: 2;
+}
+[data-m-prefs="spotify"] > .x-settings-headerContainer,
+[data-m-prefs="spotify"] > .m-prefs-tabs {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+[data-m-prefs="spotify"] > .x-settings-headerContainer {
+  grid-row: 1;
+  justify-self: stretch;
+}
+[data-m-prefs="spotify"] > .m-prefs-tabs {
+  grid-row: 2;
+  margin: 32px 0 44px;
+}
+/* Rahmen um Leiste und Karten: schwebend, sonst hielte er den Abschnitten die Plätze im Raster besetzt */
+[data-m-prefs="spotify"]::before {
+  content: "";
+  position: absolute;
+  grid-area: 3 / 1 / auto / -1;
+  inset: 0 0 32px;
+  border: 1px solid var(--m-line);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.02);
+  pointer-events: none;
+}
+.m-prefs-nav {
+  display: none;
+}
+[data-m-prefs="spotify"] > .m-prefs-nav {
+  display: block;
+  grid-column: 1;
+  /* weit genug für alle Abschnitte; überzählige Zeilen sind leer und 0 hoch */
+  grid-row: 3 / span 60;
+  padding: 14px 10px 16px 16px;
+  border-right: 1px solid var(--m-line);
+}
+.m-prefs-nav-list {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.m-prefs-nav-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 11px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--spice-subtext);
+  font: 650 13.5px / 1.2 var(--m-font);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.m-prefs-nav-btn svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+.m-prefs-nav-btn:hover {
+  background: var(--ms-row-hover);
+  color: var(--spice-text);
+}
+.m-prefs-nav-btn:focus-visible {
+  outline: 2px solid rgba(var(--m-a-rgb), 0.9);
+  outline-offset: -2px;
+}
+.m-prefs-nav-btn.is-active {
+  background: linear-gradient(90deg, rgba(var(--m-a-rgb), 0.3), rgba(var(--m-a-rgb), 0.06));
+  color: var(--spice-text);
+  box-shadow: inset 3px 0 0 var(--m-a);
+}
+.m-prefs-nav-btn.is-active svg {
+  color: var(--m-a);
+}
+/* Karten */
+[data-m-prefs] > .x-settings-section {
+  gap: 8px;
+  margin: 10px 22px 0;
+  padding: 0 8px 8px;
+  border: 1px solid var(--m-line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  scroll-margin-top: 16px;
+}
+[data-m-prefs="spotify"] > .m-prefs-nav + .x-settings-section {
+  margin-top: 22px;
+}
+[data-m-prefs="spotify"]::after {
+  content: "";
+  grid-column: 2;
+  height: 22px;
+}
+[data-m-prefs] .x-settings-section h2 {
+  margin: 0 0 -8px;
+  padding: 15px 8px;
+  color: var(--spice-text);
+  font: 700 15px / 1.3 var(--m-font);
+}
+[data-m-prefs] .x-settings-section > :is(div:has(> h2), div:not(.x-settings-row)) > span {
+  padding: 0 8px 8px;
+}
+[data-m-prefs] .x-settings-section .x-settings-row {
+  box-sizing: border-box;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  min-height: 58px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 14px;
+  background: var(--ms-row);
+  transition: background 0.2s var(--m-ease);
+}
+[data-m-prefs] .x-settings-section .x-settings-row:has(.x-toggle-input:not(:disabled)):hover {
+  background: var(--ms-row-hover);
+}
+[data-m-prefs] .x-settings-section .x-settings-row > .x-settings-equalizerSection {
+  grid-column: 1 / -1;
+}
+[data-m-prefs] .x-settings-firstColumn:not(:has(> .x-settings-firstColumn)) {
+  min-width: 0;
+  gap: 3px;
+}
+[data-m-prefs] .x-settings-firstColumn label {
+  color: var(--spice-text);
+  font: 600 14px / 1.35 var(--m-font);
+  overflow-wrap: anywhere;
+}
+[data-m-prefs] .x-settings-section .x-settings-row span[data-encore-id="text"] {
+  font: 400 12.5px / 1.45 var(--m-font);
+  overflow-wrap: anywhere;
+}
+/* Schalter, Listen, Knöpfe */
+[data-m-prefs] .x-toggle-indicatorWrapper {
+  width: 44px;
+  background-color: var(--ms-off);
+}
+[data-m-prefs] .x-toggle-indicator {
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  background: #fff;
+}
+[data-m-prefs] .x-toggle-input:checked ~ .x-toggle-indicatorWrapper > .x-toggle-indicator {
+  transform: translateX(20px);
+}
+[data-m-prefs] .main-dropDown-dropDown {
+  width: auto;
+  min-width: min(220px, 100%);
+  max-width: 100%;
+  height: 36px;
+  border-radius: 10px !important;
+  background: var(--ms-ctl) !important;
+  color: var(--spice-text);
+  font: 600 13px var(--m-font);
+}
+[data-m-prefs] .x-settings-section [data-encore-id="buttonSecondary"] {
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 1px solid var(--m-line-strong);
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: none;
+  color: var(--spice-text);
+  font: 600 13px / 1.2 var(--m-font);
+}
+[data-m-prefs] .x-settings-section [data-encore-id="buttonSecondary"]:hover {
+  border-color: rgba(var(--m-a-rgb), 0.5);
+  background: rgba(var(--m-a-rgb), 0.16);
+  transform: none;
+}
+/* Besonderes ohne Zeile: Zoom, Ausgabegerät, Proxy */
+[data-m-prefs] .x-settings-section > .x-settings-zoomContainer {
+  margin-block: 0;
+  border-radius: 14px;
+  background: var(--ms-row);
+}
+[data-m-prefs] .x-settings-section > .x-settings-outputSectionHeader,
+[data-m-prefs] .x-settings-section > .x-settings-outputDeviceSection,
+[data-m-prefs] .x-settings-section > div[data-settings-row]:not(.x-settings-row, .x-settings-zoomContainer) {
+  padding: 8px;
+}
+/* deckte die Linie dahinter mit der alten Kartenfarbe ab: auf der neuen ein dunkler Kasten */
+[data-m-prefs] .x-settings-zoomRadioWrapper {
+  background: none;
+}
+/* nichts gefunden (Spotifys Suche) */
+[data-m-prefs="spotify"] > div:not(.x-settings-section):last-child {
+  margin: 22px;
+}
+@media (max-width: 760px) {
+  [data-m-prefs="spotify"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-m-prefs="spotify"] > .x-settings-section,
+  [data-m-prefs="spotify"] > div,
+  [data-m-prefs="spotify"]::after {
+    grid-column: 1;
+  }
+  [data-m-prefs="spotify"] > .m-prefs-nav {
+    display: none;
+  }
+}
+/* Flache Listen: eine Karte je Thema, darin Zeilen mit Trennlinie – keine Kästen in Kästen, keine Einrückung.
+   Unter-Einstellungen erscheinen erst, wenn ihr Schalter an ist (Suche und Filter zeigen sie immer). */
+.mirage-settings.m-studio {
+  --ms-gap: 0px;
+}
+.mirage-settings .m-nav-cap {
+  flex: none;
+  padding: 14px 12px 4px;
+  color: var(--spice-subtext);
+  font: 700 11px / 1.2 var(--m-font);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.mirage-settings.m-studio .m-nav-btn {
+  min-height: 36px;
+  padding-block: 7px;
+}
+html.mirage-light .mirage-settings.m-studio .m-group {
+  background: rgba(29, 26, 43, 0.035);
+}
+.mirage-settings.m-studio .m-group > summary:focus-visible {
+  outline-offset: -3px;
+}
+.mirage-settings.m-studio .m-row {
+  min-height: 54px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--m-line);
+  border-radius: 0;
+  background: transparent;
+}
+.mirage-settings.m-studio .m-row.m-field.is-side {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.mirage-settings.m-studio .m-sub {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.mirage-settings.m-studio:not(.is-searching, .is-changed) .m-sub.is-off {
+  display: none;
+}
+/* Zwischenkopf („Regeln für Songwünsche“) mit Luft nach unten */
+.mirage-settings.m-studio .m-sub > .m-schemes-head {
+  padding: 12px 16px;
+  border-top: 1px solid var(--m-line);
+}
+/* Seite mit nur einer Karte gleichen Namens: kein zweiter Titel */
+.mirage-settings.m-studio .m-page[data-page="more"] > .m-group > summary {
+  display: none;
+}
+.mirage-settings.m-studio .m-sub > .m-sub-off {
+  padding: 12px 16px 0;
+}
+.mirage-settings.m-studio .m-sub > .m-live {
+  margin: 4px 16px 14px;
+}
+.mirage-settings.m-studio .m-group > .m-builder,
+.mirage-settings.m-studio .m-group > .m-inline,
+.mirage-settings.m-studio .m-group > .m-note,
+.mirage-settings.m-studio .m-group > .m-actions:not(.m-section-reset) {
+  margin: 0 16px 14px;
+}
+/* Zurücksetzen: leise rechts im Kopf der Karte statt als Knopf unter jeder */
+.mirage-settings.m-studio .m-group > .m-section-reset {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  margin: 0;
+  padding: 0;
+}
+.mirage-settings.m-studio .m-section-reset .m-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  color: var(--spice-subtext);
+  font: 600 12px / 1.2 var(--m-font);
+}
+.mirage-settings.m-studio .m-section-reset .m-btn:hover {
+  background: var(--ms-row-hover);
+  color: var(--spice-text);
+}
+/* der Spotify-Reiter zeigt dieselben flachen Listen */
+[data-m-prefs="spotify"] > .x-settings-section {
+  gap: 0;
+  padding: 0;
+  overflow: clip;
+}
+[data-m-prefs="spotify"] .x-settings-section .x-settings-row {
+  border-top: 1px solid var(--m-line);
+  border-radius: 0;
+  background: transparent;
+}
+[data-m-prefs="spotify"] .x-settings-section h2 {
+  margin: 0;
+  padding: 15px 16px;
+}
+@media (max-width: 760px) {
+  .mirage-settings .m-nav-cap {
+    display: none;
+  }
+  .mirage-settings.m-studio .m-row.m-field.is-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* === end prefs === */
+
+/* === 1.36.3 Symbole für Spotifys eigene Einträge im Profilmenü (menuicons.js setzt data-m-ic) ===
+   Gezeichnet in Spotifys vorhandenen, leeren Symbol-Platz am Anfang der Zeile: gleiche Größe und Lage wie die
+   Symbole der Spicetify-Einträge darüber, in der Schriftfarbe der Zeile. */
+[data-m-ic] > div:first-child::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  background: currentcolor;
+  mask: var(--m-ic) center / contain no-repeat;
+}
+[data-m-ic="account"] {
+  --m-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.6'/%3E%3Ccircle cx='8' cy='6.5' r='2.3'/%3E%3Cpath d='M3.9 12.7c1-1.6 2.4-2.4 4.1-2.4s3.1.8 4.1 2.4'/%3E%3C/svg%3E");
+}
+[data-m-ic="upgrade"] {
+  --m-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.8l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.2l-3.7 2.1.8-4.2L2 6.2l4.2-.5z'/%3E%3C/svg%3E");
+}
+[data-m-ic="profile"] {
+  --m-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='5' r='2.8'/%3E%3Cpath d='M2.6 14c.7-2.8 2.8-4.4 5.4-4.4s4.7 1.6 5.4 4.4'/%3E%3C/svg%3E");
+}
+[data-m-ic="recents"] {
+  --m-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.4'/%3E%3Cpath d='M8 4.4V8l2.6 1.6'/%3E%3C/svg%3E");
+}
+[data-m-ic="support"] {
+  --m-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.4'/%3E%3Cpath d='M6.2 6.2a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4'/%3E%3Cpath d='M8 11.6v.1'/%3E%3C/svg%3E");
+}
+[data-m-ic="private"] {
+  --m-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.8 8s2.3-4.2 6.2-4.2S14.2 8 14.2 8s-2.3 4.2-6.2 4.2S1.8 8 1.8 8z'/%3E%3Ccircle cx='8' cy='8' r='2'/%3E%3Cpath d='M2.6 2.6l10.8 10.8'/%3E%3C/svg%3E");
+}
+[data-m-ic="settings"] {
+  --m-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='2.1'/%3E%3Cpath d='M8 1.6v1.7M8 12.7v1.7M1.6 8h1.7M12.7 8h1.7M3.5 3.5l1.2 1.2M11.3 11.3l1.2 1.2M3.5 12.5l1.2-1.2M11.3 4.7l1.2-1.2'/%3E%3Ccircle cx='8' cy='8' r='4.6'/%3E%3C/svg%3E");
+}
+[data-m-ic="logout"] {
+  --m-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.2 2.5H3.3a.8.8 0 0 0-.8.8v9.4c0 .4.4.8.8.8h2.9M10.4 5l3 3-3 3M13.2 8H6.4'/%3E%3C/svg%3E");
+}
+/* === end menu icons === */

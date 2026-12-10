@@ -35,6 +35,7 @@ export const IMUI_TEXT = {
     coverStyle: "Cover as", coverStyleHint: "The small cover in the player bar spins as a CD or record while music plays – the colours still come from the cover",
     coverStyle_cover: "Cover", coverStyle_cd: "CD", coverStyle_vinyl: "Vinyl", imCvDisc: "rests while the cover is a disc",
     coverImmersive: "Also in immersive mode", coverImmersiveHint: "The big cover becomes the disc too – the album art is only its label",
+    discArt: "Album art on the disc", discArtHint: "Off: a plain disc – a coloured label on the record, a bare silver CD. The colours still come from the cover",
   },
   de: {
     imThisSong: "Dieser Song", imThisView: "Diese Ansicht", imParty: "Party",
@@ -69,6 +70,7 @@ export const IMUI_TEXT = {
     coverStyle: "Cover als", coverStyleHint: "Das kleine Cover in der Wiedergabeleiste dreht sich beim Abspielen als CD oder Platte – die Farben kommen weiter vom Cover",
     coverStyle_cover: "Cover", coverStyle_cd: "CD", coverStyle_vinyl: "Platte", imCvDisc: "ruht, solange das Cover eine Scheibe ist",
     coverImmersive: "Auch im Immersiv-Modus", coverImmersiveHint: "Auch das große Cover wird zur Scheibe – das Albumbild ist nur noch ihr Etikett",
+    discArt: "Albumbild auf der Scheibe", discArtHint: "Aus: eine schlichte Scheibe – ein farbiges Etikett auf der Platte, eine blanke silberne CD. Die Farben kommen weiter vom Cover",
   },
   es: {
     imThisSong: "Esta canción", imThisView: "Esta vista", imParty: "Fiesta",
@@ -103,6 +105,7 @@ export const IMUI_TEXT = {
     coverStyle: "Portada como", coverStyleHint: "La portada pequeña de la barra de reproducción gira como un CD o un vinilo mientras suena la música; los colores siguen saliendo de la portada",
     coverStyle_cover: "Portada", coverStyle_cd: "CD", coverStyle_vinyl: "Vinilo", imCvDisc: "en pausa mientras la portada es un disco",
     coverImmersive: "También en el modo inmersivo", coverImmersiveHint: "La portada grande también se convierte en el disco: la imagen del álbum queda solo como su etiqueta",
+    discArt: "Imagen del álbum en el disco", discArtHint: "Desactivado: un disco liso, con una etiqueta de color en el vinilo y un CD plateado sin más. Los colores siguen saliendo de la portada",
   },
   fr: {
     imThisSong: "Ce titre", imThisView: "Cette vue", imParty: "Fête",
@@ -137,6 +140,7 @@ export const IMUI_TEXT = {
     coverStyle: "Pochette en", coverStyleHint: "La petite pochette de la barre de lecture tourne comme un CD ou un vinyle pendant la lecture – les couleurs viennent toujours de la pochette",
     coverStyle_cover: "Pochette", coverStyle_cd: "CD", coverStyle_vinyl: "Vinyle", imCvDisc: "en pause tant que la pochette est un disque",
     coverImmersive: "Aussi en mode immersif", coverImmersiveHint: "La grande pochette devient aussi le disque – l’image de l’album n’en est plus que l’étiquette",
+    discArt: "Pochette sur le disque", discArtHint: "Désactivé : un disque tout simple – une étiquette colorée sur le vinyle, un CD argenté nu. Les couleurs viennent toujours de la pochette",
   },
   it: {
     imThisSong: "Questo brano", imThisView: "Questa vista", imParty: "Festa",
@@ -171,6 +175,7 @@ export const IMUI_TEXT = {
     coverStyle: "Copertina come", coverStyleHint: "La copertina piccola nella barra di riproduzione gira come un CD o un vinile mentre suona la musica: i colori vengono ancora dalla copertina",
     coverStyle_cover: "Copertina", coverStyle_cd: "CD", coverStyle_vinyl: "Vinile", imCvDisc: "in pausa finché la copertina è un disco",
     coverImmersive: "Anche nella modalità immersiva", coverImmersiveHint: "Anche la copertina grande diventa il disco: l’immagine dell’album resta solo la sua etichetta",
+    discArt: "Copertina sul disco", discArtHint: "Disattivato: un disco semplice, con un’etichetta colorata sul vinile e un CD argentato e basta. I colori vengono ancora dalla copertina",
   },
   pt: {
     imThisSong: "Esta música", imThisView: "Esta visualização", imParty: "Festa",
@@ -205,6 +210,7 @@ export const IMUI_TEXT = {
     coverStyle: "Capa como", coverStyleHint: "A capa pequena na barra de reprodução gira como um CD ou vinil enquanto a música toca – as cores continuam vindo da capa",
     coverStyle_cover: "Capa", coverStyle_cd: "CD", coverStyle_vinyl: "Vinil", imCvDisc: "em pausa enquanto a capa for um disco",
     coverImmersive: "Também no modo imersivo", coverImmersiveHint: "A capa grande também vira o disco – a arte do álbum fica só como o rótulo",
+    discArt: "Capa no disco", discArtHint: "Desligado: um disco simples – um rótulo colorido no vinil, um CD prateado liso. As cores continuam vindo da capa",
   },
   nl: {
     imThisSong: "Dit nummer", imThisView: "Deze weergave", imParty: "Feest",
@@ -239,6 +245,7 @@ export const IMUI_TEXT = {
     coverStyle: "Hoes als", coverStyleHint: "De kleine hoes in de afspeelbalk draait als cd of plaat terwijl er muziek speelt – de kleuren komen nog steeds uit de hoes",
     coverStyle_cover: "Hoes", coverStyle_cd: "Cd", coverStyle_vinyl: "Plaat", imCvDisc: "rust zolang de hoes een schijf is",
     coverImmersive: "Ook in de meeslepende modus", coverImmersiveHint: "Ook de grote hoes wordt de schijf – de albumhoes is alleen nog het label",
+    discArt: "Hoes op de schijf", discArtHint: "Uit: een eenvoudige schijf – een gekleurd label op de plaat, een kale zilveren cd. De kleuren komen nog steeds uit de hoes",
   },
   pl: {
     imThisSong: "Ten utwór", imThisView: "Ten widok", imParty: "Impreza",
@@ -273,6 +280,7 @@ export const IMUI_TEXT = {
     coverStyle: "Okładka jako", coverStyleHint: "Mała okładka na pasku odtwarzania obraca się jak płyta CD lub winylowa, gdy gra muzyka – kolory nadal pochodzą z okładki",
     coverStyle_cover: "Okładka", coverStyle_cd: "CD", coverStyle_vinyl: "Winyl", imCvDisc: "wstrzymane, dopóki okładka jest płytą",
     coverImmersive: "Także w trybie immersyjnym", coverImmersiveHint: "Duża okładka też staje się płytą – obraz albumu zostaje tylko jej naklejką",
+    discArt: "Okładka na płycie", discArtHint: "Wyłączone: zwykła płyta – kolorowa naklejka na winylu, gładka srebrna płyta CD. Kolory nadal pochodzą z okładki",
   },
   tr: {
     imThisSong: "Bu şarkı", imThisView: "Bu görünüm", imParty: "Parti",
@@ -307,6 +315,7 @@ export const IMUI_TEXT = {
     coverStyle: "Kapak biçimi", coverStyleHint: "Çalma çubuğundaki küçük kapak müzik çalarken CD ya da plak gibi döner – renkler yine kapaktan gelir",
     coverStyle_cover: "Kapak", coverStyle_cd: "CD", coverStyle_vinyl: "Plak", imCvDisc: "kapak bir disk olduğu sürece durur",
     coverImmersive: "Sürükleyici modda da", coverImmersiveHint: "Büyük kapak da diske dönüşür – albüm görseli yalnızca etiketi olur",
+    discArt: "Kapak diskin üzerinde", discArtHint: "Kapalı: sade bir disk – plakta renkli bir etiket, çıplak gümüş bir CD. Renkler yine kapaktan gelir",
   },
   ru: {
     imThisSong: "Эта песня", imThisView: "Этот вид", imParty: "Вечеринка",
@@ -341,6 +350,7 @@ export const IMUI_TEXT = {
     coverStyle: "Обложка как", coverStyleHint: "Маленькая обложка на панели воспроизведения вращается как CD или пластинка, пока играет музыка, – цвета по-прежнему берутся из обложки",
     coverStyle_cover: "Обложка", coverStyle_cd: "CD", coverStyle_vinyl: "Винил", imCvDisc: "на паузе, пока обложка – диск",
     coverImmersive: "И в режиме погружения", coverImmersiveHint: "Большая обложка тоже становится диском – картинка альбома остаётся лишь его наклейкой",
+    discArt: "Обложка на диске", discArtHint: "Выключено: простой диск – цветная наклейка на пластинке, чистый серебристый CD. Цвета по-прежнему берутся из обложки",
   },
   uk: {
     imThisSong: "Ця пісня", imThisView: "Цей вигляд", imParty: "Вечірка",
@@ -375,6 +385,7 @@ export const IMUI_TEXT = {
     coverStyle: "Обкладинка як", coverStyleHint: "Маленька обкладинка на панелі відтворення обертається як CD чи платівка, поки грає музика, – кольори й далі беруться з обкладинки",
     coverStyle_cover: "Обкладинка", coverStyle_cd: "CD", coverStyle_vinyl: "Вініл", imCvDisc: "на паузі, поки обкладинка – диск",
     coverImmersive: "І в режимі занурення", coverImmersiveHint: "Велика обкладинка теж стає диском – зображення альбому лишається тільки його наліпкою",
+    discArt: "Обкладинка на диску", discArtHint: "Вимкнено: простий диск – кольорова наліпка на платівці, чистий сріблястий CD. Кольори й далі беруться з обкладинки",
   },
   ja: {
     imThisSong: "この曲", imThisView: "この表示", imParty: "パーティー",
@@ -409,6 +420,7 @@ export const IMUI_TEXT = {
     coverStyle: "ジャケットの表示", coverStyleHint: "再生バーの小さなジャケットが、再生中に CD やレコードのように回転します。色は引き続きジャケットから取ります",
     coverStyle_cover: "ジャケット", coverStyle_cd: "CD", coverStyle_vinyl: "レコード", imCvDisc: "ジャケットがディスクの間は休止",
     coverImmersive: "没入モードでも", coverImmersiveHint: "大きなジャケットもディスクになり、アルバムアートはそのレーベルだけになります",
+    discArt: "ディスクにジャケットを表示", discArtHint: "オフ: 無地のディスク。レコードは色付きのラベル、CD は銀色のまま。色は引き続きジャケットから取ります",
   },
   ko: {
     imThisSong: "이 곡", imThisView: "이 보기", imParty: "파티",
@@ -443,6 +455,7 @@ export const IMUI_TEXT = {
     coverStyle: "커버 표시", coverStyleHint: "재생 바의 작은 커버가 음악이 재생되는 동안 CD나 레코드처럼 회전합니다. 색은 계속 커버에서 가져옵니다",
     coverStyle_cover: "커버", coverStyle_cd: "CD", coverStyle_vinyl: "레코드", imCvDisc: "커버가 디스크인 동안 쉼",
     coverImmersive: "몰입 모드에서도", coverImmersiveHint: "큰 커버도 디스크가 되고, 앨범 아트는 라벨로만 남습니다",
+    discArt: "디스크에 커버 표시", discArtHint: "끄면 무늬 없는 디스크: 레코드는 색 라벨, CD는 은색 그대로. 색은 계속 커버에서 가져옵니다",
   },
   zh: {
     imThisSong: "这首歌", imThisView: "此视图", imParty: "派对",
@@ -477,5 +490,6 @@ export const IMUI_TEXT = {
     coverStyle: "封面样式", coverStyleHint: "播放栏中的小封面在播放时像 CD 或黑胶唱片一样旋转——颜色仍取自封面",
     coverStyle_cover: "封面", coverStyle_cd: "CD", coverStyle_vinyl: "黑胶", imCvDisc: "封面为唱片时暂停",
     coverImmersive: "沉浸模式中也使用", coverImmersiveHint: "大封面也变成唱片——专辑封面只作为中间的标签",
+    discArt: "唱片上显示封面", discArtHint: "关闭：素面的唱片——黑胶为彩色标签，CD 为纯银色。颜色仍取自封面",
   },
 };

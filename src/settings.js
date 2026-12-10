@@ -34,6 +34,7 @@ function applySettings() {
   // 1.36: kleines Cover als Platte oder CD (das große im Immersiv-Modus liest immersive.js selbst)
   root.classList.toggle("mirage-vinyl", cfg.coverStyle === "vinyl");
   root.classList.toggle("mirage-cd", cfg.coverStyle === "cd");
+  root.classList.toggle("mirage-disc-plain", cfg.coverStyle !== "cover" && cfg.discArt === false);
   root.classList.toggle("mirage-no-tilt", !cfg.tilt);
   root.classList.toggle("mirage-no-grain", !cfg.grain);
   root.classList.toggle("mirage-calm", cfg.calm);
@@ -104,13 +105,14 @@ function head(title, hint) {
 // dieselbe Karte wie ein Schalter, damit alle Einstellungen im selben Raster stehen
 function field(title, hint, ...controls) {
   const f = el("div", "m-row m-field");
-  f.append(head(title, hint), ...controls.filter(Boolean));
+  const cs = controls.filter(Boolean), one = cs.length === 1 && cs[0];
+  // 1.36.3: wenige kurze Knöpfe stehen rechts in derselben Zeile wie ein Schalter, alles Größere darunter
+  if (one && (one.matches(".m-btn") || (one.matches(".m-seg:not(.is-wrap, .m-presets)") && one.textContent.length <= 30))) f.classList.add("is-side");
+  f.append(head(title, hint), ...cs);
   return f;
 }
-// Zwischentitel innerhalb einer Gruppe (Licht & Effekte, Momente …): klein und leise, beim Suchen ausgeblendet
-const subhead = (title) => el("h3", "m-subhead", title);
-// Unter-Einstellungen: eingerückt mit Führungslinie unter ihrem Schalter. Ist der Schalter aus, bleiben sie
-// sichtbar, aber gesperrt – mit dem Hinweis, wovon sie abhängen. Der Schalter zeichnet den Dialog neu (toggle).
+// Unter-Einstellungen: normale Zeilen gleich unter ihrem Schalter (seit 1.36.3 ohne Einrückung). Ist der Schalter aus,
+// sind sie gesperrt und ausgeblendet; nur Suche und Filter zeigen sie dann, mit dem Hinweis, wovon sie abhängen.
 function sub(parentKey, ...kids) {
   return subIf(parentKey, !!cfg[parentKey], t(parentKey), ...kids);
 }
@@ -584,7 +586,10 @@ function group(id, title, open, ...children) {
   const d = el("details", "m-group");
   d.dataset.group = id;
   d.open = open;
-  d.append(el("summary", "", title), ...children.filter(Boolean));
+  const s = el("summary", "", title);
+  // 1.36.3: Karten auf ihrer Seite stehen immer offen – der Kopf klappt nicht mehr zu
+  s.onclick = (e) => e.preventDefault();
+  d.append(s, ...children.filter(Boolean));
   return d;
 }
 // „Zuordnungen lokaler Dateien löschen“: Zeile mit Knopf – vergisst Treffer, Ablehnungen, Vorschaubilder und Tempo
@@ -716,13 +721,13 @@ function applySearch(box) {
   const units = [];
   // die oberste Ebene ist der Bildlauf-Bereich unter der Suchleiste (render: .m-scroll)
   const top = box.querySelector(":scope > .m-scroll") || box;
-  for (const parent of [top, ...box.querySelectorAll("details.m-group, .m-sub")]) {
+  for (const parent of [top, ...box.querySelectorAll(".m-page, details.m-group, .m-sub")]) {
     let unit = null;
     // Treffer zählen für die Gruppe, auch wenn sie in einer Unter-Einstellung liegen
     const grp = parent.closest("details.m-group") || parent;
     for (const c of parent.children) {
       // oben im Dialog: die Gruppen selbst sind keine Zeilen (sonst hingen sie an der Einheit davor)
-      if (c.matches(SKIP) || (parent === top && c.matches("details"))) continue;
+      if (c.matches(SKIP) || ((parent === top || parent.matches(".m-page")) && c.matches("details, .m-page, .m-page-head, .m-search-none"))) continue;
       if (c.matches(LABEL) || !unit) units.push((unit = { els: [], parent: grp }));
       unit.els.push(c);
     }
@@ -734,38 +739,50 @@ function applySearch(box) {
     box.style.minHeight = Math.round(Math.min(box.offsetHeight, innerHeight * 0.7)) + "px";
   }
   const hit = new Set();
-  let found = 0;
+  let found = 0, changedN = 0;
+  // 1.36.3: „Von dir geändert“ filtert wie die Suche (beides zusammen geht auch)
+  const filtering = !!q || changedOnly;
   for (const u of units) {
-    const ok = !q || matches(textOf(u.els), ws);
+    const ch = unitChanged(u.els);
+    if (ch) changedN++;
+    const ok = (!q || matches(textOf(u.els), ws)) && (!changedOnly || ch);
     for (const e of u.els) e.classList.toggle("m-hide", !ok);
-    if (ok && q) {
+    if (ok && filtering) {
       hit.add(u.parent);
       found++;
     }
   }
   // beim Suchen stören die Rücksetz-Knöpfe nur: sie gelten für die ganze Gruppe, nicht für die Treffer
-  for (const r of box.querySelectorAll(".m-section-reset")) r.classList.toggle("m-hide", !!q);
+  for (const r of box.querySelectorAll(".m-section-reset")) r.classList.toggle("m-hide", filtering);
   for (const d of groups) {
     // passt nur der Gruppenname: die ganze Gruppe zeigen
-    const whole = !!q && !hit.has(d) && matches(textOf([d.querySelector("summary")]), ws);
+    const whole = !!q && !changedOnly && !hit.has(d) && matches(textOf([d.querySelector("summary")]), ws);
     if (whole) {
       for (const c of d.querySelectorAll(".m-hide")) if (!c.matches(".m-section-reset")) c.classList.remove("m-hide");
       found++;
     }
-    d.classList.toggle("m-hide", !!q && !hit.has(d) && !whole);
-    if (q && (hit.has(d) || whole)) d.open = true;
+    d.classList.toggle("m-hide", filtering && !hit.has(d) && !whole);
+    if (filtering && (hit.has(d) || whole)) d.open = true;
   }
+  // Seiten ohne Treffer weg (beim Filtern stehen alle Seiten untereinander, jede mit ihrem Titel)
+  for (const p of box.querySelectorAll(".m-page")) p.classList.toggle("m-hide", filtering && !p.querySelector(":scope > details.m-group:not(.m-hide)"));
+  const n = box.querySelector(".m-nav-n");
+  if (n) n.textContent = changedN ? String(changedN) : "";
   // Unter-Einstellungen ohne Treffer ganz weg (innere zuerst: ein leerer innerer Kasten zählt nicht als Treffer)
   for (const s of [...box.querySelectorAll(".m-sub")].reverse()) {
-    s.classList.toggle("m-hide", !!q && ![...s.children].some((c) => !c.matches(".m-sub-off, .m-hide, .m-live")));
+    s.classList.toggle("m-hide", filtering && ![...s.children].some((c) => !c.matches(".m-sub-off, .m-hide, .m-live")));
   }
   if (!q && openBefore) {
     for (const d of groups) d.open = openBefore.has(d.querySelector("summary").textContent);
     openBefore = null;
     box.style.removeProperty("min-height");
   }
-  box.querySelector(".m-search-none")?.classList.toggle("m-hide", !q || found > 0);
+  const none = box.querySelector(".m-search-none");
+  none?.classList.toggle("m-hide", !filtering || found > 0);
+  // nur der Filter, keine Suche: „Nichts geändert“ statt „Nichts gefunden“
+  none?.classList.toggle("is-changed", changedOnly && !q);
   box.classList.toggle("is-searching", !!q);
+  box.classList.toggle("is-changed", changedOnly);
   const count = box.querySelector(".m-search-count");
   if (count) count.textContent = q ? String(found) : "";
   highlight(box, q ? ws : []);
@@ -871,7 +888,8 @@ function emptyState(box, search) {
     applySearch(box);
     search.focus();
   });
-  none.append(ic, el("b", "", t("searchNone")), el("small", "", t("searchNoneHint")), clear);
+  // 1.36.3: beim Filter „Von dir geändert“ ohne Suche steht stattdessen „Nichts geändert“ da (CSS: .is-changed)
+  none.append(ic, el("b", "m-none-search", t("searchNone")), el("small", "m-none-search", t("searchNoneHint")), el("b", "m-none-changed", t("changedNone")), clear);
   return none;
 }
 // Strg + F oder „/“ springt ins Suchfeld, solange der Dialog offen ist (ein einziger Lauscher, er räumt sich selbst weg)
@@ -887,6 +905,7 @@ function bindFind(box) {
     const typing = e.target?.matches?.("input:not([type=checkbox]):not([type=range]):not([type=radio]), textarea, select, [contenteditable]");
     const ctrlF = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === "KeyF";
     if (!ctrlF && !(e.key === "/" && !typing && !e.ctrlKey && !e.altKey && !e.metaKey)) return;
+    if (!shown(box)) return;
     const s = box.querySelector(".m-search");
     if (!s) return;
     e.preventDefault();
@@ -896,9 +915,139 @@ function bindFind(box) {
   };
   document.addEventListener("keydown", findKeys, true);
 }
+/* ---------------------------------------------------------------- 1.36.3 Einstellungs-Rework */
+// Statt dreizehn Klappgruppen untereinander: zehn kurze Seiten in einer gegliederten Leiste links (schmal: oben). Die Gruppen
+// bleiben dieselben <details> (Suche, Rücksetzen, openSettings({ group }) und die Tests hängen daran), stehen aber offen
+// als Karten auf ihrer Seite. Die Suche durchsucht alle Seiten; „Von dir geändert“ zeigt nur, was vom Standard abweicht.
+const PAGES = [
+  ["start", ["perf", "comfort", "fps"]],
+  ["colours", ["colours", "builder"]],
+  ["scene", ["cover", "background", "motion"]],
+  ["lyrics", ["lyrics", "lyrPlay", "lyrSing"]],
+  ["viz", ["viz", "vizLook"]],
+  ["stage", ["party", "partyLight"]],
+  ["moments", ["partyMoments", "partyWords"]],
+  ["guests", ["partyCrowd", "partyPhones"]],
+  ["extras", ["library", "overlay", "system"]],
+  ["more", ["more"]],
+];
+const PAGE_KEY = { start: "nav_start", colours: "nav_colours", scene: "nav_scene", lyrics: "g_lyrics", viz: "g_viz", stage: "nav_stage", moments: "nav_moments", guests: "nav_guests", extras: "nav_extras", more: "g_more" };
+// Überschriften in der Leiste: vor dieser Seite beginnt ein neuer Abschnitt
+const PAGE_CAP = { colours: "nav_look", lyrics: "nav_immersive", stage: "g_party", extras: "Mirage" };
+const PAGE_IC = {
+  start: '<path d="M4 11.5 12 4l8 7.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>',
+  colours: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 1.9-1 1.4-2.1-.6-1.3.2-2.6 1.7-2.6h1.6a3.8 3.8 0 0 0 3.8-3.8C20.5 7.3 16.7 3.5 12 3.5z"/><circle cx="7.6" cy="11" r="1.1"/><circle cx="10.4" cy="7.4" r="1.1"/><circle cx="15" cy="7.6" r="1.1"/>',
+  scene: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="9.7" r="1.7"/><path d="m4 17 5-4.5 3.5 3 3.5-3.5 4.5 4.5"/>',
+  lyrics: '<path d="M4.5 6.5h15M4.5 12h9.5M4.5 17.5h12.5"/>',
+  viz: '<path d="M5 19.5v-7M9.7 19.5v-15M14.3 19.5v-10M19 19.5v-5"/>',
+  stage: '<path d="m12 3.5 2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.4l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z"/>',
+  moments: '<path d="M13 3 5.5 13.5H11L10 21l8-11h-6z"/>',
+  guests: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.5-3.4 2.700-5.2 5.5-5.2s5 1.8 5.5 5.2"/><rect x="16" y="7" width="5" height="10" rx="1.4"/>',
+  extras: '<path d="M9 3.5v4.5M15 3.5v4.5M6.5 8h11v3.2a5.5 5.5 0 0 1-11 0zM12 16.7v3.8"/>',
+  more: '<path d="M12 4v10.5M7.5 10l4.5 4.5 4.5-4.5M5 20h14"/>',
+  changed: '<path d="m4.5 19.5 1-4L15.8 5.2a2.1 2.1 0 0 1 3 3L8.5 18.5z"/><path d="m13.8 7.2 3 3"/>',
+};
+const navIc = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${PAGE_IC[id]}</svg>`;
+let page = "start", changedOnly = false;
+const pageOf = (g) => (PAGES.find(([, gs]) => gs.includes(g)) || PAGES[0])[0];
+const pageTitle = (id) => t(PAGE_KEY[id]);
+// weicht ein Schlüssel vom Standard ab? (Werte wie Listen und Objekte über ihre JSON-Form verglichen)
+const changedKey = (k) => k in DEFAULTS && JSON.stringify(cfg[k]) !== JSON.stringify(DEFAULTS[k]);
+function unitChanged(els) {
+  for (const e of els) {
+    for (const x of [e, ...e.querySelectorAll("[data-key], [data-keys]")]) {
+      const ks = [x.dataset?.key, ...(x.dataset?.keys || "").split(" ")];
+      if (ks.some((k) => k && changedKey(k))) return true;
+    }
+  }
+  return false;
+}
+function navBar(box) {
+  const nav = el("nav", "m-nav");
+  nav.setAttribute("aria-label", t("nav_label"));
+  for (const [id] of PAGES) {
+    if (PAGE_CAP[id]) nav.append(el("small", "m-nav-cap", t(PAGE_CAP[id])));
+    const b = el("button", "m-nav-btn");
+    b.type = "button";
+    b.dataset.page = id;
+    b.innerHTML = navIc(id) + "<span></span>";
+    b.lastChild.textContent = pageTitle(id);
+    b.onclick = () => showPage(box, id, true);
+    nav.append(b);
+  }
+  const ch = el("button", "m-nav-btn m-nav-changed");
+  ch.type = "button";
+  ch.innerHTML = navIc("changed") + "<span></span><em class=\"m-nav-n\"></em>";
+  ch.children[1].textContent = t("nav_changed");
+  ch.setAttribute("aria-pressed", String(changedOnly));
+  ch.onclick = () => {
+    changedOnly = !changedOnly;
+    ch.setAttribute("aria-pressed", String(changedOnly));
+    applySearch(box);
+    box.querySelector(".m-scroll").scrollTop = 0;
+  };
+  nav.append(el("i", "m-nav-sep"), ch);
+  return nav;
+}
+// Seite zeigen; user: per Klick – dann gehen Suche und Filter weg, sonst sähe man die Seite nicht
+function showPage(box, id, user) {
+  page = id;
+  for (const b of box.querySelectorAll(".m-nav-btn[data-page]")) {
+    const on = b.dataset.page === id;
+    b.classList.toggle("is-active", on);
+    if (on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+  for (const p of box.querySelectorAll(".m-page")) p.classList.toggle("is-active", p.dataset.page === id);
+  if (!user) return;
+  const s = box.querySelector(".m-search");
+  if (query || changedOnly) {
+    query = "";
+    if (s) s.value = "";
+    changedOnly = false;
+    box.querySelector(".m-nav-changed")?.setAttribute("aria-pressed", "false");
+    applySearch(box);
+  }
+  const sc = box.querySelector(".m-scroll");
+  if (sc) sc.scrollTop = 0;
+  if (box.classList.contains("is-inline")) box.scrollIntoView({ block: "start" });
+  clampHints(box);
+}
+// Seiten aus den fertigen Gruppen bauen (render ruft das am Ende)
+function buildPages(cards) {
+  const byId = new Map(cards.filter((c) => c.dataset?.group).map((c) => [c.dataset.group, c]));
+  const notes = cards.filter((c) => !c.dataset?.group);
+  for (const d of byId.values()) d.open = true;
+  return PAGES.map(([id, gs]) => {
+    const p = el("section", "m-page");
+    p.dataset.page = id;
+    p.setAttribute("aria-label", pageTitle(id));
+    p.append(el("h2", "m-page-head", pageTitle(id)));
+    p.append(...gs.map((g) => byId.get(g)).filter(Boolean));
+    if (id === "more") p.append(...notes);
+    return p;
+  });
+}
+// alle offenen Einstellungs-Flächen (Fenster und Mirage-Reiter in Spotifys Einstellungen, 1.36.3): ein Schalter in der
+// einen zeichnet auch die andere neu, sonst zeigte sie alte Werte. Nur schwach gehalten und bei jedem Aufbau
+// aufgeräumt: ein geschlossenes Fenster (aus dem DOM entfernt) darf nicht samt seinen Tausenden Knoten hängen bleiben
+const boxes = new Set();
 function render(box) {
   // geschlossener Dialog: nichts neu aufbauen (setPreset/setPerf rufen das auch von außen)
-  render.again = () => box.isConnected && render(box);
+  let known = false;
+  for (const r of [...boxes]) {
+    const b = r.deref();
+    if (b === box) known = true;
+    else if (!b || !b.isConnected) boxes.delete(r);
+  }
+  if (!known) boxes.add(new WeakRef(box));
+  render.again = () => {
+    for (const r of [...boxes]) {
+      const b = r.deref();
+      if (b?.isConnected) render(b);
+      else boxes.delete(r);
+    }
+  };
   const kids = [];
   const { bar, search } = searchBar(box);
   const say = el("span", "m-sr m-search-say");
@@ -919,13 +1068,11 @@ function render(box) {
     // 1.35: „Automatisch“ misst den Rechner und stellt alles darunter selbst; ein Klick auf ein Preset stellt fest ein
     ...autoRows({ setPreset, again: () => render.again?.() }),
     field(t("presetPick"), t("presetHint"), presets, cfg.preset === "custom" && el("small", "m-note", t("presetCustom"))),
-    field(t("eco"), t("ecoHint"), ecoSeg()),
-    subhead(t("fpsHead")),
-    toggle("autoPerf"),
-    toggle("partyQuietFps", () => {})
+    field(t("eco"), t("ecoHint"), ecoSeg())
   ));
   // ---- Sicherheit & Komfort: Blitze und Bewegung – was andere Schalter still abschaltet (settingsdeps.js)
   kids.push(sectionReset(group("comfort", t("g_comfort"), true, toggle("noFlash"), calmSwitch())));
+  kids.push(sectionReset(group("fps", t("fpsHead"), true, toggle("autoPerf"), toggle("partyQuietFps", () => {}))));
 
   // ---- Schemata
   // ---- Schemata: oben in der Gruppe „Farben“ (früher frei zwischen den Gruppen)
@@ -1035,28 +1182,45 @@ function render(box) {
     immersive.refresh();
     render.again?.();
   })));
-  const discIm = subIf("coverStyle", cfg.coverStyle !== "cover", t("coverStyle_cd") + " / " + t("coverStyle_vinyl"), toggle("coverImmersive", () => immersive.refresh()));
-  kids.push(sectionReset(group("motion", t("g_motion"), false, toggle("cascade"), discPick, discIm, toggle("tilt"), toggle("burst")), ["coverStyle"], () => immersive.refresh()));
+  const discIm = subIf("coverStyle", cfg.coverStyle !== "cover", t("coverStyle_cd") + " / " + t("coverStyle_vinyl"), toggle("coverImmersive", () => immersive.refresh()), toggle("discArt", () => (applySettings(), immersive.refresh())));
+  // 1.36.3: Cover und Scheibe als eigene Karte (vorher mitten in „Bewegung“)
+  kids.push(sectionReset(group("cover", t("g_cover"), false, discPick, discIm), ["coverStyle"], () => (applySettings(), immersive.refresh())));
+  kids.push(sectionReset(group("motion", t("g_motion"), false, toggle("cascade"), toggle("tilt"), toggle("burst"))));
+  // Liedtext in drei Karten: wie er aussieht, wie er sich bewegt, mitsingen und übersetzen
+  const lyrAfter = () => immersive.reloadLyrics();
   kids.push(sectionReset(
     group(
       "lyrics",
-      t("g_lyrics"),
-      false,
+      t("c_lyrLook"),
+      true,
       range("lyrSize", 70, 150, 5, " %", () => immersive.styleLyrics()),
       range("lyrGap", 60, 200, 10, " %", () => immersive.styleLyrics()),
-      toggle("karaoke", () => immersive.reloadLyrics()),
+      toggle("karaoke", lyrAfter),
       // [duet 1.27] Duett-Stimmen farbig (nur Farbe, kein Neuaufbau)
-      toggle("lyrVoices", () => immersive.styleLyrics()),
+      toggle("lyrVoices", () => immersive.styleLyrics())
+    ), null, lyrAfter
+  ));
+  kids.push(sectionReset(
+    group(
+      "lyrPlay",
+      t("c_lyrPlay"),
+      true,
       // i-playful: verspielter Stil (baut den Text neu auf – die Wörter brauchen dann eigene Elemente)
-      toggle("lyrPlayful", () => immersive.reloadLyrics()),
-      // Stärke des verspielten Stils – nur sichtbar, solange er an ist (der Schalter zeichnet die Einstellungen neu)
+      toggle("lyrPlayful", lyrAfter),
       // [1.35] Handschrift nach Genre (lyrichand.js): plant den laufenden Song neu, gemalt wird ab der nächsten Zeile
-      sub("lyrPlayful", playLevel(), toggle("lyrGenre", () => immersive.styleLyrics())),
+      sub("lyrPlayful", playLevel(), toggle("lyrGenre", () => immersive.styleLyrics()))
+    ), null, lyrAfter
+  ));
+  kids.push(sectionReset(
+    group(
+      "lyrSing",
+      t("c_lyrSing"),
+      true,
       singAlongPick(),
-      range("syncOffset", -400, 400, 10, " ms", null, (v) => (v > 0 ? "+" : "") + v + " ms"),
-      toggle("translate", () => immersive.reloadLyrics()),
-      toggle("romanize", () => immersive.reloadLyrics())
-    ), null, () => immersive.reloadLyrics()
+      toggle("translate", lyrAfter),
+      toggle("romanize", lyrAfter),
+      range("syncOffset", -400, 400, 10, " ms", null, (v) => (v > 0 ? "+" : "") + v + " ms")
+    ), null, lyrAfter
   ));
   const viz = [
     ["bars", t("viz_bars")], ["wave", t("viz_wave")], ["dots", t("viz_dots")],
@@ -1073,14 +1237,21 @@ function render(box) {
   kids.push(sectionReset(
     group(
       "viz",
-      t("g_viz"),
+      t("c_vizView"),
       false,
       // 1.35: der Immersiv-Modus wählt die passende Ansicht selbst (autoview.js)
       toggle("autoView", () => immersive.autoView?.(cfg.autoView)),
       // einschalten schaltet Canvas auch in Spotify ein (sonst liefert Spotify für jeden Song „kein Canvas“)
       toggle("canvas", () => (cfg.canvas ? enableSpotifyCanvas().finally(() => immersive.refresh()) : immersive.refresh())),
-      // Ausschnitt aufs Motiv (Standard aus; Bildanalyse bleibt am Rechner) – eingerückt unter „Canvas-Videos“
-      sub("canvas", toggle("canvasFocus", () => immersive.refresh())),
+      // Ausschnitt aufs Motiv (Standard aus; Bildanalyse bleibt am Rechner)
+      sub("canvas", toggle("canvasFocus", () => immersive.refresh()))
+    ), null, () => immersive.refresh()
+  ));
+  kids.push(sectionReset(
+    group(
+      "vizLook",
+      t("c_vizLook"),
+      true,
       field(t("vizSection"), t("vizSectionHint"), vizSeg),
       range("vizBars", 48, 180, 12, ""),
       range("vizHeight", 50, 200, 10, " %"),
@@ -1121,21 +1292,29 @@ function render(box) {
         cfg.party3dCam = k;
         save();
       }))),
+      toggle("partyIdle", () => {})
+    ), ["partyStyle", "partyLevel", "partyVenue"], () => (immersive.reloadLyrics(), immersive.refresh(), window.dispatchEvent(new Event("mirage:wishes")))
+  ));
+  // 1.36.3: die Party in Karten nach Thema (vorher eine Gruppe mit Zwischentiteln); jede Karte setzt nur sich zurück
+  const partyCard = (id, title, ...rows) => kids.push(sectionReset(group(id, title, false, ...rows), null, () => (immersive.reloadLyrics(), immersive.refresh(), window.dispatchEvent(new Event("mirage:wishes")))));
+  partyCard("partyLight", t("ps_light"),
       // 1.36: verwandte Schalter zusammengelegt (multi/choice schreiben mehrere Schlüssel, der Party-Code liest weiter
       // jeden einzeln). „Keine Blitze“ sperrt „Blitze“ ganz (alle drei Schlüssel hängen daran, settingsdeps.js).
-      subhead(t("ps_light")),
       multi("mgLights", ["partyRig", "partyLasers", "partyMelody"], () => {}),
       choice("mgFlash", ["partyFlash", "partyStrobe", "partyFlashStorm"], [["off", [false, false, false]], ["soft", [true, false, false]], ["full", [true, true, true]]]),
       multi("partyFx", ["partyFx", "partyFog", "partyDrones"], () => {}),
       choice("mgCam", ["partyFraming", "partyZoom"], [["still", [false, false]], ["calm", [true, false]], ["lively", [true, true]]]),
       multi("mgBlend", ["partyBlend", "partyDJ"], () => {}),
       // am Klang erkennen (instrSound) gehört zur Instrument-Erkennung: ein Schalter für beide
-      multi("partyInstruments", ["partyInstruments", "instrSound"], () => {}, true),
-      subhead(t("ps_moments")),
+      multi("partyInstruments", ["partyInstruments", "instrSound"], () => {}, true)
+  );
+  partyCard("partyMoments", t("ps_moments"),
       multi("mgDrama", ["partyDirector", "partySlowmo", "partyShatter"], () => {}),
       toggle("partyHype", () => immersive.reloadLyrics()),
+      toggle("partyUnsynced", () => immersive.reloadLyrics())
+  );
+  partyCard("partyWords", t("c_words"),
       toggle("partyWords", () => immersive.reloadLyrics()),
-      toggle("partyUnsynced", () => immersive.reloadLyrics()),
       field(t("partyExplicit"), t("partyExplicitHint"), seg(["on", "soft", "off"].map((k) => [k, t("partyExplicit_" + k)]), cfg.partyExplicit || "on", (k) => {
         cfg.partyExplicit = k;
         save();
@@ -1143,12 +1322,14 @@ function render(box) {
       // [1.35] Erwachsenen-Modus (18+): Einschalten nur mit Bestätigung (adultui.js)
       adultRow(() => (immersive.reloadLyrics(), render.again?.())),
       // eigene Wörter (adultownui.js): gesperrt, solange der Modus aus ist
-      adultOwnRow(() => immersive.reloadLyrics()),
-      subhead(t("ps_crowd")),
+      adultOwnRow(() => immersive.reloadLyrics())
+  );
+  partyCard("partyCrowd", t("ps_crowd"),
       toggle("partyCrowd", () => {}),
       sub("partyCrowd", toggle("partyHandsUp", () => {})),
-      multi("mgJam", ["partyJamLight", "partyJam"], () => {}),
-      subhead(t("ps_extras")),
+      multi("mgJam", ["partyJamLight", "partyJam"], () => {})
+  );
+  partyCard("partyPhones", t("ps_extras"),
       toggle("partyLive", () => cfg.partyLive && live.prepare()),
       // alles, was über die Handys läuft (Wünsche, Reaktionen, Fotos, Lichtwelle), gibt es nur mit dem Live-Link
       sub(
@@ -1166,10 +1347,7 @@ function render(box) {
       ),
       // „Party-Rückblick“ und „Party auf anderem Bildschirm“ sind keine Schalter mehr: das Menü „Mehr“ bietet sie
       // immer an (config.js setzt beide fest auf an); das Kantenlicht steht jetzt unter „Overlay“
-      subhead(t("ps_screen")),
-      toggle("partyIdle", () => {})
-    ), ["partyStyle", "partyLevel", "partyVenue"], () => (immersive.reloadLyrics(), immersive.refresh(), window.dispatchEvent(new Event("mirage:wishes")))
-  ));
+  );
 
   // ---- Schema-Baukasten
   const builder = el("div", "m-builder");
@@ -1355,8 +1533,6 @@ function render(box) {
 
   kids.push(el("small", "m-note", t("tip")), el("small", "m-note m-version", `Mirage ${VERSION}`));
 
-  // offene Gruppen merken, damit ein Neuaufbau nicht alles zuklappt
-  const openNow = [...box.querySelectorAll("details[open] > summary")].map((s) => s.textContent);
   const hadFocus = document.activeElement?.classList.contains("m-search");
   // Tastaturfokus merken: ein Schalter baut alles neu, das fokussierte Element verschwindet dabei. Ohne das fiele
   // der Fokus auf <body> – hinter das Fenster, und nach jedem Umschalten ginge es mit Tab wieder von vorn los.
@@ -1365,15 +1541,16 @@ function render(box) {
   const refocus = !hadFocus && act && box.contains(act)
     ? { key: act.dataset.key, preset: act.dataset.preset, calm: act.dataset.calm, i: [...box.querySelectorAll(FOCUSABLE)].indexOf(act) }
     : null;
-  const rebuilt = !!box.querySelector("details");
   // Suchleiste fest oben, alles andere in einem eigenen Bildlauf-Bereich darunter: so braucht die Leiste keine
   // eigene Fläche (früher ein Kasten mit harten Ecken über dem getönten Fenster-Hintergrund). Der Bereich bleibt
   // über Neuaufbauten derselbe, und die Bildlauf-Stelle bleibt erhalten (ein Schalter baut alles neu).
   const scroll = box.querySelector(":scope > .m-scroll") || el("div", "m-scroll");
   const at = scroll.scrollTop;
-  const [barEl, sayEl, ...rest] = kids;
-  scroll.replaceChildren(...rest);
-  box.replaceChildren(barEl, sayEl, scroll);
+  const [barEl, sayEl, noneEl, ...cards] = kids;
+  scroll.replaceChildren(noneEl, ...buildPages(cards));
+  box.classList.add("m-studio");
+  box.replaceChildren(navBar(box), barEl, sayEl, scroll);
+  showPage(box, page);
   bindFind(box);
   labelControls(box);
   // 1.35 Automatik: „Auto“ an den Schaltern, die sie gerade stellt
@@ -1381,11 +1558,6 @@ function render(box) {
   applySearch(box);
   if (hadFocus) search.focus();
   // Neuaufbau: Gruppen genau so wie vorher – auch die von Haus aus offenen bleiben zu, wenn man sie zugeklappt hat
-  box.querySelectorAll("details > summary").forEach((s) => {
-    const was = openNow.includes(s.textContent);
-    if (rebuilt) s.parentElement.open = was;
-    else if (was) s.parentElement.open = true;
-  });
   if (refocus) {
     const pick = (sel) => {
       const x = sel && box.querySelector(sel);
@@ -1435,21 +1607,22 @@ function modalFocus(box, from) {
   setTimeout(() => !dlg && mo.disconnect(), 4000);
 }
 // Gruppen des Dialogs, in dieser Reihenfolge (data-group der <details>). Neue Schalter gehören in genau eine davon:
-//   perf        Aussehen & Leistung: Presets, Energiesparen, Bildrate (offen)
-//   comfort     Sicherheit & Komfort: Keine Blitze, Ruhig (offen)
-//   colours · background · motion   Farben, Hintergrund, Animationen
-//   lyrics      Liedtext im Immersiv-Modus          viz     Visualizer und Canvas-Videos
-//   party       Party-Modus (Stil, Licht, Momente, Publikum, Extras & Teilen, Bildschirm & Bedienung)
+//   perf · comfort · fps            Presets und Energiesparen, Sicherheit & Komfort, Bildrate
+//   colours · background · cover · motion
+//   lyrics · lyrPlay · lyrSing      Liedtext: Darstellung, Stil, Mitsingen & Übersetzen
+//   viz · vizLook                   Ansicht & Canvas-Videos, der Visualizer selbst
+//   party · partyLight · partyMoments · partyWords · partyCrowd · partyPhones
 //   builder · library · overlay
 //   system      Selbstreparatur und alles, was online nachschlägt
 //   more        Teilen, Sichern & Hilfe
-const GROUPS = ["perf", "comfort", "colours", "background", "motion", "lyrics", "viz", "party", "builder", "library", "overlay", "system", "more"];
+const GROUPS = ["perf", "comfort", "fps", "colours", "background", "cover", "motion", "lyrics", "lyrPlay", "lyrSing", "viz", "vizLook", "party", "partyLight", "partyMoments", "partyWords", "partyCrowd", "partyPhones", "builder", "library", "overlay", "system", "more"];
 // Einstellungen öffnen; openSettings({ group: "party" }) klappt die Gruppe auf und scrollt zu ihr
 // (für die Zeile „Alle Einstellungen …“ im Menü „Mehr“ des Immersiv-Modus). Unbekannte Gruppe: wie ohne.
 // Als Menü-Callback bekommt die Funktion Spotifys Menüeintrag – darum nur ein Objekt mit Text in group zählt.
 function openSettings(opts) {
   const want = opts && typeof opts.group === "string" && GROUPS.includes(opts.group) ? opts.group : null;
   const from = document.activeElement;
+  if (want) page = pageOf(want);
   const box = el("div", "mirage-settings");
   render(box);
   watchHints(box);
@@ -1629,4 +1802,13 @@ function coach() {
   draw();
 }
 
-export { applySettings, openSettings, welcome, offerAuto, tour, setPreset, setPerf, presetFill, ECO, GROUPS };
+// 1.36.3: dieselben Einstellungen in eine Seite einbetten (prefs.js: Mirage-Reiter in Spotifys Einstellungen)
+function mountSettings(host) {
+  const box = el("div", "mirage-settings is-inline");
+  render(box);
+  watchHints(box);
+  host.replaceChildren(box);
+  return box;
+}
+
+export { mountSettings, applySettings, openSettings, welcome, offerAuto, tour, setPreset, setPerf, presetFill, ECO, GROUPS };

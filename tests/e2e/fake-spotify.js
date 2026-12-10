@@ -408,8 +408,9 @@
         return {};
       },
     },
-    // Menüpunkte nach Symbol merken: Tests öffnen darüber die Einstellungen (__menu.brightness())
-    Menu: { Item: class { constructor(name, sel, fn, icon) { (window.__menu ||= {})[icon || name] = fn; } register() {} } },
+    // Menüpunkte nach Symbol merken. Seit 1.36.3 hat Mirage keinen Menüpunkt für die Einstellungen mehr:
+    // __menu.brightness() öffnet ihr Fenster über das Ereignis aus app.js
+    Menu: { Item: class { constructor(name, sel, fn, icon) { (window.__menu ||= { brightness: () => dispatchEvent(new Event("mirage:settings")) })[icon || name] = fn; } register() {} } },
     Topbar: { Button: class { constructor() { this.element = button("main-topBar-button"); } } },
     PopupModal: { display: (o) => document.body.append(o.content), hide() {} },
     Config: { color_scheme: "Mirage", version: "2.46.7" },

@@ -67,7 +67,7 @@ Mirage uses **Spicetify** (a free tool that lets Spotify load themes). The insta
 ### Your first steps
 
 - Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> (or the circle button at the top) to open the full-screen stage.
-- All settings are in your **profile menu** (your picture, top right) **→ Mirage settings**.
+- All settings are in Spotify's own **Settings** (your picture, top right **→ Settings**), on the **Mirage settings** tab.
 
 <details>
 <summary><b>Something went wrong during installation</b></summary>
@@ -109,7 +109,7 @@ spicetify restore
 
 - **Colours from the cover** – each song repaints buttons, bars and highlights, always easy to read.
 - **A living background** – the cover drifts behind the glass and breathes with the beat.
-- **Cover, CD or record** – show the cover as it is, as a spinning CD or as a record with the album art as its label; also for the big cover in the full-screen stage if you like. It slows to a stop when you pause, and the colours still come from the cover.
+- **Cover, CD or record** – show the cover as it is, as a spinning CD or as a record with the album art as its label – or as a plain disc without the album art; in the player bar, and for the big cover in the full-screen stage if you like. It slows to a stop when you pause, and the colours still come from the cover.
 - **Six colour schemes** – *Mirage* follows the cover; *Obsidian*, *Sakura*, *Abyss* and *Ember* are calm dark ones, *Pearl* is light. Or build your own.
 
 <p align="center"><img src="assets/schemes.svg" alt="The colour schemes Mirage, Obsidian, Sakura, Abyss and Ember" width="100%"></p>
@@ -308,7 +308,7 @@ A small free extra app. It shows the current song **above every window**, even w
 
 ## ⚙️ Settings in short
 
-Open your **profile menu → Mirage settings**, or **All settings…** in the stage's **More** menu – it opens right above the stage at the matching section. The settings come in clear groups – *Look & performance*, *Safety & comfort*, colours, background and animations, *Lyrics*, *Visualizer & videos*, *Party mode* and *System* – and every setting is in exactly one place. Each group can be reset on its own.
+Open Spotify's own **Settings** (your picture, top right **→ Settings**) and choose the **Mirage settings** tab at the top. On the full-screen stage, **All settings…** in the **More** menu opens them right above the stage at the matching section. A bar on the left is sorted into *Look* (colours & font, cover & background), *Immersive mode* (lyrics, visualizer & videos), *Party mode* (stage & light, moments & words, guests & phones) and *Mirage* (extras, share, back up & help); *Start* holds the presets, safety & comfort and the frame rate. Options that depend on a switch appear once it is on. The search finds any setting on any page, and **Changed by you** shows only what you have changed from the defaults. Every setting is in exactly one place, and each card can be reset on its own.
 
 - **Look & performance** – *Automatic* (the default for new installs) measures your computer once, in about a second, and picks glass, light dust, motion and the rest itself; it adapts gently while it runs, never mid-song. A line names the level and why, and anything you set yourself wins. Or pick *Full*, *Balanced*, *Light* or *Calm* with one click.
 - **Energy saving** – *On battery*, *Always* or *Off*: Mirage draws fewer frames and pixels and saves power.

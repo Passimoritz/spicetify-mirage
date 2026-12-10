@@ -67,6 +67,8 @@ const DEFAULTS = {
   // (bis 1.35 der Schalter „vinyl“: an = "vinyl", aus = "cover" – migrateVinyl)
   coverStyle: "vinyl",
   coverImmersive: false,
+  // 1.36.3: Albumbild auf der Scheibe (Etikett der Platte, bedruckter Ring der CD) – aus: eine schlichte Scheibe
+  discArt: true,
   tilt: true,
   beat: true,
   cascade: true,

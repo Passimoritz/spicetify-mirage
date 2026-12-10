@@ -4246,12 +4246,15 @@ Probe-FX: ${pfx}`;
     const style = discNow(), mode = el.dataset.mode;
     const seen = !!style && isOpen() && mode !== "clock" && !document.hidden;
     const playing = seen && !!PLR.isPlaying(), still = !seen || stillMotion();
-    const key = `${style}|${playing}|${still}`;
+    const plain = !!style && cfg.discArt === false;
+    const key = `${style}|${playing}|${still}|${plain}`;
     if (key === discKey) return;
     const was = discKey.split("|")[0];
     discKey = key;
     if (style) el.dataset.disc = style;
     else delete el.dataset.disc;
+    // 1.36.3 „Albumbild auf der Scheibe“ aus: schlichtes Etikett bzw. blanke CD (user.css)
+    el.toggleAttribute("data-disc-plain", plain);
     // Wechsel Cover ↔ Scheibe: das Canvas im Cover kommt bzw. geht mit
     if (was !== style) applyCanvas();
     spin.set(style ? DISC_PERIOD[style] : 0, playing, still);

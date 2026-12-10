@@ -10,6 +10,25 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 <!-- Filled in by the theme author: add Added / Changed / Fixed / Removed entries here before tagging the next release. -->
 
+## [1.36.3] – 2026-12-10
+
+Each entry says what it was like before and what it is like now.
+
+### Added
+
+| | Before | Now |
+|---|---|---|
+| **A disc without the album art** | As a CD or record, the cover always carried the album art – as the record's label or as the CD's printed ring. | A new switch, "Album art on the disc" (Settings → Cover & background), turns it off: the record gets a plain label in the colours of the song, the CD stays bare silver – in the player bar and, if switched on, in immersive mode. The colours still come from the cover. |
+| **Mirage in Spotify's own settings** | Mirage's settings only opened as a window from the profile menu (or from the stage). | Spotify's **Settings** page has two tabs at the top: *Spotify* (the page as always) and *Mirage settings* – all of Mirage's settings, right there in the page, using the full width. The separate *Mirage settings* entry in the profile menu is gone, so there is one place for all settings; only the full-screen stage still opens them as a window, so you don't have to leave it. |
+| **Spotify's settings in Mirage's look** | Spotify's own settings were a narrow column in Spotify's style. | The *Spotify* tab looks like the *Mirage settings* tab: the same width, a list of sections on the left, and the same cards, switches, lists and buttons. |
+| **Icons for every entry in the profile menu** | Spicetify's entries (Experimental features, Home config, Share as image) had icons, Spotify's own (Account, Profile, Recents, Support, Private session, Settings, Log out) had an empty gap. | Every entry has a matching icon in the same place and style. |
+
+### Changed
+
+| | Before | Now |
+|---|---|---|
+| **Settings, rebuilt** | Thirteen fold-out groups in one long list – you had to open, scroll and close your way through them, and the Party group alone was a wall of switches with subheadings. | A bar on the left, sorted into *Look*, *Immersive mode*, *Party mode* and *Mirage*, leads to ten short pages: start, colours & font, cover & background, lyrics, visualizer & videos, stage & light, moments & words, guests & phones, extras, and share, back up & help. No more boxes inside boxes and no indentation: plain lists, short choices sit on the right like a switch, and options that depend on a switch only appear once it is on. The search still finds every setting on every page; the new filter **Changed by you** shows only what differs from the defaults, with a count. On the stage the window is wider and keeps its size when you switch pages; on a narrow window the bar sits on top. Every setting keeps its value, and each card can still be reset on its own. |
+
 ## [1.36.2] – 2026-12-09
 
 Each entry says what it was like before and what it is like now.

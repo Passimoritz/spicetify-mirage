@@ -11,6 +11,7 @@ import { PHOTOS_TEXT } from "./i18n-photos.js";
 import { PERFUI_TEXT } from "./i18n-perfui.js";
 import { ACTIONS_TEXT } from "./i18n-actions.js";
 import { IMUI_TEXT } from "./i18n-immersiveui.js";
+import { STUDIO_TEXT } from "./i18n-studio.js";
 import { LYRICSTYLE_TEXT } from "./i18n-lyricstyle.js";
 import { STAGE_TEXT } from "./i18n-stage.js";
 import { LOCAL_TEXT } from "./i18n-local.js";
@@ -119,7 +120,7 @@ const I18N = {
     fileSaved: "Settings saved to Downloads", fileLoaded: "Settings loaded", tourAgain: "Show the intro again", tourNext: "Next",
     tourDone: "Let's go", tour1t: "Welcome to Mirage", tour1: "Spotify now takes its colours from every cover – the background breathes with the beat. Fixed schemes and your own are in the settings.", tour2t: "Immersive mode",
     tour2: "Ctrl + Shift + M turns Spotify into a full-screen stage: cover, karaoke lyrics, visualizer, mix, party and clock – keys 1 to 6.", tour2Try: "Try it", tour3t: "Party mode", tour3: "A light show that knows the song: venue, crowd, light rig and effects for the drop. Guests' phones can join in via QR code.",
-    tour3Try: "Start the party", tour4t: "Everything adjustable", tour4: "Profile menu → Mirage settings: presets for look and performance, every effect has its own switch – and a search at the top.", tour4Try: "Open settings",
+    tour3Try: "Start the party", tour4t: "Everything adjustable", tour4: "Settings → Mirage settings: presets for look and performance, every effect has its own switch – and a search at the top.", tour4Try: "Open settings",
     canvasOn: "Show canvas videos", canvasOff: "Hide the canvas video", canvasNone: "No canvas video for this song", canvasBlocked: "Canvas is locked in your Spotify account (e.g. a family or kids account) – Mirage can't switch it on", wishNone: "No open wishes right now", wishFrom: "{n} wishes for",
     wishNew: "New song wish", wishAll: "All wishes",
     partyHandsUp: "Hands up", partyHandsUpHint: "In the chorus the whole crowd throws both hands in the air",
@@ -263,7 +264,7 @@ const I18N = {
     fileSaved: "Einstellungen unter Downloads gespeichert", fileLoaded: "Einstellungen geladen", tourAgain: "Einführung noch einmal zeigen", tourNext: "Weiter",
     tourDone: "Los geht's", tour1t: "Willkommen bei Mirage", tour1: "Spotify nimmt jetzt die Farben jedes Covers an – der Hintergrund atmet im Takt. Feste Farbschemata und eigene findest du in den Einstellungen.", tour2t: "Immersiv-Modus",
     tour2: "Strg + Umschalt + M macht Spotify zur Vollbild-Bühne: Cover, Karaoke-Liedtext, Visualizer, Mix, Party und Uhr – Tasten 1 bis 6.", tour2Try: "Ausprobieren", tour3t: "Party-Modus", tour3: "Eine Lichtshow, die den Song kennt: Location, Publikum, Lichtrig und Effekte für den Drop. Per QR-Code machen auch die Handys der Gäste mit.",
-    tour3Try: "Party starten", tour4t: "Alles einstellbar", tour4: "Profilmenü → Mirage-Einstellungen: Voreinstellungen für Aussehen und Leistung, jeder Effekt hat einen eigenen Schalter – und oben eine Suche.", tour4Try: "Einstellungen öffnen",
+    tour3Try: "Party starten", tour4t: "Alles einstellbar", tour4: "Einstellungen → Mirage-Einstellungen: Voreinstellungen für Aussehen und Leistung, jeder Effekt hat einen eigenen Schalter – und oben eine Suche.", tour4Try: "Einstellungen öffnen",
     canvasOn: "Canvas-Videos zeigen", canvasOff: "Canvas-Video ausblenden", canvasNone: "Für diesen Song gibt es kein Canvas-Video", canvasBlocked: "Canvas ist in deinem Spotify-Konto gesperrt (z. B. Familien- oder Kinderkonto) – Mirage kann es nicht einschalten", wishNone: "Gerade keine offenen Wünsche", wishFrom: "{n} wünscht sich",
     wishNew: "Neuer Songwunsch", wishAll: "Alle Wünsche",
     partyHandsUp: "Hände hoch", partyHandsUpHint: "Im Refrain reißt die ganze Menge beide Hände hoch",
@@ -466,7 +467,7 @@ const I18N = {
     fileSaved: "Réglages enregistrés dans Téléchargements", fileLoaded: "Réglages chargés", tourAgain: "Revoir l'introduction", tourNext: "Suivant",
     tourDone: "C'est parti", tour1t: "Bienvenue dans Mirage", tour1: "Spotify prend maintenant les couleurs de chaque pochette – le fond respire au rythme. Les thèmes fixes et les tiens sont dans les réglages.", tour2t: "Mode immersif",
     tour2: "Ctrl + Maj + M transforme Spotify en scène plein écran : pochette, paroles karaoké, visualiseur, mix, fête et horloge – touches 1 à 6.", tour2Try: "Essayer", tour3t: "Mode fête", tour3: "Un spectacle de lumière qui connaît le titre : lieu, public, éclairage et effets pour le drop. Les téléphones des invités peuvent participer via QR code.",
-    tour3Try: "Lancer la fête", tour4t: "Tout est réglable", tour4: "Menu du profil → Réglages Mirage : préréglages d'apparence et de performance, chaque effet a son interrupteur – et une recherche en haut.", tour4Try: "Ouvrir les réglages",
+    tour3Try: "Lancer la fête", tour4t: "Tout est réglable", tour4: "Paramètres → Réglages Mirage : préréglages d'apparence et de performance, chaque effet a son interrupteur – et une recherche en haut.", tour4Try: "Ouvrir les réglages",
     canvasOn: "Afficher la vidéo Canvas ici", canvasOff: "Masquer la vidéo Canvas", canvasNone: "Pas de vidéo Canvas pour ce titre", canvasBlocked: "Canvas est désactivé dans ton compte Spotify – active « Canvas » dans l’app Spotify sur ton téléphone (Paramètres → Lecture), puis redémarre Spotify", wishNone: "Aucune demande en attente", wishFrom: "{n} demande",
     wishNew: "Nouvelle demande", wishAll: "Toutes les demandes",
     partyHandsUp: "Mains en l'air", partyHandsUpHint: "Au refrain, toute la foule lève les deux mains",
@@ -660,7 +661,7 @@ const I18N = {
     fileSaved: "Ajustes guardados en Descargas", fileLoaded: "Ajustes cargados", tourAgain: "Ver la introducción otra vez", tourNext: "Siguiente",
     tourDone: "¡Vamos!", tour1t: "Bienvenido a Mirage", tour1: "Spotify ahora toma los colores de cada portada – el fondo respira al ritmo. Los esquemas fijos y los tuyos están en los ajustes.", tour2t: "Modo inmersivo",
     tour2: "Ctrl + Mayús + M convierte Spotify en un escenario a pantalla completa: portada, letra karaoke, visualizador, mix, fiesta y reloj – teclas 1 a 6.", tour2Try: "Probar", tour3t: "Modo fiesta", tour3: "Un espectáculo de luces que conoce la canción: lugar, público, iluminación y efectos para el drop. Los móviles de los invitados se suman con un código QR.",
-    tour3Try: "Empezar la fiesta", tour4t: "Todo ajustable", tour4: "Menú del perfil → Ajustes de Mirage: preajustes de aspecto y rendimiento, cada efecto tiene su interruptor – y arriba un buscador.", tour4Try: "Abrir ajustes",
+    tour3Try: "Empezar la fiesta", tour4t: "Todo ajustable", tour4: "Ajustes → Ajustes de Mirage: preajustes de aspecto y rendimiento, cada efecto tiene su interruptor – y arriba un buscador.", tour4Try: "Abrir ajustes",
     canvasOn: "Mostrar aquí el vídeo Canvas", canvasOff: "Ocultar el vídeo Canvas", canvasNone: "Esta canción no tiene vídeo Canvas", canvasBlocked: "Canvas está desactivado en tu cuenta de Spotify: actívalo en la app de Spotify del móvil (Ajustes → Reproducción) y reinicia Spotify", wishNone: "No hay peticiones pendientes", wishFrom: "{n} pide",
     wishNew: "Nueva petición", wishAll: "Todas las peticiones",
     partyHandsUp: "Manos arriba", partyHandsUpHint: "En el estribillo, toda la multitud levanta las dos manos",
@@ -854,7 +855,7 @@ const I18N = {
     fileSaved: "Impostazioni salvate in Download", fileLoaded: "Impostazioni caricate", tourAgain: "Mostra di nuovo l'introduzione", tourNext: "Avanti",
     tourDone: "Si parte", tour1t: "Benvenuto in Mirage", tour1: "Spotify ora prende i colori di ogni copertina – lo sfondo respira a tempo. Gli schemi fissi e i tuoi sono nelle impostazioni.", tour2t: "Modalità immersiva",
     tour2: "Ctrl + Maiusc + M trasforma Spotify in un palco a schermo intero: copertina, testo karaoke, visualizer, mix, festa e orologio – tasti da 1 a 6.", tour2Try: "Prova", tour3t: "Modalità festa", tour3: "Uno spettacolo di luci che conosce il brano: location, pubblico, luci ed effetti per il drop. I telefoni degli ospiti partecipano con un codice QR.",
-    tour3Try: "Inizia la festa", tour4t: "Tutto regolabile", tour4: "Menu del profilo → Impostazioni di Mirage: preset per aspetto e prestazioni, ogni effetto ha il suo interruttore – e in alto una ricerca.", tour4Try: "Apri le impostazioni",
+    tour3Try: "Inizia la festa", tour4t: "Tutto regolabile", tour4: "Impostazioni → Impostazioni di Mirage: preset per aspetto e prestazioni, ogni effetto ha il suo interruttore – e in alto una ricerca.", tour4Try: "Apri le impostazioni",
     canvasOn: "Mostra qui il video Canvas", canvasOff: "Nascondi il video Canvas", canvasNone: "Nessun video Canvas per questo brano", canvasBlocked: "Canvas è disattivato nel tuo account Spotify: attivalo nell’app Spotify sul telefono (Impostazioni → Riproduzione) e riavvia Spotify", wishNone: "Nessuna richiesta aperta", wishFrom: "{n} chiede",
     wishNew: "Nuova richiesta", wishAll: "Tutte le richieste",
     partyHandsUp: "Mani in alto", partyHandsUpHint: "Nel ritornello tutta la folla alza entrambe le mani",
@@ -1048,7 +1049,7 @@ const I18N = {
     fileSaved: "Configurações salvas em Downloads", fileLoaded: "Configurações carregadas", tourAgain: "Mostrar a introdução de novo", tourNext: "Próximo",
     tourDone: "Vamos lá", tour1t: "Boas-vindas ao Mirage", tour1: "O Spotify agora pega as cores de cada capa – o fundo respira no ritmo. Esquemas fixos e os seus estão nas configurações.", tour2t: "Modo imersivo",
     tour2: "Ctrl + Shift + M transforma o Spotify num palco em tela cheia: capa, letra karaokê, visualizador, mix, festa e relógio – teclas 1 a 6.", tour2Try: "Experimentar", tour3t: "Modo festa", tour3: "Um show de luzes que conhece a música: local, público, iluminação e efeitos para o drop. Os celulares dos convidados entram pelo QR code.",
-    tour3Try: "Começar a festa", tour4t: "Tudo ajustável", tour4: "Menu do perfil → Configurações do Mirage: predefinições de aparência e desempenho, cada efeito tem seu botão – e uma busca no topo.", tour4Try: "Abrir configurações",
+    tour3Try: "Começar a festa", tour4t: "Tudo ajustável", tour4: "Configurações → Configurações do Mirage: predefinições de aparência e desempenho, cada efeito tem seu botão – e uma busca no topo.", tour4Try: "Abrir configurações",
     canvasOn: "Mostrar o vídeo Canvas aqui", canvasOff: "Ocultar o vídeo Canvas", canvasNone: "Esta música não tem vídeo Canvas", canvasBlocked: "O Canvas está desligado na tua conta Spotify – liga-o na app Spotify do telemóvel (Definições → Reprodução) e reinicia o Spotify", wishNone: "Nenhum pedido em aberto", wishFrom: "{n} pediu",
     wishNew: "Novo pedido", wishAll: "Todos os pedidos",
     partyHandsUp: "Mãos ao alto", partyHandsUpHint: "No refrão, a multidão toda levanta as duas mãos",
@@ -1242,7 +1243,7 @@ const I18N = {
     fileSaved: "Instellingen opgeslagen in Downloads", fileLoaded: "Instellingen geladen", tourAgain: "Introductie opnieuw tonen", tourNext: "Volgende",
     tourDone: "Aan de slag", tour1t: "Welkom bij Mirage", tour1: "Spotify neemt nu de kleuren van elke hoes over – de achtergrond ademt op de beat. Vaste kleurschema's en je eigen vind je in de instellingen.", tour2t: "Immersieve modus",
     tour2: "Ctrl + Shift + M maakt van Spotify een podium op volledig scherm: hoes, karaoke-songtekst, visualizer, mix, feest en klok – toetsen 1 tot 6.", tour2Try: "Probeer het", tour3t: "Feestmodus", tour3: "Een lichtshow die het nummer kent: locatie, publiek, lichtrig en effecten voor de drop. Telefoons van gasten doen mee via een QR-code.",
-    tour3Try: "Feest starten", tour4t: "Alles instelbaar", tour4: "Profielmenu → Mirage-instellingen: voorinstellingen voor uiterlijk en prestaties, elk effect heeft een eigen schakelaar – en bovenaan een zoekveld.", tour4Try: "Instellingen openen",
+    tour3Try: "Feest starten", tour4t: "Alles instelbaar", tour4: "Instellingen → Mirage-instellingen: voorinstellingen voor uiterlijk en prestaties, elk effect heeft een eigen schakelaar – en bovenaan een zoekveld.", tour4Try: "Instellingen openen",
     canvasOn: "Canvas-video hier tonen", canvasOff: "Canvas-video verbergen", canvasNone: "Geen Canvas-video voor dit nummer", canvasBlocked: "Canvas staat uit in je Spotify-account – zet ‘Canvas’ aan in de Spotify-app op je telefoon (Instellingen → Afspelen) en start Spotify opnieuw", wishNone: "Geen open verzoeken", wishFrom: "{n} wil graag",
     wishNew: "Nieuw verzoeknummer", wishAll: "Alle verzoeken",
     partyHandsUp: "Handen omhoog", partyHandsUpHint: "In het refrein gooit het hele publiek beide handen in de lucht",
@@ -1436,7 +1437,7 @@ const I18N = {
     fileSaved: "Ustawienia zapisane w Pobranych", fileLoaded: "Ustawienia wczytane", tourAgain: "Pokaż wprowadzenie jeszcze raz", tourNext: "Dalej",
     tourDone: "Zaczynamy", tour1t: "Witaj w Mirage", tour1: "Spotify przyjmuje teraz kolory każdej okładki – tło oddycha w rytm. Stałe schematy i Twoje własne znajdziesz w ustawieniach.", tour2t: "Tryb immersyjny",
     tour2: "Ctrl + Shift + M zmienia Spotify w pełnoekranową scenę: okładka, tekst karaoke, wizualizer, miks, impreza i zegar – klawisze 1–6.", tour2Try: "Wypróbuj", tour3t: "Tryb imprezy", tour3: "Pokaz świateł, który zna utwór: miejsce, publiczność, oświetlenie i efekty na drop. Telefony gości dołączają przez kod QR.",
-    tour3Try: "Zacznij imprezę", tour4t: "Wszystko do ustawienia", tour4: "Menu profilu → Ustawienia Mirage: ustawienia wstępne wyglądu i wydajności, każdy efekt ma własny przełącznik – a u góry wyszukiwarkę.", tour4Try: "Otwórz ustawienia",
+    tour3Try: "Zacznij imprezę", tour4t: "Wszystko do ustawienia", tour4: "Ustawienia → Ustawienia Mirage: ustawienia wstępne wyglądu i wydajności, każdy efekt ma własny przełącznik – a u góry wyszukiwarkę.", tour4Try: "Otwórz ustawienia",
     canvasOn: "Pokaż tutaj wideo Canvas", canvasOff: "Ukryj wideo Canvas", canvasNone: "Ten utwór nie ma wideo Canvas", canvasBlocked: "Canvas jest wyłączony na Twoim koncie Spotify – włącz go w aplikacji Spotify na telefonie (Ustawienia → Odtwarzanie) i uruchom Spotify ponownie", wishNone: "Brak otwartych próśb", wishFrom: "{n} prosi o",
     wishNew: "Nowa prośba", wishAll: "Wszystkie prośby",
     partyHandsUp: "Ręce w górę", partyHandsUpHint: "W refrenie cały tłum unosi obie ręce",
@@ -1626,7 +1627,7 @@ const I18N = {
     fileSaved: "Ayarlar İndirilenler'e kaydedildi", fileLoaded: "Ayarlar yüklendi", tourAgain: "Tanıtımı tekrar göster", tourNext: "İleri",
     tourDone: "Haydi başlayalım", tour1t: "Mirage'a hoş geldin", tour1: "Spotify artık her kapağın renklerini alıyor – arka plan ritimle nefes alıyor. Sabit renk şemaları ve kendi şemaların ayarlarda.", tour2t: "Sürükleyici mod",
     tour2: "Ctrl + Shift + M, Spotify'ı tam ekran bir sahneye çevirir: kapak, karaoke sözler, görselleştirici, Mix, parti ve saat – 1'den 6'ya tuşlar.", tour2Try: "Dene", tour3t: "Parti modu", tour3: "Şarkıyı tanıyan bir ışık şovu: mekân, kalabalık, ışıklar ve drop efektleri. Misafirlerin telefonları QR kodla katılır.",
-    tour3Try: "Partiyi başlat", tour4t: "Her şey ayarlanabilir", tour4: "Profil menüsü → Mirage ayarları: görünüm ve performans hazır ayarları, her efektin kendi düğmesi – ve en üstte arama.", tour4Try: "Ayarları aç",
+    tour3Try: "Partiyi başlat", tour4t: "Her şey ayarlanabilir", tour4: "Ayarlar → Mirage ayarları: görünüm ve performans hazır ayarları, her efektin kendi düğmesi – ve en üstte arama.", tour4Try: "Ayarları aç",
     canvasOn: "Canvas videosunu burada göster", canvasOff: "Canvas videosunu gizle", canvasNone: "Bu şarkının Canvas videosu yok", canvasBlocked: "Canvas, Spotify hesabında kapalı – telefondaki Spotify uygulamasında açıp (Ayarlar → Çalma) Spotify’ı yeniden başlat", wishNone: "Şu an açık istek yok", wishFrom: "{n} istiyor",
     wishNew: "Yeni şarkı isteği", wishAll: "Tüm istekler",
     partyHandsUp: "Eller havaya", partyHandsUpHint: "Nakaratta bütün kalabalık iki elini de havaya kaldırır",
@@ -1816,7 +1817,7 @@ const I18N = {
     fileSaved: "Настройки сохранены в «Загрузки»", fileLoaded: "Настройки загружены", tourAgain: "Показать вступление снова", tourNext: "Далее",
     tourDone: "Поехали", tour1t: "Добро пожаловать в Mirage", tour1: "Теперь Spotify берёт цвета каждой обложки – фон дышит в такт. Фиксированные и собственные схемы – в настройках.", tour2t: "Иммерсивный режим",
     tour2: "Ctrl + Shift + M превращает Spotify в полноэкранную сцену: обложка, караоке-текст, визуализатор, микс, вечеринка и часы – клавиши 1–6.", tour2Try: "Попробовать", tour3t: "Режим вечеринки", tour3: "Световое шоу, которое знает песню: площадка, публика, свет и эффекты на дроп. Телефоны гостей подключаются по QR-коду.",
-    tour3Try: "Начать вечеринку", tour4t: "Всё настраивается", tour4: "Меню профиля → Настройки Mirage: пресеты внешнего вида и производительности, у каждого эффекта свой переключатель – и поиск сверху.", tour4Try: "Открыть настройки",
+    tour3Try: "Начать вечеринку", tour4t: "Всё настраивается", tour4: "Настройки → Настройки Mirage: пресеты внешнего вида и производительности, у каждого эффекта свой переключатель – и поиск сверху.", tour4Try: "Открыть настройки",
     canvasOn: "Показать здесь видео Canvas", canvasOff: "Скрыть видео Canvas", canvasNone: "У этого трека нет видео Canvas", canvasBlocked: "Canvas выключен в твоём аккаунте Spotify – включи его в приложении Spotify на телефоне (Настройки → Воспроизведение) и перезапусти Spotify", wishNone: "Сейчас нет заказов", wishFrom: "{n} заказывает",
     wishNew: "Новый заказ песни", wishAll: "Все заказы",
     partyHandsUp: "Руки вверх", partyHandsUpHint: "На припеве вся толпа вскидывает обе руки вверх",
@@ -2006,7 +2007,7 @@ const I18N = {
     fileSaved: "Налаштування збережено в «Завантаження»", fileLoaded: "Налаштування завантажено", tourAgain: "Показати вступ ще раз", tourNext: "Далі",
     tourDone: "Поїхали", tour1t: "Ласкаво просимо до Mirage", tour1: "Тепер Spotify бере кольори кожної обкладинки – тло дихає в такт. Фіксовані та власні схеми – в налаштуваннях.", tour2t: "Імерсивний режим",
     tour2: "Ctrl + Shift + M перетворює Spotify на повноекранну сцену: обкладинка, караоке-текст, візуалізатор, мікс, вечірка й годинник – клавіші 1–6.", tour2Try: "Спробувати", tour3t: "Режим вечірки", tour3: "Світлове шоу, яке знає пісню: майданчик, публіка, світло й ефекти на дроп. Телефони гостей приєднуються через QR-код.",
-    tour3Try: "Почати вечірку", tour4t: "Усе налаштовується", tour4: "Меню профілю → Налаштування Mirage: пресети вигляду й продуктивності, у кожного ефекту свій перемикач – і пошук угорі.", tour4Try: "Відкрити налаштування",
+    tour3Try: "Почати вечірку", tour4t: "Усе налаштовується", tour4: "Налаштування → Налаштування Mirage: пресети вигляду й продуктивності, у кожного ефекту свій перемикач – і пошук угорі.", tour4Try: "Відкрити налаштування",
     canvasOn: "Показати тут відео Canvas", canvasOff: "Сховати відео Canvas", canvasNone: "Цей трек не має відео Canvas", canvasBlocked: "Canvas вимкнено у твоєму акаунті Spotify – увімкни його в застосунку Spotify на телефоні (Налаштування → Відтворення) і перезапусти Spotify", wishNone: "Зараз немає замовлень", wishFrom: "{n} замовляє",
     wishNew: "Нове замовлення пісні", wishAll: "Усі замовлення",
     partyHandsUp: "Руки вгору", partyHandsUpHint: "На приспіві весь натовп підіймає обидві руки вгору",
@@ -2196,7 +2197,7 @@ const I18N = {
     fileSaved: "設定をダウンロードに保存しました", fileLoaded: "設定を読み込みました", tourAgain: "紹介をもう一度見る", tourNext: "次へ",
     tourDone: "はじめる", tour1t: "Mirage へようこそ", tour1: "Spotify がジャケットごとの色に変わり、背景がビートに合わせて呼吸します。固定の配色や自作の配色は設定にあります。", tour2t: "イマーシブモード",
     tour2: "Ctrl + Shift + M で Spotify が全画面ステージに。ジャケット、カラオケ歌詞、ビジュアライザー、Mix、パーティー、時計を 1〜6 キーで切り替えます。", tour2Try: "試す", tour3t: "パーティーモード", tour3: "曲を知っているライトショー：会場、観客、照明、Drop の演出。ゲストのスマホも QR コードで参加できます。",
-    tour3Try: "パーティーを始める", tour4t: "すべて調整可能", tour4: "プロフィールメニュー → Mirage の設定：見た目とパフォーマンスのプリセット、効果ごとのスイッチ、上部には検索もあります。", tour4Try: "設定を開く",
+    tour3Try: "パーティーを始める", tour4t: "すべて調整可能", tour4: "設定 → Mirage の設定：見た目とパフォーマンスのプリセット、効果ごとのスイッチ、上部には検索もあります。", tour4Try: "設定を開く",
     canvasOn: "ここに Canvas 動画を表示", canvasOff: "Canvas 動画を非表示", canvasNone: "この曲には Canvas 動画がありません", canvasBlocked: "Spotify アカウントで Canvas がオフになっています。スマホの Spotify アプリ（設定 → 再生）でオンにして、Spotify を再起動してください", wishNone: "未対応のリクエストはありません", wishFrom: "{n} さんのリクエスト",
     wishNew: "新しいリクエスト", wishAll: "すべてのリクエスト",
     partyHandsUp: "ハンズアップ", partyHandsUpHint: "サビで、みんなが両手を高く突き上げます",
@@ -2386,7 +2387,7 @@ const I18N = {
     fileSaved: "설정을 다운로드 폴더에 저장했습니다", fileLoaded: "설정을 불러왔습니다", tourAgain: "소개 다시 보기", tourNext: "다음",
     tourDone: "시작하기", tour1t: "Mirage에 오신 것을 환영합니다", tour1: "이제 Spotify가 앨범 커버마다 색을 바꾸고, 배경이 비트에 맞춰 숨 쉽니다. 고정 색 구성과 직접 만든 구성은 설정에 있습니다.", tour2t: "몰입 모드",
     tour2: "Ctrl + Shift + M으로 Spotify가 전체 화면 무대가 됩니다. 커버, 노래방 가사, 시각화, Mix, 파티, 시계를 1~6 키로 전환합니다.", tour2Try: "사용해 보기", tour3t: "파티 모드", tour3: "곡을 아는 조명 쇼: 장소, 관객, 조명과 Drop 효과. 게스트의 휴대폰도 QR 코드로 함께합니다.",
-    tour3Try: "파티 시작", tour4t: "모두 조정 가능", tour4: "프로필 메뉴 → Mirage 설정: 모양과 성능 사전 설정, 효과마다 개별 스위치, 맨 위에는 검색도 있습니다.", tour4Try: "설정 열기",
+    tour3Try: "파티 시작", tour4t: "모두 조정 가능", tour4: "설정 → Mirage 설정: 모양과 성능 사전 설정, 효과마다 개별 스위치, 맨 위에는 검색도 있습니다.", tour4Try: "설정 열기",
     canvasOn: "여기에 Canvas 영상 표시", canvasOff: "Canvas 영상 숨기기", canvasNone: "이 곡에는 Canvas 영상이 없습니다", canvasBlocked: "Spotify 계정에서 Canvas가 꺼져 있습니다. 휴대폰 Spotify 앱(설정 → 재생)에서 켠 뒤 Spotify를 다시 시작하세요", wishNone: "대기 중인 신청곡이 없습니다", wishFrom: "{n} 님의 신청곡",
     wishNew: "새 신청곡", wishAll: "모든 신청곡",
     partyHandsUp: "핸즈업", partyHandsUpHint: "후렴에서 모두가 두 손을 번쩍 들어요",
@@ -2576,7 +2577,7 @@ const I18N = {
     fileSaved: "设置已保存到下载文件夹", fileLoaded: "设置已加载", tourAgain: "再次显示介绍", tourNext: "下一步",
     tourDone: "开始吧", tour1t: "欢迎使用 Mirage", tour1: "Spotify 现在会采用每张封面的颜色，背景随节拍呼吸。固定配色和你自己的配色都在设置中。", tour2t: "沉浸模式",
     tour2: "按 Ctrl + Shift + M，Spotify 变成全屏舞台：封面、卡拉 OK 歌词、可视化、Mix、派对和时钟，用 1 到 6 键切换。", tour2Try: "试试看", tour3t: "派对模式", tour3: "懂这首歌的灯光秀：场地、观众、灯光和 Drop 特效。来宾的手机也能通过二维码加入。",
-    tour3Try: "开始派对", tour4t: "一切都可调", tour4: "个人资料菜单 → Mirage 设置：外观和性能预设，每个效果都有独立开关，顶部还有搜索。", tour4Try: "打开设置",
+    tour3Try: "开始派对", tour4t: "一切都可调", tour4: "设置 → Mirage 设置：外观和性能预设，每个效果都有独立开关，顶部还有搜索。", tour4Try: "打开设置",
     canvasOn: "在这里显示 Canvas 视频", canvasOff: "隐藏 Canvas 视频", canvasNone: "这首歌没有 Canvas 视频", canvasBlocked: "你的 Spotify 账户关闭了 Canvas：请在手机 Spotify 应用（设置 → 播放）中开启，然后重启 Spotify", wishNone: "暂时没有待处理的点歌", wishFrom: "{n} 点歌",
     wishNew: "新的点歌", wishAll: "全部点歌",
     partyHandsUp: "举起双手", partyHandsUpHint: "副歌时，全场观众一起高举双手",
@@ -2631,6 +2632,7 @@ for (const [l, v] of Object.entries(PHOTOS_TEXT)) if (I18N[l]) Object.assign(I18
 for (const [l, v] of Object.entries(PERFUI_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(ACTIONS_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(IMUI_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
+for (const [l, v] of Object.entries(STUDIO_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(LYRICSTYLE_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(STAGE_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);
 for (const [l, v] of Object.entries(LOCAL_TEXT)) if (I18N[l]) Object.assign(I18N[l], v);

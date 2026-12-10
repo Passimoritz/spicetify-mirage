@@ -76,7 +76,8 @@ assert.deepStrictEqual(dup, [], "doppelt im Dialog: " + dup.join(", "));
 assert.ok(!keys.includes("calm"), "„Ruhig“ gibt es nur als Preset, nicht als eigenen Schalter");
 for (const k of ["remoteFix", "onlineLyrics", "partyOnline"]) assert.ok(keys.includes(k), k + " im Dialog");
 const GROUPS = JSON.parse(st.match(/const GROUPS = (\[[^\]]*\]);/)[1]);
-const used = [...body.matchAll(/\bgroup\(\s*"(\w+)"/g)].map((m) => m[1]);
+// 1.36.3: die Party-Karten entstehen über partyCard(id, …) – auch sie zählen als Gruppe
+const used = [...body.matchAll(/\b(?:group|partyCard)\(\s*"(\w+)"/g)].map((m) => m[1]);
 assert.deepStrictEqual(used, GROUPS, "Gruppen im Dialog = GROUPS, in derselben Reihenfolge");
 // jede Gruppe hat ihren Titel in jeder Sprache
 for (const k of ["g_comfort", "g_lyrics", "g_viz", "g_system", "ps_screen", "offBy", "calmSwitchHint"]) for (const l of LANGS) assert.ok(I18N[l][k], `${l}.${k}`);
@@ -176,10 +177,11 @@ assert.ok(/calm: false,/.test(cfgSrc.slice(cfgSrc.indexOf("const DEFAULTS = {"))
   // Schemata stehen in der Gruppe „Farben“ (früher frei zwischen den Gruppen)
   assert.ok(/group\("colours", t\("g_colours"\), true, schemeField/.test(body), "Farbschema oben in „Farben“");
   // Suche: die Gruppen hängen nicht an der Einheit davor, Unter-Einstellungen werden zeilenweise gesucht
-  assert.ok(/parent === top && c\.matches\("details"\)/.test(st) && /details\.m-group, \.m-sub/.test(st), "Suche: Gruppen und Unter-Einstellungen richtig zerlegt");
+  // 1.36.3: die Gruppen liegen in Seiten (.m-page) – auch dort sind sie keine Zeilen
+  assert.ok(/\(parent === top \|\| parent\.matches\("\.m-page"\)\) && c\.matches\("details/.test(st) && /\.m-page, details\.m-group, \.m-sub/.test(st), "Suche: Seiten, Gruppen und Unter-Einstellungen richtig zerlegt");
   // Suchleiste über einem eigenen Bildlauf-Bereich (keine klebende Leiste mit eigener Fläche); die Bildlauf-Stelle
   // überlebt den Neuaufbau nach jedem Schalter
-  assert.ok(/:scope > \.m-scroll/.test(body) && /box\.replaceChildren\(barEl, sayEl, scroll\)/.test(body) && /scroll\.scrollTop = at/.test(body), "Suchleiste fest, Inhalt in .m-scroll");
+  assert.ok(/:scope > \.m-scroll/.test(body) && /box\.replaceChildren\(navBar\(box\), barEl, sayEl, scroll\)/.test(body) && /scroll\.scrollTop = at/.test(body), "Suchleiste fest, Inhalt in .m-scroll");
   const css = fs.readFileSync(path.join(__dirname, "..", "..", "Mirage", "user.css"), "utf8");
   const barRules = [...css.matchAll(/([^{}]*\.m-search-bar)\s*\{([^}]*)\}/g)].map((m) => m[2]).join("");
   assert.ok(!/background|position:\s*sticky/.test(barRules), "die Suchleiste malt keine eigene Fläche und klebt nicht");

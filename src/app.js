@@ -17,11 +17,19 @@ guard("library", () => import("./library.js"));
 guard("remote", () => import("./remote.js"));
 // hält fest, wenn Spotifys rechte Leiste leer bleibt (steht dann in der Diagnose)
 guard("sidewatch", () => import("./sidewatch.js").then((m) => m.start()));
+// 1.36.3: Reiter „Mirage“ oben in Spotifys Einstellungen
+guard("prefs", () => import("./prefs.js").then((m) => m.start()));
+// 1.36.3: Symbole für Spotifys eigene Einträge im Profilmenü
+guard("menuicons", () => import("./menuicons.js").then((m) => m.start()));
+
+// Einstellungs-Fenster von außen öffnen (Tests, Konsole): dispatchEvent(new Event("mirage:settings"))
+window.addEventListener("mirage:settings", () => openSettings());
 
 (function addMenu() {
   if (!S.Menu?.Item) return setTimeout(addMenu, 500);
   try {
-    new S.Menu.Item(t("menu"), false, openSettings, "brightness").register();
+    // 1.36.3: kein eigener Eintrag „Mirage-Einstellungen“ mehr – es gibt nur noch Spotifys „Einstellungen“, dort liegt
+    // der Reiter „Mirage-Einstellungen“ (prefs.js); auf der Vollbild-Bühne öffnet das Fenster über „Mehr“
     new S.Menu.Item(t("shareNow"), false, () => nowPlayingCard(), "share").register();
   } catch {}
 })();

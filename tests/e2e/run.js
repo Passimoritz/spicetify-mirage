@@ -2484,22 +2484,26 @@ async function settingsMerged() {
 async function settingsSearch() {
   await T.js(`document.querySelector(".mirage-settings")?.remove(); __menu.brightness(); 1`);
   await until(() => T.js(`!!document.querySelector(".mirage-settings .m-search")`), 2000, "suche: Einstellungen gehen auf");
+  // Suche eines abgebrochenen Laufs leeren (der Text überlebt das Fenster)
+  await T.js(`(() => { const s = document.querySelector(".mirage-settings .m-search"); s.value = ""; s.dispatchEvent(new Event("input")); return 1; })()`);
+  await wait(300);
   // die Suche läuft höchstens einmal pro Bild: kurz warten, bis das Getippte angewendet ist
   const type = async (q) => (await T.js(`(() => { const s = document.querySelector(".mirage-settings .m-search"); s.value = ${JSON.stringify(q)}; s.dispatchEvent(new Event("input")); return 1; })()`), await wait(300));
   const state = () => T.js(`(() => {
     const b = document.querySelector(".mirage-settings"), vis = (e) => !e.closest(".m-hide") && e.getClientRects().length > 0;
     const rows = [...b.querySelectorAll(".m-row")].filter(vis);
     const groups = [...b.querySelectorAll("details.m-group")];
-    return { rows: rows.length, texts: rows.map((r) => r.textContent.toLowerCase()), groups: groups.length, shown: groups.filter((d) => !d.classList.contains("m-hide")).length,
+    return { rows: rows.length, all: b.querySelectorAll(".m-row").length, texts: rows.map((r) => r.textContent.toLowerCase()), groups: groups.length, shown: groups.filter((d) => !d.classList.contains("m-hide")).length,
       open: groups.filter((d) => d.open).length, none: vis(b.querySelector(".m-search-none")), count: b.querySelector(".m-search-count").textContent,
       hl: CSS.highlights?.get("mirage-hit")?.size ?? -1, value: b.querySelector(".m-search").value, focus: document.activeElement === b.querySelector(".m-search") };
   })()`);
   const start = await state();
-  ok(start.rows > 20 && start.shown === start.groups && !start.none, "suche: ohne Suche ist alles da: " + JSON.stringify({ ...start, texts: 0 }));
+  // 1.36.3: ohne Suche zeigt das Fenster nur seine aktuelle Seite (Start) – alle Gruppen sind trotzdem da
+  ok(start.rows > 3 && start.all > 60 && start.shown === start.groups && !start.none, "suche: ohne Suche ist alles da: " + JSON.stringify({ ...start, texts: 0 }));
   // „Glas“ steht im deutschen Text: nur passende Zeilen, nur ihre Gruppen, Fundstellen markiert
   await type("glas");
   let s = await until(async () => { const x = await state(); return x.count && x; }, 2000, "suche: Treffer für „glas“");
-  ok(s.rows > 0 && s.rows < start.rows / 3 && s.texts.some((x) => x.includes("glas")), "suche: nur Zeilen mit „glas“: " + s.texts.join(" | ").slice(0, 300));
+  ok(s.rows > 0 && s.rows < start.all / 3 && s.texts.some((x) => x.includes("glas")), "suche: nur Zeilen mit „glas“: " + s.texts.join(" | ").slice(0, 300));
   ok(s.shown < s.groups && s.shown > 0, `suche: nur Gruppen mit Treffern (${s.shown} von ${s.groups})`);
   ok(s.hl !== 0, "suche: Fundstellen markiert: " + s.hl);
   // englisches Wort im deutschen Dialog: „color“ findet „Farben“ (über den englischen Text und colour)
@@ -2567,6 +2571,9 @@ async function settingsLayout() {
         const box = document.querySelector(".mirage-settings"), sc = box.closest(".spicetify-popup-content");
         box.querySelectorAll("details.m-group").forEach((d) => (d.open = d.dataset.group === ${JSON.stringify(g)}));
         const d = box.querySelector('details[data-group=${JSON.stringify(g)}]');
+        // 1.36.3: Gruppen liegen auf Seiten – erst die Seite der Gruppe zeigen
+        const pg = d.closest(".m-page");
+        if (pg) box.querySelector('.m-nav-btn[data-page="' + pg.dataset.page + '"]')?.click();
         const barTop0 = box.querySelector(".m-search").getBoundingClientRect().top;
         d.scrollIntoView({ block: "start" });
         const out = [], br = box.getBoundingClientRect();
@@ -2612,12 +2619,12 @@ async function settingsLayout() {
     await flip();
     s = await until(async () => { const x = await subState(); return x && !x.off && x; }, 2000, "aufbau: Unter-Einstellung frei");
     ok(s.on && !s.note, "aufbau: bei eingeschaltetem Stil bedienbar: " + JSON.stringify(s));
+    // 1.36.3: Unter-Einstellungen stehen bündig unter ihrem Schalter (keine Einrückung)
+    const indent = await T.js(`(() => { const s = document.querySelector('.mirage-settings .m-sub[data-parent="lyrPlayful"]'), p = document.querySelector('.mirage-settings input[data-key="lyrPlayful"]').closest(".m-row");
+      s.closest("details").open = true; s.closest(".mirage-settings").querySelector('.m-nav-btn[data-page="lyrics"]').click(); return Math.round(s.querySelector(".m-row").getBoundingClientRect().left - p.getBoundingClientRect().left); })()`);
+    ok(Math.abs(indent) <= 1, "aufbau: Unter-Einstellung bündig: " + indent + " px");
     if (!before) await flip();
     await until(async () => !!(await stored()).lyrPlayful === before, 2000, "aufbau: verspielter Stil wie vorher");
-    // Unter-Einstellungen sitzen eingerückt unter ihrem Schalter
-    const indent = await T.js(`(() => { const s = document.querySelector('.mirage-settings .m-sub[data-parent="lyrPlayful"]'), p = document.querySelector('.mirage-settings input[data-key="lyrPlayful"]').closest(".m-row");
-      s.closest("details").open = true; return Math.round(s.querySelector(".m-row").getBoundingClientRect().left - p.getBoundingClientRect().left); })()`);
-    ok(indent >= 12, "aufbau: Unter-Einstellung eingerückt: " + indent + " px");
     // lange Hinweise: zwei Zeilen und „mehr“; ein Klick klappt auf
     const more = await T.js(`(() => { const m = [...document.querySelectorAll(".mirage-settings .m-more")].find((x) => x.getClientRects().length); if (!m) return null;
       const h = m.previousElementSibling, lh = parseFloat(getComputedStyle(h).lineHeight), before = h.clientHeight; m.click();

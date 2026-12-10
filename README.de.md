@@ -67,7 +67,7 @@ Mirage nutzt **Spicetify** (ein kostenloses Werkzeug, mit dem Spotify Themes lad
 ### Deine ersten Schritte
 
 - Drück <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd> (oder den Kreis-Knopf oben), um die Vollbild-Bühne zu öffnen.
-- Alle Einstellungen findest du im **Profilmenü** (dein Bild oben rechts) **→ Mirage-Einstellungen**.
+- Alle Einstellungen findest du in Spotifys eigenen **Einstellungen** (dein Bild oben rechts **→ Einstellungen**) im Reiter **Mirage-Einstellungen**.
 
 <details>
 <summary><b>Bei der Installation ging etwas schief</b></summary>
@@ -109,7 +109,7 @@ spicetify restore
 
 - **Farben aus dem Cover** – jeder Song färbt Knöpfe, Balken und Markierungen neu, immer gut lesbar.
 - **Ein lebendiger Hintergrund** – das Cover schwebt hinter dem Glas und atmet im Takt.
-- **Cover, CD oder Schallplatte** – zeig das Cover, wie es ist, als drehende CD oder als Platte mit dem Albumbild als Etikett; auf Wunsch auch das große Cover auf der Vollbild-Bühne. Bei Pause läuft es sanft aus, und die Farben kommen weiter vom Cover.
+- **Cover, CD oder Schallplatte** – zeig das Cover, wie es ist, als drehende CD oder als Platte mit dem Albumbild als Etikett – oder als schlichte Scheibe ohne Albumbild; in der Wiedergabeleiste und auf Wunsch auch das große Cover auf der Vollbild-Bühne. Bei Pause läuft es sanft aus, und die Farben kommen weiter vom Cover.
 - **Sechs Farbschemata** – *Mirage* folgt dem Cover; *Obsidian*, *Sakura*, *Abyss* und *Ember* sind ruhige dunkle, *Pearl* ist hell. Oder du baust dir dein eigenes.
 
 <p align="center"><img src="assets/schemes.svg" alt="Die Farbschemata Mirage, Obsidian, Sakura, Abyss und Ember" width="100%"></p>
@@ -308,7 +308,7 @@ Eine kleine kostenlose Zusatz-App. Sie zeigt den laufenden Song **über allen Fe
 
 ## ⚙️ Einstellungen kurz erklärt
 
-Öffne dein **Profilmenü → Mirage-Einstellungen**, oder auf der Bühne im Menü **Mehr** auf **Alle Einstellungen …** – dann öffnen sie sich direkt über der Bühne, gleich beim passenden Bereich. Die Einstellungen sind klar gruppiert – *Aussehen & Leistung*, *Sicherheit & Komfort*, Farben, Hintergrund und Animationen, *Liedtext*, *Visualizer & Videos*, *Party-Modus* und *System* –, und jede Einstellung steht an genau einer Stelle. Jeder Bereich lässt sich einzeln zurücksetzen.
+Öffne Spotifys **Einstellungen** (dein Bild oben rechts **→ Einstellungen**) und wähle oben den Reiter **Mirage-Einstellungen**. Auf der Vollbild-Bühne öffnet **Alle Einstellungen …** im Menü **Mehr** sie direkt über der Bühne, gleich beim passenden Bereich. Eine Leiste links ist gegliedert in *Aussehen* (Farben & Schrift, Cover & Hintergrund), *Immersiv-Modus* (Liedtext, Visualizer & Videos), *Party-Modus* (Bühne & Licht, Momente & Wörter, Gäste & Handys) und *Mirage* (Extras, Teilen, sichern & Hilfe); unter *Start* stehen die Presets, Sicherheit & Komfort und die Bildrate. Optionen, die von einem Schalter abhängen, erscheinen erst, wenn er an ist. Die Suche findet jede Einstellung auf jeder Seite, und **Von dir geändert** zeigt nur, was du gegenüber dem Standard verstellt hast. Jede Einstellung steht an genau einer Stelle, und jede Karte lässt sich einzeln zurücksetzen.
 
 - **Aussehen & Leistung** – *Automatisch* (Standard bei neuen Installationen) misst deinen Computer einmal, in etwa einer Sekunde, und wählt Glas, Lichtstaub, Bewegung und den Rest selbst; im Betrieb passt es sich sanft an, nie mitten im Song. Eine Zeile nennt die Stufe und den Grund, und was du selbst einstellst, hat Vorrang. Oder wähl mit einem Klick *Voll*, *Ausgewogen*, *Leicht* oder *Ruhig*.
 - **Energiesparen** – *Im Akkubetrieb*, *Immer* oder *Aus*: Mirage zeichnet weniger Bilder und Pixel und spart Strom.
