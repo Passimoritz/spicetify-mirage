@@ -12403,6 +12403,9 @@ html.mirage-light .x-progressBar-progressBarBg {
   color: #000;
   box-shadow: 0 6px 20px -8px rgba(var(--m-a-rgb), 0.9);
 }
+html.mirage-light .m-prefs-tab[aria-selected="true"] {
+  color: #fff;
+}
 .m-prefs-tab:focus-visible {
   outline: 2px solid var(--m-a);
   outline-offset: 2px;
