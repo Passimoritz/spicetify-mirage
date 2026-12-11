@@ -10,6 +10,8 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 <!-- Filled in by the theme author: add Added / Changed / Fixed / Removed entries here before tagging the next release. -->
 
+## [1.36.4] – 2026-12-12
+
 Each entry says what it was like before and what it is like now.
 
 ### Added
