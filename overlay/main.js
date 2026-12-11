@@ -35,6 +35,15 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
+// 1.36.4 Grafikbeschleunigung (Einstellung „gpu“, wirkt ab dem nächsten Start): auf Windows gemessen ohne sie rund 95 MB
+// weniger Speicher und weniger Rechenzeit beim Einblenden – der GPU-Prozess wuchs über den Tag (48 → 176 MB) und gab
+// nichts zurück. „auto“ = aus auf Windows; die Übertragung zum Fernseher läuft dann ohne Hardware-Kodierung.
+let gpuPref = "auto";
+try {
+  gpuPref = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "settings.json"), "utf8")).gpu || "auto";
+} catch {}
+if (gpuPref === "off" || (gpuPref === "auto" && WIN)) app.disableHardwareAcceleration();
+
 // LINUX: durchsichtige Fenster brauchen einen Compositor und diesen Schalter. Bleibt das Overlay
 // schwarz hinterlegt, hilft der Start ohne GPU (start.sh --no-gpu oder MIRAGE_NO_GPU=1).
 if (LINUX) {
@@ -108,6 +117,8 @@ const DEFAULTS = {
   haOn: false, haUrl: "", haToken: "", haEntities: "",
   // Einrichtungs-Assistent schon durchlaufen (oder übersprungen)?
   setupDone: false,
+  // Grafikbeschleunigung: auto (aus auf Windows) · on · off – wirkt ab dem nächsten Start
+  gpu: "auto",
 };
 // welche Zusatzdaten ein Stil vom Theme braucht (Protokoll: cmd "subscribe")
 const STYLE_TOPICS = { lyrics: ["lyric"], visualizer: ["level"] };
@@ -119,6 +130,7 @@ const CHOICES = {
   mode: ["song", "always", "off"],
   style: ["island", "card", "banner", "minimal", "lyrics", "visualizer", "strip", "bubble"],
   motion: ["spring", "slide", "fade"],
+  gpu: ["auto", "on", "off"],
   background: ["cover", "dark", "light"],
   anchor: ["top", "middle", "bottom"].flatMap((v) => ["left", "center", "right"].map((h) => `${v}-${h}`)),
 };
@@ -1245,6 +1257,8 @@ const testHook = TEST
         note: () => notes.put({ kind: "update", title: t("updateAvail").replace("{v}", "9.9.9"), body: t("updateNotifyBody"), label: t("updatePage"), action: () => dlog("test: note action") }),
         // Aufnahme-Fenster für die Party auf dem Fernseher anlegen und wieder schließen (ohne Aufnahme)
         capture: () => cast().probe(),
+        // eine Beispiel-Ansage zeigen (Messung: flüssig mit und ohne Grafikbeschleunigung)
+        preview: () => preview(),
       },
     })
   : null;

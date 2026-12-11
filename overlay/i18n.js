@@ -2,6 +2,7 @@
 (function (root) {
   const I18N = {
     en: {
+      gpu: "Graphics acceleration", gpuHint: "Off saves memory and processor time. Only worth switching on for sending Spotify to a TV. Applies after restarting the overlay.", gpuAuto: "Automatic", gpuOn: "On", gpuOff: "Off",
       stStrip: "Mini bar", stStripHint: "A slim glass bar at the screen edge with cover, title · artist and a thin progress line – looks best at the bottom", stBubble: "Cover bubble", stBubbleHint: "A round cover in a corner with a softly pulsing ring – on a song change, title and artist slide out briefly", setupAgain: "Run setup again …", secMove: "Move settings", moveHint: "Save your settings as a file or load them on another computer. The Hue key and the Home Assistant token are never included.", moveExport: "Export", moveImport: "Import", moveExported: "Settings saved", moveImported: "{n} settings imported", moveInvalid: "This file doesn't contain Mirage Overlay settings", moveFailed: "The file couldn't be read or written", wzTitle: "Welcome to Mirage Overlay", wzIntro: "Four quick steps and your songs show up the way you like. You can change everything later in the settings.", wzStep: "Step {n} of 4", wzStyleTitle: "Pick a style", wzStyleText: "How should a new song be announced? Click a style to see a preview.", wzWhereTitle: "Where should it appear?", wzWhereText: "Choose the screen and the spot on it.", wzLightTitle: "Light in the room", wzLightText: "In Mirage's party mode, real lights can pulse along with the beat – lamps, LED strips, even your keyboard. Everything stays in your home network.", wzLightMore: "Switch on what you have, search for it and press Test – the lamp blinks a few times and then goes back to how it was. Rooms, timing and limits are in the settings.", wzStartTitle: "Start automatically?", wzStartText: "The overlay then waits quietly in the tray and is ready as soon as Spotify plays.", wzBack: "Back", wzNext: "Next", wzFinish: "Done", wzSkip: "Skip",
       title: "Mirage Overlay", connected: "Connected to Spotify", waiting: "Waiting for Spotify – is the Mirage theme active?",
       secWhen: "When", secWhere: "Where", secLook: "Look", secMore: "More",
@@ -50,6 +51,7 @@
       posTop: "top", posMiddle: "middle", posBottom: "bottom", posLeft: "left", posCenter: "center", posRight: "right", axisX: "horizontal", axisY: "vertical", ctlPrev: "Previous", ctlToggle: "Play / Pause", ctlNext: "Next",
     },
     de: {
+      gpu: "Grafikbeschleunigung", gpuHint: "Aus spart Speicher und Rechenzeit. Lohnt sich nur für die Übertragung zum Fernseher. Gilt nach einem Neustart des Overlays.", gpuAuto: "Automatisch", gpuOn: "An", gpuOff: "Aus",
       stStrip: "Mini-Leiste", stStripHint: "Schmale Glasleiste am Bildschirmrand mit Cover, Titel · Interpret und dünner Fortschrittslinie – am schönsten unten", stBubble: "Cover-Blase", stBubbleHint: "Rundes Cover in einer Ecke mit sanft pulsierendem Ring – beim Songwechsel gleiten Titel und Interpret kurz heraus", setupAgain: "Einrichtung erneut starten …", secMove: "Einstellungen umziehen", moveHint: "Sichere deine Einstellungen als Datei oder lade sie auf einem anderen Rechner. Hue-Schlüssel und Home-Assistant-Token sind nie enthalten.", moveExport: "Exportieren", moveImport: "Importieren", moveExported: "Einstellungen gespeichert", moveImported: "{n} Einstellungen übernommen", moveInvalid: "Diese Datei enthält keine Einstellungen der Mirage Overlay", moveFailed: "Die Datei konnte nicht gelesen oder geschrieben werden", wzTitle: "Willkommen bei Mirage Overlay", wzIntro: "Vier kurze Schritte, dann erscheinen deine Songs so, wie du es magst. Alles lässt sich später in den Einstellungen ändern.", wzStep: "Schritt {n} von 4", wzStyleTitle: "Wähle einen Stil", wzStyleText: "Wie soll ein neuer Song angekündigt werden? Ein Klick auf einen Stil zeigt eine Vorschau.", wzWhereTitle: "Wo soll es erscheinen?", wzWhereText: "Wähle den Bildschirm und die Stelle darauf.", wzLightTitle: "Licht im Raum", wzLightText: "Im Party-Modus von Mirage leuchten echte Lampen im Takt mit – Lampen, LED-Streifen, sogar deine Tastatur. Alles bleibt in deinem Heimnetz.", wzLightMore: "Schalte ein, was du hast, such es und drück Test – die Lampe blinkt ein paar Mal und ist danach wieder wie vorher. Räume, Timing und Grenzen stehen in den Einstellungen.", wzStartTitle: "Automatisch starten?", wzStartText: "Das Overlay wartet dann still im Infobereich und ist bereit, sobald Spotify spielt.", wzBack: "Zurück", wzNext: "Weiter", wzFinish: "Fertig", wzSkip: "Überspringen",
       title: "Mirage Overlay", connected: "Mit Spotify verbunden", waiting: "Warte auf Spotify – ist das Mirage-Theme aktiv?",
       secWhen: "Wann", secWhere: "Wo", secLook: "Aussehen", secMore: "Mehr",
@@ -98,6 +100,7 @@
       posTop: "oben", posMiddle: "Mitte", posBottom: "unten", posLeft: "links", posCenter: "mittig", posRight: "rechts", axisX: "waagerecht", axisY: "senkrecht", ctlPrev: "Zurück", ctlToggle: "Wiedergabe / Pause", ctlNext: "Weiter",
     },
     fr: {
+      gpu: "Accélération graphique", gpuHint: "Désactivée, elle économise mémoire et processeur. Utile seulement pour envoyer Spotify sur une TV. S'applique après le redémarrage de l'overlay.", gpuAuto: "Automatique", gpuOn: "Activée", gpuOff: "Désactivée",
       themeRepair: "Réparer le thème dans Spotify",
       themeRepairNow: "Réparer le thème maintenant (Spotify a été mis à jour)",
       themeUpdate: "Mettre à jour le thème vers {v}",
@@ -175,6 +178,7 @@
       posTop: "en haut", posMiddle: "au milieu", posBottom: "en bas", posLeft: "à gauche", posCenter: "au centre", posRight: "à droite", axisX: "horizontal", axisY: "vertical", ctlPrev: "Précédent", ctlToggle: "Lecture / Pause", ctlNext: "Suivant",
     },
     es: {
+      gpu: "Aceleración gráfica", gpuHint: "Desactivada ahorra memoria y procesador. Solo merece la pena para enviar Spotify a una TV. Se aplica al reiniciar el overlay.", gpuAuto: "Automática", gpuOn: "Activada", gpuOff: "Desactivada",
       themeRepair: "Reparar el tema en Spotify",
       themeRepairNow: "Reparar el tema ahora (Spotify se ha actualizado)",
       themeUpdate: "Actualizar el tema a {v}",
@@ -252,6 +256,7 @@
       posTop: "arriba", posMiddle: "en medio", posBottom: "abajo", posLeft: "izquierda", posCenter: "centro", posRight: "derecha", axisX: "horizontal", axisY: "vertical", ctlPrev: "Anterior", ctlToggle: "Reproducir / Pausar", ctlNext: "Siguiente",
     },
     it: {
+      gpu: "Accelerazione grafica", gpuHint: "Disattivata risparmia memoria e processore. Serve solo per inviare Spotify a una TV. Vale dopo il riavvio dell'overlay.", gpuAuto: "Automatica", gpuOn: "Attiva", gpuOff: "Disattiva",
       themeRepair: "Ripara il tema in Spotify",
       themeRepairNow: "Ripara il tema ora (Spotify è stato aggiornato)",
       themeUpdate: "Aggiorna il tema alla {v}",
@@ -329,6 +334,7 @@
       posTop: "in alto", posMiddle: "a metà", posBottom: "in basso", posLeft: "a sinistra", posCenter: "al centro", posRight: "a destra", axisX: "orizzontale", axisY: "verticale", ctlPrev: "Precedente", ctlToggle: "Riproduci / Pausa", ctlNext: "Successivo",
     },
     pt: {
+      gpu: "Aceleração gráfica", gpuHint: "Desligada poupa memória e processador. Só vale a pena para enviar o Spotify para uma TV. Aplica-se após reiniciar o overlay.", gpuAuto: "Automática", gpuOn: "Ligada", gpuOff: "Desligada",
       themeRepair: "Reparar o tema no Spotify",
       themeRepairNow: "Reparar o tema agora (o Spotify foi atualizado)",
       themeUpdate: "Atualizar o tema para {v}",
@@ -406,6 +412,7 @@
       posTop: "em cima", posMiddle: "no meio", posBottom: "embaixo", posLeft: "à esquerda", posCenter: "ao centro", posRight: "à direita", axisX: "horizontal", axisY: "vertical", ctlPrev: "Anterior", ctlToggle: "Reproduzir / Pausar", ctlNext: "Próxima",
     },
     nl: {
+      gpu: "Grafische versnelling", gpuHint: "Uit bespaart geheugen en processortijd. Alleen nuttig om Spotify naar een tv te sturen. Geldt na het herstarten van de overlay.", gpuAuto: "Automatisch", gpuOn: "Aan", gpuOff: "Uit",
       themeRepair: "Thema in Spotify repareren",
       themeRepairNow: "Thema nu repareren (Spotify is bijgewerkt)",
       themeUpdate: "Thema bijwerken naar {v}",
@@ -482,6 +489,7 @@
       posTop: "boven", posMiddle: "midden", posBottom: "onder", posLeft: "links", posCenter: "gecentreerd", posRight: "rechts", axisX: "horizontaal", axisY: "verticaal", ctlPrev: "Vorige", ctlToggle: "Afspelen / Pauzeren", ctlNext: "Volgende",
     },
     pl: {
+      gpu: "Akceleracja grafiki", gpuHint: "Wyłączona oszczędza pamięć i procesor. Przydaje się tylko do wysyłania Spotify na telewizor. Działa po ponownym uruchomieniu nakładki.", gpuAuto: "Automatycznie", gpuOn: "Wł.", gpuOff: "Wył.",
       themeRepair: "Napraw motyw w Spotify",
       themeRepairNow: "Napraw motyw teraz (Spotify został zaktualizowany)",
       themeUpdate: "Zaktualizuj motyw do {v}",
@@ -558,6 +566,7 @@
       posTop: "góra", posMiddle: "środek", posBottom: "dół", posLeft: "po lewej", posCenter: "na środku", posRight: "po prawej", axisX: "poziomo", axisY: "pionowo", ctlPrev: "Poprzedni", ctlToggle: "Odtwórz / Wstrzymaj", ctlNext: "Następny",
     },
     tr: {
+      gpu: "Grafik hızlandırma", gpuHint: "Kapalıyken bellek ve işlemci tasarrufu sağlar. Yalnızca Spotify'ı TV'ye göndermek için gerekir. Kaplama yeniden başlatılınca geçerli olur.", gpuAuto: "Otomatik", gpuOn: "Açık", gpuOff: "Kapalı",
       themeRepair: "Spotify'daki temayı onar",
       themeRepairNow: "Temayı şimdi onar (Spotify güncellendi)",
       themeUpdate: "Temayı {v} sürümüne güncelle",
@@ -634,6 +643,7 @@
       posTop: "üst", posMiddle: "orta", posBottom: "alt", posLeft: "sol", posCenter: "merkez", posRight: "sağ", axisX: "yatay", axisY: "dikey", ctlPrev: "Önceki", ctlToggle: "Oynat / Duraklat", ctlNext: "Sonraki",
     },
     ru: {
+      gpu: "Аппаратное ускорение", gpuHint: "Если выключить, экономит память и процессор. Нужно только для передачи Spotify на телевизор. Действует после перезапуска оверлея.", gpuAuto: "Авто", gpuOn: "Вкл.", gpuOff: "Выкл.",
       themeRepair: "Восстановить тему в Spotify",
       themeRepairNow: "Восстановить тему сейчас (Spotify обновился)",
       themeUpdate: "Обновить тему до {v}",
@@ -710,6 +720,7 @@
       posTop: "сверху", posMiddle: "посередине", posBottom: "снизу", posLeft: "слева", posCenter: "по центру", posRight: "справа", axisX: "по горизонтали", axisY: "по вертикали", ctlPrev: "Назад", ctlToggle: "Воспроизведение / Пауза", ctlNext: "Вперёд",
     },
     ja: {
+      gpu: "グラフィックアクセラレーション", gpuHint: "オフにするとメモリと CPU を節約できます。Spotify をテレビに送るときだけ必要です。オーバーレイの再起動後に反映されます。", gpuAuto: "自動", gpuOn: "オン", gpuOff: "オフ",
       themeRepair: "Spotify のテーマを修復",
       themeRepairNow: "今すぐテーマを修復（Spotify が更新されました）",
       themeUpdate: "テーマを {v} に更新",
@@ -786,6 +797,7 @@
       posTop: "上", posMiddle: "中", posBottom: "下", posLeft: "左", posCenter: "中央", posRight: "右", axisX: "横", axisY: "縦", ctlPrev: "前へ", ctlToggle: "再生 / 一時停止", ctlNext: "次へ",
     },
     ko: {
+      gpu: "그래픽 가속", gpuHint: "끄면 메모리와 CPU를 아낍니다. Spotify를 TV로 보낼 때만 필요합니다. 오버레이를 다시 시작하면 적용됩니다.", gpuAuto: "자동", gpuOn: "켜기", gpuOff: "끄기",
       themeRepair: "Spotify 테마 복구",
       themeRepairNow: "지금 테마 복구 (Spotify가 업데이트됨)",
       themeUpdate: "테마를 {v}(으)로 업데이트",
@@ -862,6 +874,7 @@
       posTop: "위", posMiddle: "중간", posBottom: "아래", posLeft: "왼쪽", posCenter: "가운데", posRight: "오른쪽", axisX: "가로", axisY: "세로", ctlPrev: "이전", ctlToggle: "재생 / 일시정지", ctlNext: "다음",
     },
     zh: {
+      gpu: "图形加速", gpuHint: "关闭可节省内存和处理器。仅在将 Spotify 投放到电视时需要。重启悬浮窗后生效。", gpuAuto: "自动", gpuOn: "开", gpuOff: "关",
       themeRepair: "修复 Spotify 中的主题",
       themeRepairNow: "立即修复主题（Spotify 已更新）",
       themeUpdate: "将主题更新到 {v}",
@@ -938,6 +951,7 @@
       posTop: "上", posMiddle: "中", posBottom: "下", posLeft: "左", posCenter: "居中", posRight: "右", axisX: "水平", axisY: "垂直", ctlPrev: "上一首", ctlToggle: "播放 / 暂停", ctlNext: "下一首",
     },
     uk: {
+      gpu: "Апаратне прискорення", gpuHint: "Вимкнене заощаджує пам'ять і процесор. Потрібне лише для передавання Spotify на телевізор. Діє після перезапуску оверлея.", gpuAuto: "Авто", gpuOn: "Увімк.", gpuOff: "Вимк.",
       stStrip: "Міні-смуга",
       stStripHint: "Тонка скляна смуга біля краю екрана з обкладинкою, назвою · виконавцем і тонкою лінією прогресу – найкраще виглядає внизу",
       stBubble: "Бульбашка з обкладинкою",

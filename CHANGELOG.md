@@ -17,12 +17,14 @@ Each entry says what it was like before and what it is like now.
 | | Before | Now |
 |---|---|---|
 | **Frame rate limit** | Immersive mode on the *Full* preset drew as many frames as the screen could show – on a 240 or 360 Hz screen that was 240–360 frames a second. | A new choice, **Frame rate limit** (Settings → Start → Frame rate): 30, 60, 90 or 120 fps, 120 by default. It caps Mirage's own motion – immersive mode, party and the beat game – on every preset. Lower saves power, above all on fast screens. |
+| **Overlay: graphics acceleration** | The overlay app always used the graphics card. Its GPU process grew over the day (measured 48 → 176 MB) and never gave the memory back. | A new choice in the overlay settings (More → Graphics acceleration): *Automatic*, *On* or *Off*. *Automatic* switches it off on Windows – measured there: about 95 MB less memory and less processor time while an announcement is shown. Only sending Spotify to a TV benefits from it being on. Applies after restarting the overlay. |
 
 ### Changed
 
 | | Before | Now |
 |---|---|---|
 | **Quieter decorations** | The light seam on the player bar, the glow and light streak on the immersive button and the floating cover in the right sidebar moved all the time. Each of these endless animations made Chromium redraw the whole window at the screen's refresh rate – on a 280 Hz screen up to a full processor core, even with nothing else going on. | The seam stays still; the button's glow and streak and the floating cover only move while the mouse is on them. Measured on a 280 Hz screen: clearly less processor load while Spotify sits idle on the home page. |
+| **Real glass while saving energy** | *Real glass* (on in the *Full* preset) kept blurring behind every panel even with energy saving on or on battery. | Energy saving now switches the glass off too, on every preset. Measured: about 70 MB less graphics memory and noticeably less processor time. |
 
 ### Removed
 

@@ -27,6 +27,21 @@ import { localFiles } from "./localfiles.js";
 import { adultRow } from "./adultui.js";
 import { adultOwnRow } from "./adultownui.js";
 
+// 1.36.4: Energiesparen schaltet auch das echte Glas ab – das Verwischen hinter jeder Fläche kostet viel Rechenzeit und
+// gemessen ~70 MB Grafikspeicher. Gilt für jedes Preset (die Automatik stellt im Akkubetrieb ohnehin ein leichteres ein).
+let onBattery = false;
+const glassNow = () => !!cfg.glass && cfg.eco !== "on" && !(cfg.eco === "auto" && onBattery);
+try {
+  navigator.getBattery?.().then((b) => {
+    const upd = () => {
+      onBattery = !b.charging;
+      root.classList.toggle("mirage-glass", glassNow());
+    };
+    upd();
+    b.addEventListener("chargingchange", upd);
+  });
+} catch {}
+
 function applySettings() {
   // 1.35 Automatik: stellt zuerst die Schalter nach dem geltenden Plan (tut nichts, wenn Automatik aus ist)
   auto.sync();
@@ -39,7 +54,7 @@ function applySettings() {
   root.classList.toggle("mirage-no-grain", !cfg.grain);
   root.classList.toggle("mirage-calm", cfg.calm);
   root.classList.toggle("mirage-noflash", !!cfg.noFlash);
-  root.classList.toggle("mirage-glass", cfg.glass);
+  root.classList.toggle("mirage-glass", glassNow());
   root.classList.toggle("mirage-lite", !!cfg.lite);
   root.classList.toggle("mirage-rich", look() === "full");
   root.classList.toggle("mirage-bright-adjust", cfg.bright !== 100);
