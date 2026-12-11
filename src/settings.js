@@ -1,6 +1,6 @@
 import { S, root, VERSION } from "./core.js";
 import { t, I18N, LANG } from "./i18n.js";
-import { SCHEMES, BUILT_IN, DEFAULTS, applyScheme, cfg, save, resetSettings, buildScheme, migrateCalm, migrateVinyl, migrateMenus, isHex, cleanSettings } from "./config.js";
+import { FPS_MAX, fpsMax, SCHEMES, BUILT_IN, DEFAULTS, applyScheme, cfg, save, resetSettings, buildScheme, migrateCalm, migrateVinyl, migrateMenus, isHex, cleanSettings } from "./config.js";
 import { current } from "./color.js";
 import { beat } from "./audio.js";
 import { dust } from "./dust.js";
@@ -1072,7 +1072,12 @@ function render(box) {
   ));
   // ---- Sicherheit & Komfort: Blitze und Bewegung – was andere Schalter still abschaltet (settingsdeps.js)
   kids.push(sectionReset(group("comfort", t("g_comfort"), true, toggle("noFlash"), calmSwitch())));
-  kids.push(sectionReset(group("fps", t("fpsHead"), true, toggle("autoPerf"), toggle("partyQuietFps", () => {}))));
+  // 1.36.4: Obergrenze der Bildrate
+  const fpsPick = field(t("fpsMax"), t("fpsMaxHint"), keyed("fpsMax", seg(FPS_MAX.map((v) => [String(v), v + " fps"]), String(fpsMax()), (k) => {
+    cfg.fpsMax = Number(k);
+    save();
+  })));
+  kids.push(sectionReset(group("fps", t("fpsHead"), true, fpsPick, toggle("autoPerf"), toggle("partyQuietFps", () => {})), ["fpsMax"]));
 
   // ---- Schemata
   // ---- Schemata: oben in der Gruppe „Farben“ (früher frei zwischen den Gruppen)

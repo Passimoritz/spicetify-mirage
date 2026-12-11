@@ -3,6 +3,7 @@
    Alle Sprachen; fehlt ein Schlüssel, fällt t() in i18n.js auf Englisch zurück. */
 export const STUDIO_TEXT = {
   en: {
+    fpsMax: "Frame rate limit", fpsMaxHint: "At most this many frames per second for Mirage's own motion (immersive mode, party, games). Lower saves power, especially on 144–360 Hz screens",
     nav_label: "Settings pages", nav_start: "Start", nav_look: "Look", nav_extras: "Extras", nav_changed: "Changed by you",
     changedNone: "Nothing changed – everything is at its default.", g_cover: "Cover & disc",
     nav_colours: "Colours & font", nav_scene: "Cover & background", nav_immersive: "Immersive mode", nav_stage: "Stage & light", nav_moments: "Moments & words", nav_guests: "Guests & phones",
@@ -10,6 +11,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Mirage settings", prefsMirageHint: "Everything Mirage can do – right here in Spotify's settings",
   },
   de: {
+    fpsMax: "Höchste Bildrate", fpsMaxHint: "Höchstens so viele Bilder je Sekunde für Mirages eigene Bewegung (Immersiv-Modus, Party, Spiele). Weniger spart Strom, vor allem auf 144- bis 360-Hz-Bildschirmen",
     nav_label: "Seiten der Einstellungen", nav_start: "Start", nav_look: "Aussehen", nav_extras: "Extras", nav_changed: "Von dir geändert",
     changedNone: "Nichts geändert – alles steht auf dem Standard.", g_cover: "Cover & Scheibe",
     nav_colours: "Farben & Schrift", nav_scene: "Cover & Hintergrund", nav_immersive: "Immersiv-Modus", nav_stage: "Bühne & Licht", nav_moments: "Momente & Wörter", nav_guests: "Gäste & Handys",
@@ -17,6 +19,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Mirage-Einstellungen", prefsMirageHint: "Alles, was Mirage kann – direkt hier in Spotifys Einstellungen",
   },
   es: {
+    fpsMax: "Límite de fotogramas", fpsMaxHint: "Como máximo estos fotogramas por segundo para el movimiento propio de Mirage (modo inmersivo, fiesta, juegos). Menos ahorra energía, sobre todo en pantallas de 144–360 Hz",
     nav_label: "Páginas de ajustes", nav_start: "Inicio", nav_look: "Aspecto", nav_extras: "Extras", nav_changed: "Cambiado por ti",
     changedNone: "No has cambiado nada: todo está en su valor predeterminado.", g_cover: "Portada y disco",
     nav_colours: "Colores y fuente", nav_scene: "Portada y fondo", nav_immersive: "Modo inmersivo", nav_stage: "Escenario y luces", nav_moments: "Momentos y palabras", nav_guests: "Invitados y móviles",
@@ -24,6 +27,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Ajustes de Mirage", prefsMirageHint: "Todo lo que hace Mirage, aquí mismo en los ajustes de Spotify",
   },
   fr: {
+    fpsMax: "Limite d'images", fpsMaxHint: "Au plus ce nombre d'images par seconde pour les animations de Mirage (mode immersif, fête, jeux). Moins économise de l'énergie, surtout sur les écrans 144–360 Hz",
     nav_label: "Pages des réglages", nav_start: "Accueil", nav_look: "Apparence", nav_extras: "Extras", nav_changed: "Modifié par toi",
     changedNone: "Rien n’a été modifié – tout est réglé par défaut.", g_cover: "Pochette et disque",
     nav_colours: "Couleurs et police", nav_scene: "Pochette et arrière-plan", nav_immersive: "Mode immersif", nav_stage: "Scène et lumières", nav_moments: "Moments et mots", nav_guests: "Invités et téléphones",
@@ -31,6 +35,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Réglages de Mirage", prefsMirageHint: "Tout ce que fait Mirage – ici même, dans les réglages de Spotify",
   },
   it: {
+    fpsMax: "Limite fotogrammi", fpsMaxHint: "Al massimo questi fotogrammi al secondo per il movimento di Mirage (modalità immersiva, festa, giochi). Meno fa risparmiare energia, soprattutto su schermi da 144–360 Hz",
     nav_label: "Pagine delle impostazioni", nav_start: "Inizio", nav_look: "Aspetto", nav_extras: "Extra", nav_changed: "Modificate da te",
     changedNone: "Nessuna modifica: tutto è sui valori predefiniti.", g_cover: "Copertina e disco",
     nav_colours: "Colori e carattere", nav_scene: "Copertina e sfondo", nav_immersive: "Modalità immersiva", nav_stage: "Palco e luci", nav_moments: "Momenti e parole", nav_guests: "Ospiti e telefoni",
@@ -38,6 +43,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Impostazioni di Mirage", prefsMirageHint: "Tutto ciò che fa Mirage, direttamente nelle impostazioni di Spotify",
   },
   pt: {
+    fpsMax: "Limite de quadros", fpsMaxHint: "No máximo estes quadros por segundo para o movimento do Mirage (modo imersivo, festa, jogos). Menos economiza energia, sobretudo em telas de 144–360 Hz",
     nav_label: "Páginas das configurações", nav_start: "Início", nav_look: "Aparência", nav_extras: "Extras", nav_changed: "Alterado por você",
     changedNone: "Nada alterado – tudo está no padrão.", g_cover: "Capa e disco",
     nav_colours: "Cores e fonte", nav_scene: "Capa e fundo", nav_immersive: "Modo imersivo", nav_stage: "Palco e luzes", nav_moments: "Momentos e palavras", nav_guests: "Convidados e celulares",
@@ -45,6 +51,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Configurações do Mirage", prefsMirageHint: "Tudo o que o Mirage faz – aqui mesmo nas configurações do Spotify",
   },
   nl: {
+    fpsMax: "Maximale framerate", fpsMaxHint: "Hoogstens zoveel beelden per seconde voor de eigen beweging van Mirage (immersieve modus, feest, spellen). Minder bespaart stroom, vooral op schermen van 144–360 Hz",
     nav_label: "Pagina's van de instellingen", nav_start: "Start", nav_look: "Uiterlijk", nav_extras: "Extra's", nav_changed: "Door jou gewijzigd",
     changedNone: "Niets gewijzigd – alles staat op de standaardwaarde.", g_cover: "Hoes en schijf",
     nav_colours: "Kleuren en lettertype", nav_scene: "Hoes en achtergrond", nav_immersive: "Immersieve modus", nav_stage: "Podium en licht", nav_moments: "Momenten en woorden", nav_guests: "Gasten en telefoons",
@@ -52,6 +59,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Mirage-instellingen", prefsMirageHint: "Alles wat Mirage kan – gewoon hier in de instellingen van Spotify",
   },
   pl: {
+    fpsMax: "Limit klatek", fpsMaxHint: "Najwyżej tyle klatek na sekundę dla ruchu Mirage (tryb immersyjny, impreza, gry). Mniej oszczędza energię, zwłaszcza na ekranach 144–360 Hz",
     nav_label: "Strony ustawień", nav_start: "Start", nav_look: "Wygląd", nav_extras: "Dodatki", nav_changed: "Zmienione przez ciebie",
     changedNone: "Nic nie zmieniono – wszystko ma wartości domyślne.", g_cover: "Okładka i płyta",
     nav_colours: "Kolory i czcionka", nav_scene: "Okładka i tło", nav_immersive: "Tryb immersyjny", nav_stage: "Scena i światła", nav_moments: "Momenty i słowa", nav_guests: "Goście i telefony",
@@ -59,6 +67,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Ustawienia Mirage", prefsMirageHint: "Wszystko, co potrafi Mirage – tutaj, w ustawieniach Spotify",
   },
   tr: {
+    fpsMax: "Kare hızı sınırı", fpsMaxHint: "Mirage'ın kendi hareketi için saniyede en fazla bu kadar kare (sürükleyici mod, parti, oyunlar). Daha az, özellikle 144–360 Hz ekranlarda enerji tasarrufu sağlar",
     nav_label: "Ayar sayfaları", nav_start: "Başlangıç", nav_look: "Görünüm", nav_extras: "Ekstralar", nav_changed: "Senin değiştirdiklerin",
     changedNone: "Hiçbir şey değişmedi – her şey varsayılan ayarda.", g_cover: "Kapak ve disk",
     nav_colours: "Renkler ve yazı tipi", nav_scene: "Kapak ve arka plan", nav_immersive: "Sürükleyici mod", nav_stage: "Sahne ve ışık", nav_moments: "Anlar ve sözcükler", nav_guests: "Konuklar ve telefonlar",
@@ -66,6 +75,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Mirage ayarları", prefsMirageHint: "Mirage’ın yapabildiği her şey – doğrudan Spotify ayarlarında",
   },
   ru: {
+    fpsMax: "Предел кадров", fpsMaxHint: "Не больше стольких кадров в секунду для анимации Mirage (режим погружения, вечеринка, игры). Меньше — экономнее, особенно на экранах 144–360 Гц",
     nav_label: "Разделы настроек", nav_start: "Главная", nav_look: "Внешний вид", nav_extras: "Дополнительно", nav_changed: "Изменено вами",
     changedNone: "Ничего не изменено – всё стоит по умолчанию.", g_cover: "Обложка и диск",
     nav_colours: "Цвета и шрифт", nav_scene: "Обложка и фон", nav_immersive: "Режим погружения", nav_stage: "Сцена и свет", nav_moments: "Моменты и слова", nav_guests: "Гости и телефоны",
@@ -73,6 +83,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Настройки Mirage", prefsMirageHint: "Всё, что умеет Mirage, прямо в настройках Spotify",
   },
   uk: {
+    fpsMax: "Межа кадрів", fpsMaxHint: "Не більше стількох кадрів за секунду для анімації Mirage (режим занурення, вечірка, ігри). Менше — економніше, особливо на екранах 144–360 Гц",
     nav_label: "Розділи налаштувань", nav_start: "Головна", nav_look: "Вигляд", nav_extras: "Додатково", nav_changed: "Змінено вами",
     changedNone: "Нічого не змінено – усе стоїть за замовчуванням.", g_cover: "Обкладинка й диск",
     nav_colours: "Кольори та шрифт", nav_scene: "Обкладинка й тло", nav_immersive: "Режим занурення", nav_stage: "Сцена та світло", nav_moments: "Моменти та слова", nav_guests: "Гості й телефони",
@@ -80,6 +91,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Налаштування Mirage", prefsMirageHint: "Усе, що вміє Mirage, просто в налаштуваннях Spotify",
   },
   ja: {
+    fpsMax: "フレームレート上限", fpsMaxHint: "Mirage 独自の動き（没入モード、パーティー、ゲーム）の毎秒フレーム数の上限。低いほど省電力、特に 144〜360 Hz の画面で効果的",
     nav_label: "設定のページ", nav_start: "スタート", nav_look: "見た目", nav_extras: "その他", nav_changed: "変更した項目",
     changedNone: "変更はありません。すべて初期設定のままです。", g_cover: "ジャケットとディスク",
     nav_colours: "色とフォント", nav_scene: "カバーと背景", nav_immersive: "没入モード", nav_stage: "ステージと照明", nav_moments: "演出と言葉", nav_guests: "ゲストとスマホ",
@@ -87,6 +99,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Mirage の設定", prefsMirageHint: "Mirage のすべてを、Spotify の設定の中で",
   },
   ko: {
+    fpsMax: "프레임 제한", fpsMaxHint: "Mirage 자체 움직임(몰입 모드, 파티, 게임)의 초당 최대 프레임 수. 낮을수록 전력을 아끼며, 특히 144–360Hz 화면에서 효과적입니다",
     nav_label: "설정 페이지", nav_start: "시작", nav_look: "모양", nav_extras: "기타", nav_changed: "내가 바꾼 설정",
     changedNone: "바꾼 설정이 없습니다. 모두 기본값입니다.", g_cover: "커버와 디스크",
     nav_colours: "색상 및 글꼴", nav_scene: "커버 및 배경", nav_immersive: "몰입 모드", nav_stage: "무대 및 조명", nav_moments: "순간 및 단어", nav_guests: "게스트 및 휴대폰",
@@ -94,6 +107,7 @@ export const STUDIO_TEXT = {
     prefsMirage: "Mirage 설정", prefsMirageHint: "Mirage의 모든 기능을 Spotify 설정 안에서 바로",
   },
   zh: {
+    fpsMax: "帧率上限", fpsMaxHint: "Mirage 自身动效（沉浸模式、派对、游戏）每秒最多的帧数。越低越省电，尤其在 144–360 Hz 屏幕上",
     nav_label: "设置页面", nav_start: "开始", nav_look: "外观", nav_extras: "更多功能", nav_changed: "你改过的",
     changedNone: "没有任何改动——一切都是默认设置。", g_cover: "封面与唱片",
     nav_colours: "颜色与字体", nav_scene: "封面与背景", nav_immersive: "沉浸模式", nav_stage: "舞台与灯光", nav_moments: "时刻与词语", nav_guests: "来宾与手机",

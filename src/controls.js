@@ -60,7 +60,6 @@ async function cycleShuffle() {
   if (btn) return btn.click();
   S.Player.toggleShuffle();
 }
-const smartSupported = () => !!shuffleApi() || !!nativeButton();
 
 /* ---- Als Nächstes */
 function upNext(max = 12) {
@@ -380,6 +379,6 @@ async function setSpeed(v) {
 // Smart Shuffle hat diesen Song eingestreut (Spotify zeigt dafür ein Funkeln) – nicht, wenn man ihn selbst eingereiht hat
 const isSmartPick = (item) => item?.metadata?.provider === "enhanced_recommendation" && item?.provider !== "queue";
 
-export { shuffleState, cycleShuffle, smartSupported, upNext, devices, canConnect, transfer, setSleep, sleepState, isFading, go, albumOf, artistUriOf, playlists, canAddTo, addToPlaylist, isSmartPick };
+export { shuffleState, cycleShuffle, upNext, devices, canConnect, transfer, setSleep, sleepState, isFading, go, albumOf, artistUriOf, playlists, canAddTo, addToPlaylist, isSmartPick };
 // 1.27 actions
 export { isEpisode, artistsOf, showOf, linkOf, copyLink, canQueueAdd, queueAdd, canQueueEdit, queueRemove, canQueueClear, queueClear, canSkipTo, skipTo, recent, canRadio, songRadio, canTaste, tasteExcluded, setTasteExcluded, canCreate, newPlaylist, canSpeed, speedNow, setSpeed };

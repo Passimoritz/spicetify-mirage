@@ -2,7 +2,7 @@ import { S, root, clamp, seek, fmt, loadImage } from "./core.js";
 import { scriptOf, hangul, kana, pinyinLines } from "./roman.js";
 import { translitLines } from "./translit.js";
 import { t } from "./i18n.js";
-import { cfg, save } from "./config.js";
+import { cfg, save, fpsMax } from "./config.js";
 import { palette, rgb2hsl, hsl2rgb, onColorFlow } from "./color.js";
 import { createFlow, createTrail, createRing, turnCover, grabText, slideText, paintVars, clearVars } from "./songshift.js";
 import { darkGround } from "./hsl.js";
@@ -4035,7 +4035,9 @@ Probe-FX: ${pfx}`;
     }
     lastRaf = now;
     const tr = tier();
-    const fpsCap = ecoOn() || lightMode() || tr === "calm" || (quietNow && cfg.partyQuietFps) ? 30 : tr === "full" ? 0 : 60;
+    // 1.36.4: dazu die Obergrenze aus den Einstellungen (30–120) – auch „Voll“ läuft nicht mehr ungebremst
+    const presetCap = ecoOn() || lightMode() || tr === "calm" || (quietNow && cfg.partyQuietFps) ? 30 : tr === "full" ? 0 : 60;
+    const fpsCap = presetCap ? Math.min(presetCap, fpsMax()) : fpsMax();
     const div = fpsCap && hzNow ? fpsDivisor(hzNow, fpsCap) : 1;
     if (fpsCap && hzNow) {
       // (ein ausgefallener Bildaufruf zählt über die Zeit mit: spätestens nach d − ½ Bildern wird gezeichnet)

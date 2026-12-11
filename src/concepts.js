@@ -48,7 +48,6 @@ const CAT = {};
 for (const [cat, list] of Object.entries(GROUPS)) for (const c of list.split(" ")) CAT[c] ??= cat;
 const categoryOf = (c) => CAT[c] || "misc";
 // alle Begriffe einer Kategorie
-const conceptsIn = (cat) => (GROUPS[cat] ? GROUPS[cat].split(" ") : []);
 
 const langsOf = (lang) => (!lang || lang === "en" ? ["en"] : [lang, "en"]);
 // alle gedeuteten Begriffe einer Zeile
@@ -69,4 +68,4 @@ function conceptOf(word, { lang = "en", line } = {}) {
   return hit ? hit.c : null;
 }
 
-export { CATEGORIES, GROUPS, categoryOf, conceptsIn, conceptOf, conceptsOfLine };
+export { CATEGORIES, GROUPS, categoryOf, conceptOf, conceptsOfLine };

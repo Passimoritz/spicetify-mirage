@@ -24,7 +24,6 @@ const hash = (i, s) => {
 };
 const mixW = (c, f) => [c[0] + (255 - c[0]) * f, c[1] + (255 - c[1]) * f, c[2] + (255 - c[2]) * f];
 const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a, 0, 1).toFixed(3)})`;
-const FI = Object.fromEntries(FAMS.map((f, i) => [f, i]));
 // Farbton (0..360) → kräftige Farbe (psychedelischer Farblauf)
 const hueRgb = (h) => {
   const f = (n) => {
@@ -620,4 +619,4 @@ function createReactFx(glowSprite, makeCanvas) {
   return { draw };
 }
 
-export { createStageFx, createReactFx, crowdLayers, REACT_KINDS, FI };
+export { createStageFx, createReactFx, crowdLayers, REACT_KINDS };

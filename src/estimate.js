@@ -3,7 +3,7 @@ import { getLyrics } from "./lyrics.js";
 import { currentItem, PLR } from "./player.js";
 import { deezer, previewSound } from "./sources.js";
 import { foldBpm } from "./tempo.js";
-import { runSync, runIdle } from "./idlework.js";
+import { runIdle } from "./idlework.js";
 import { localFiles, isLocalUri } from "./localfiles.js";
 import { cfg } from "./config.js";
 import { typicalTempo } from "./localhints.js";
@@ -54,7 +54,7 @@ function fitGrid(on, P) {
 }
 // Die Suchen unten sind Generatoren: alle CHUNK Einsatz-Prüfungen geben sie Luft (`yield`). runIdle verteilt sie
 // auf Leerlaufzeiten (früher bis ~2 000 Perioden über alle Zeilen am Stück – ein Ruckler im Party-Bild),
-// runSync rechnet am Stück (Tests).
+// (früher gab es dazu Varianten am Stück für Tests).
 const CHUNK = 12000;
 // Tempo aus den Einsätzen: Wörter (genau) oder Zeilenanfänge (gröber, liegen auf Takt oder Halbtakt)
 function* onsetSearch(on, hint) {
@@ -73,7 +73,6 @@ function* onsetSearch(on, hint) {
   }
   return best;
 }
-const tempoFromOnsets = (on, hint) => runSync(onsetSearch(on, hint));
 
 // Nur Zeilenanfänge (keine Wortzeiten): Zeilen kommen fast immer im Abstand von 2, 4, 8 oder 16 Schlägen.
 // Erst den Zeilen-Takt L finden, dann nur Tempi aus seiner Zweierpotenz-Familie erlauben (60·2ⁿ/L) – sonst
@@ -248,6 +247,5 @@ async function build({ dur, feat, dz, pv, hint, src, typical = 0 }, lyr) {
   };
 }
 
-const tempoFromLines = (on, hint) => runSync(lineSearch(on, hint));
 
-export { estimateAnalysis, tempoFromOnsets, tempoFromLines };
+export { estimateAnalysis };

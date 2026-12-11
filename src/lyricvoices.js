@@ -160,10 +160,4 @@ function voiceColors(pal, bg = LYR_BG) {
   const v3 = c3 ? [c3[0], Math.max(0.5, c3[1]), 0.72] : [gray ? 35 : (v1[0] + 255) % 360, 0.62, 0.72];
   return [v1, v2, v3].map((c) => readable(c, bg, 0.03, 4.5));
 }
-// CSS-Variablen dazu (--m-v1 … --m-v3 und die -rgb-Fassungen für halbe Deckkraft)
-const voiceVars = (pal) =>
-  voiceColors(pal)
-    .map((c, i) => `--m-v${i + 1}:rgb(${c.join(",")});--m-v${i + 1}-rgb:${c.join(",")};`)
-    .join("");
-
-export { parseVoices, bgFlags, bgParts, isLabel, tagNames, voiceColors, voiceVars };
+export { parseVoices, bgFlags, bgParts, isLabel, tagNames, voiceColors };

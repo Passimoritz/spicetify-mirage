@@ -10,6 +10,26 @@ Release notes on GitHub are generated from the matching section of this file whe
 
 <!-- Filled in by the theme author: add Added / Changed / Fixed / Removed entries here before tagging the next release. -->
 
+Each entry says what it was like before and what it is like now.
+
+### Added
+
+| | Before | Now |
+|---|---|---|
+| **Frame rate limit** | Immersive mode on the *Full* preset drew as many frames as the screen could show – on a 240 or 360 Hz screen that was 240–360 frames a second. | A new choice, **Frame rate limit** (Settings → Start → Frame rate): 30, 60, 90 or 120 fps, 120 by default. It caps Mirage's own motion – immersive mode, party and the beat game – on every preset. Lower saves power, above all on fast screens. |
+
+### Changed
+
+| | Before | Now |
+|---|---|---|
+| **Quieter decorations** | The light seam on the player bar, the glow and light streak on the immersive button and the floating cover in the right sidebar moved all the time. Each of these endless animations made Chromium redraw the whole window at the screen's refresh rate – on a 280 Hz screen up to a full processor core, even with nothing else going on. | The seam stays still; the button's glow and streak and the floating cover only move while the mouse is on them. Measured on a 280 Hz screen: clearly less processor load while Spotify sits idle on the home page. |
+
+### Removed
+
+| | Before | Now |
+|---|---|---|
+| **Unused code** | A few helpers (a tempo search variant, two light profiles, a voice colour helper, a language check, a shuffle check and others) were still in the code, but nothing called them. | Removed. No change in behaviour. |
+
 ## [1.36.3] – 2026-12-10
 
 Each entry says what it was like before and what it is like now.

@@ -1268,16 +1268,6 @@ const matchAny = (text, langs, lexicon) => {
 // Farbe, in der das Wort aufleuchtet (für die TV-Ansicht)
 const glowOf = (c) => FX[c]?.col || GLOW[FX[c]?.fx] || null;
 
-// für Tests: welche Wörterbücher ein Liedtext bekommt
-const detectLangs = (texts, lexicon) => {
-  if (lexicon && lexicon !== LEX) {
-    LEX = lexicon;
-    IDX = null;
-  }
-  if (!IDX) build();
-  return detect(texts.map((text) => ({ text })), "").langs;
-};
-
 // Sprachen und Hauptsprache eines Liedtexts (lyricstyle.js: Wortsinn je Zeile über wordsense.js)
 const detectSong = (texts, lexicon) => {
   if (lexicon && lexicon !== LEX) {
@@ -1289,4 +1279,4 @@ const detectSong = (texts, lexicon) => {
   return { langs: d.langs, main: d.main };
 };
 
-export { createWordFx, matchAny, detectLangs, detectSong, glowOf, FX };
+export { createWordFx, matchAny, detectSong, glowOf, FX };

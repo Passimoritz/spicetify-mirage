@@ -8,7 +8,7 @@
 // Party:           Wer würde am ehesten …? · Sing weiter · Karaoke · Glücksrad (braucht keine Handys)
 // Trinkspiele:     Ich hab noch nie · Schluck-Quiz · Wort-Alarm · Wer würde (Schluck-Ausgabe) · Schluck-Rad
 import { S, seek } from "./core.js";
-import { cfg } from "./config.js";
+import { cfg, fpsMax } from "./config.js";
 import { t } from "./i18n.js";
 import { live } from "./live.js";
 import { audio } from "./audio.js";
@@ -2152,8 +2152,12 @@ function buildAsk(v) {
 let beatRaf = 0;
 function beatLoop() {
   cancelAnimationFrame(beatRaf);
-  const run = () => {
+  // höchstens so oft wie die Bildraten-Grenze (sonst auf 240 Hz 240 Stil-Änderungen je Sekunde)
+  let last = 0;
+  const run = (now = 0) => {
     if (!G || G.k !== "beat" || !box?.isConnected) return;
+    if (now && now - last < 1000 / fpsMax() - 2) return void (beatRaf = requestAnimationFrame(run));
+    last = now;
     const ring = box.querySelector(".m-g-beat"), lights = box.querySelectorAll(".m-g-light");
     if (!ring) return;
     const p = ctx.pos() / 1000, bpm = ctx.bpm?.() || 120, beats = audio.data?.beats;

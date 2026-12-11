@@ -230,6 +230,9 @@ const DEFAULTS = {
   partySlowmo: true,
   partyDJ: true,
   partyQuietFps: true,
+  // 1.36.4: höchstens so viele Bilder je Sekunde für Mirages eigene Bewegung (Immersiv-Modus, Party, Spiele):
+  // 30 · 60 · 90 · 120. Auf 144- bis 360-Hz-Bildschirmen lief „Voll“ sonst in der vollen Bildschirmrate
+  fpsMax: 120,
   // Mix: Visualizer reagiert auf Kick, Snare, Hi-Hats
   mixInstruments: true,
   // Energiesparen: auto (im Akkubetrieb), on, off
@@ -298,6 +301,9 @@ function migrateCalm(c, saved) {
 // den Einstellungsdialog bei jedem Öffnen, und das bliebe gespeichert. Unbekannte Schlüssel (Merker älterer und
 // neuerer Versionen) bleiben, wie sie sind.
 const kind = (v) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v === "object" ? "object" : "plain");
+// gültige Obergrenze der Bildrate (alte oder verbogene Werte: 120)
+const FPS_MAX = [30, 60, 90, 120];
+const fpsMax = () => (FPS_MAX.includes(cfg.fpsMax) ? cfg.fpsMax : 120);
 function cleanSettings(d) {
   if (kind(d) !== "object") return null;
   const out = {};
@@ -377,4 +383,4 @@ function buildScheme({ base, accent, deep, light } = {}) {
   };
 }
 
-export { calmNow, motionMq, SCHEMES, BUILT_IN, hexRgb, isHex, validScheme, cleanSchemes, cleanSettings, applyScheme, schemePalette, KEY, DEFAULTS, CALM_PRESET, migrateCalm, migrateVinyl, migrateMenus, cfg, save, resetSettings, buildScheme };
+export { FPS_MAX, fpsMax, calmNow, motionMq, SCHEMES, BUILT_IN, hexRgb, isHex, validScheme, cleanSchemes, cleanSettings, applyScheme, schemePalette, KEY, DEFAULTS, CALM_PRESET, migrateCalm, migrateVinyl, migrateMenus, cfg, save, resetSettings, buildScheme };

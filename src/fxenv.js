@@ -64,13 +64,6 @@ function addStops(g, col, a, profile, n = 9, rgba) {
   }
   return g;
 }
-// weiche Lichtglocke quer zur Kante (für Lichtwisch und Kegel): 1 in der Mitte, 0 an den Rändern, flache Enden
-const bellProfile = (u) => {
-  const x = Math.abs(u - 0.5) * 2;
-  return Math.pow(0.5 + 0.5 * Math.cos(Math.PI * clamp(x, 0, 1)), 1.4);
-};
-// Abfall nach außen (Kegel, Bodenlicht): 1 am Ursprung, flach auslaufend
-const fallProfile = (u) => (1 - u) * (1 - u * u);
 
 // Lichtwisch beim Teilwechsel: Lage (0..1 über die Bühne) und Deckkraft zu x = 0..1 – gleitet ein und aus
 // statt mit fester Geschwindigkeit, blendet über die ersten und letzten 15 % weich ein und aus
@@ -103,4 +96,4 @@ function refreshFrom(deltas) {
   return err < 0.06 ? best : Math.round(hz);
 }
 
-export { clamp, smooth, easeInOut, bell, envAR, slew, hash, vnoise, lowpass, lowpassHue, addStops, bellProfile, fallProfile, wipeAt, wipeDur, fpsDivisor, refreshFrom, ATK_MIN };
+export { clamp, smooth, easeInOut, bell, envAR, slew, hash, vnoise, lowpass, lowpassHue, addStops, wipeAt, wipeDur, fpsDivisor, refreshFrom, ATK_MIN };

@@ -498,7 +498,8 @@ button[class*="chip--"][aria-checked="true"] {
     0 -10px 60px -20px rgba(var(--m-a-rgb), 0.55),
     0 20px 50px -20px rgba(0, 0, 0, 0.9);
 }
-/* Glimmender Lichtsaum oben an der Insel */
+/* Lichtsaum oben an der Insel – seit 1.36.4 steht er still: jede endlose Animation lässt Chromium das ganze Fenster in
+   der Bildschirmrate neu zusammensetzen (gemessen auf 280 Hz bis zu einem ganzen Prozessorkern) */
 [data-testid="now-playing-bar"]::before {
   content: "";
   position: absolute;
@@ -509,12 +510,8 @@ button[class*="chip--"][aria-checked="true"] {
   background: linear-gradient(90deg, transparent, var(--m-c), var(--m-a), var(--m-b), transparent);
   opacity: 0.85;
   filter: drop-shadow(0 0 6px var(--m-a));
-  animation: m-seam 6s ease-in-out infinite alternate;
+  transform: scaleX(0.8);
   pointer-events: none;
-}
-@keyframes m-seam {
-  from { transform: translateX(-10%) scaleX(0.8); }
-  to { transform: translateX(10%) scaleX(0.8); }
 }
 
 /* Play/Pause in der Leiste: gleicher Knopf wie auf Karten und im Kopf (siehe „PLAY-KNÖPFE“). Der Rotierring
@@ -2974,6 +2971,10 @@ html.mirage-calm #mirage-immersive .m-im-line.is-hype .m-w {
   box-shadow:
     0 30px 60px -20px rgba(var(--m-a-rgb), 0.8),
     0 0 0 1px var(--m-line-strong);
+}
+/* schwebt nur unter der Maus (1.36.4: nicht mehr endlos – siehe Lichtsaum der Insel) */
+.main-nowPlayingView-coverArtContainer:hover img,
+[data-testid="now-playing-view"] [data-testid="cover-art-image"]:hover {
   animation: m-levitate 8s ease-in-out infinite;
 }
 
@@ -3408,7 +3409,7 @@ html.mirage-no-grain #mirage-stage .m-grain {
   fill: currentColor !important;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
 }
-/* Lichtstreif: wandert schräg über die Kugel, dann Pause */
+/* Lichtstreif: wandert schräg über die Kugel, solange die Maus darauf ist (1.36.4: nicht mehr endlos im Leerlauf) */
 .m-orb-shine {
   position: absolute;
   inset: 0;
@@ -3426,9 +3427,8 @@ html.mirage-no-grain #mirage-stage .m-grain {
   width: 55%;
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.85) 50%, transparent);
   transform: translateX(-140%) skewX(-18deg);
-  animation: m-orb-sheen 5.5s cubic-bezier(0.45, 0, 0.2, 1) infinite;
 }
-/* weicher Hof in der Akzentfarbe */
+/* weicher Hof in der Akzentfarbe: ruhig, pulsiert nur unter der Maus */
 .m-orb-btn::after {
   content: "";
   position: absolute;
@@ -3436,9 +3436,11 @@ html.mirage-no-grain #mirage-stage .m-grain {
   z-index: -1;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(var(--m-a-rgb), 0.55), transparent 68%);
-  opacity: 0.45;
-  animation: m-orb-glow 3.2s ease-in-out infinite;
+  opacity: 0.5;
   pointer-events: none;
+}
+.m-orb-btn:hover::after {
+  animation: m-orb-glow 3.2s ease-in-out infinite;
 }
 .m-orb-btn:hover {
   transform: scale(1.08);
@@ -3449,7 +3451,7 @@ html.mirage-no-grain #mirage-stage .m-grain {
     0 6px 20px -4px rgba(var(--m-a-rgb), 1);
 }
 .m-orb-btn:hover .m-orb-shine::before {
-  animation-duration: 1.6s;
+  animation: m-orb-sheen 1.6s cubic-bezier(0.45, 0, 0.2, 1) infinite;
 }
 .m-orb-btn:active {
   transform: scale(0.94);
