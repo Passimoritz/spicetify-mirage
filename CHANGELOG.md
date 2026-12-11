@@ -26,6 +26,12 @@ Each entry says what it was like before and what it is like now.
 | **Quieter decorations** | The light seam on the player bar, the glow and light streak on the immersive button and the floating cover in the right sidebar moved all the time. Each of these endless animations made Chromium redraw the whole window at the screen's refresh rate – on a 280 Hz screen up to a full processor core, even with nothing else going on. | The seam stays still; the button's glow and streak and the floating cover only move while the mouse is on them. Measured on a 280 Hz screen: clearly less processor load while Spotify sits idle on the home page. |
 | **Real glass while saving energy** | *Real glass* (on in the *Full* preset) kept blurring behind every panel even with energy saving on or on battery. | Energy saving now switches the glass off too, on every preset. Measured: about 70 MB less graphics memory and noticeably less processor time. |
 
+### Fixed
+
+| | Before | Now |
+|---|---|---|
+| **Preset buttons of equal height** | In German in a small settings window, one preset name wrapped and its row of buttons was taller than the other (64 / 75 px). | All preset buttons have the same height. |
+
 ### Removed
 
 | | Before | Now |
