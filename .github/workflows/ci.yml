@@ -1,7 +1,9 @@
 name: CI
 
 on:
+  # only branches: a tag points at a commit CI already checked on main (it used to run twice on every release)
   push:
+    branches: ["**"]
   pull_request:
 
 permissions:
