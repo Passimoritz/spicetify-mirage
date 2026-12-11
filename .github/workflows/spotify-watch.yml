@@ -264,7 +264,8 @@ jobs:
             exit 0
           fi
           # the exact version is in the client itself; winget's version as a fallback
-          VERSION=$(grep -h -o -E 'clientVersion:"[0-9.]+\.g[0-9a-f]+"' xpui/*.js 2>/dev/null | head -n 1 | cut -d'"' -f2)
+          # (since 1.3.13 it may be missing from xpui/*.js – without a match grep used to end the step under pipefail)
+          VERSION=$({ grep -h -o -E 'clientVersion:"[0-9.]+\.g[0-9a-f]+"' xpui/*.js 2>/dev/null | head -n 1 || true; } | cut -d'"' -f2)
           VERSION="${VERSION:-$FOUND_VERSION}"
           echo "version=${VERSION:-unknown}" >> "$GITHUB_OUTPUT"
           echo "Checking Spotify ${VERSION:-unknown} from the Windows installer: $(ls xpui | wc -l) files"

@@ -4357,6 +4357,8 @@ html.mirage-calm .Root *::after {
 .mirage-settings .m-seg.m-presets {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+  /* alle Reihen gleich hoch: bricht in einer Reihe eine Zeile um (Deutsch, schmales Fenster), waren die Knöpfe 64/75 px */
+  grid-auto-rows: 1fr;
   gap: 8px;
   width: 100%;
   padding: 0;
