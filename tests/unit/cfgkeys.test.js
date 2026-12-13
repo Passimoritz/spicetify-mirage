@@ -11,7 +11,7 @@ const config = fs.readFileSync(path.join(SRC, "config.js"), "utf8");
 // Schlüssel von DEFAULTS aus dem Quelltext (zwei Leerzeichen Einzug, bis zur schließenden Klammer)
 const block = config.slice(config.indexOf("const DEFAULTS = {"), config.indexOf("\n};", config.indexOf("const DEFAULTS = {")));
 const DEFAULT_KEYS = new Set([...block.matchAll(/^ {2}([A-Za-z_]\w*):/gm)].map((m) => m[1]));
-assert.ok(DEFAULT_KEYS.size > 100, "DEFAULTS gefunden");
+assert.ok(DEFAULT_KEYS.size > 100, "DEFAULTS found");
 
 // Bewusst ohne Standardwert: interne Merker und Einmal-Umstellungen, keine Einstellungen zum Zurücksetzen
 const ALLOW = new Set([
@@ -35,12 +35,12 @@ for (const f of fs.readdirSync(SRC).filter((x) => x.endsWith(".js"))) {
     if (!used.has(k)) used.set(k, f);
   }
 }
-assert.ok(used.size > 100, "cfg-Zugriffe gefunden");
+assert.ok(used.size > 100, "cfg accesses found");
 
 const missing = [...used].filter(([k]) => !DEFAULT_KEYS.has(k) && !ALLOW.has(k)).map(([k, f]) => `${k} (${f})`);
-assert.deepStrictEqual(missing, [], "cfg-Schlüssel ohne Eintrag in DEFAULTS: " + missing.join(", "));
+assert.deepStrictEqual(missing, [], "cfg keys without an entry in DEFAULTS: " + missing.join(", "));
 
 // die Ausnahmeliste bleibt klein und enthält nichts, was inzwischen doch in DEFAULTS steht
-for (const k of ALLOW) assert.ok(!DEFAULT_KEYS.has(k), `${k} steht in DEFAULTS – aus ALLOW streichen`);
+for (const k of ALLOW) assert.ok(!DEFAULT_KEYS.has(k), `${k} is in DEFAULTS – remove it from ALLOW`);
 
-console.log(`cfgkeys: ${used.size} Schlüssel geprüft, ok`);
+console.log(`cfgkeys: ${used.size} keys checked, ok`);

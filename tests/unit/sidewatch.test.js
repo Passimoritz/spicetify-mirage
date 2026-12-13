@@ -39,38 +39,38 @@ const box = (y, h = 40) => [1000, y, 300, h];
 {
   // leere Glasplatte: Hüllen mit Fläche, aber weder Text noch Bild
   const empty = el("div", { box: box(60, 740) }, el("div", { box: box(60, 740) }, el("aside", { box: box(60, 740) }, el("div", { box: box(60, 0) }))));
-  assert.strictEqual(hasVisibleContent(empty, env, BOUNDS), false, "nur Hüllen: leer");
+  assert.strictEqual(hasVisibleContent(empty, env, BOUNDS), false, "only wrappers: empty");
   assert.strictEqual(hasVisibleContent(null, env, BOUNDS), false);
 
   // Kopf mit Text
   const text = el("div", { box: box(60, 740) }, el("header", { box: box(60) }, el("span", { box: box(70, 20) }, "Friend Activity")));
-  assert.strictEqual(hasVisibleContent(text, env, BOUNDS), true, "Text zählt");
+  assert.strictEqual(hasVisibleContent(text, env, BOUNDS), true, "text counts");
   // nur Leerraum ist kein Text
   assert.strictEqual(hasVisibleContent(el("div", { box: box(60) }, el("span", { box: box(60) }, "  \n ")), env, BOUNDS), false);
   // ein Bild zählt auch ohne Text
-  assert.strictEqual(hasVisibleContent(el("div", { box: box(60) }, el("img", { box: box(60, 300) })), env, BOUNDS), true, "Bild zählt");
+  assert.strictEqual(hasVisibleContent(el("div", { box: box(60) }, el("img", { box: box(60, 300) })), env, BOUNDS), true, "image counts");
 
   // alles da, aber versteckt: display none, Deckkraft 0, visibility hidden, keine Fläche
   const hidden = (css, b) => el("div", { box: box(60, 740) }, el("section", { box: b || box(60, 700), css }, el("span", { box: b || box(70, 20) }, "Text"), el("img", { box: b || box(100, 200) })));
   assert.strictEqual(hasVisibleContent(hidden({ display: "none" }), env, BOUNDS), false, "display none");
-  assert.strictEqual(hasVisibleContent(hidden({ opacity: "0" }), env, BOUNDS), false, "Deckkraft 0 gilt für alles darunter");
-  assert.strictEqual(hasVisibleContent(hidden({}, [1000, 60, 300, 0]), env, BOUNDS), false, "keine Höhe");
+  assert.strictEqual(hasVisibleContent(hidden({ opacity: "0" }), env, BOUNDS), false, "opacity 0 applies to everything below");
+  assert.strictEqual(hasVisibleContent(hidden({}, [1000, 60, 300, 0]), env, BOUNDS), false, "no height");
   // visibility: hidden am Elternteil – die Kinder erben es (ihr berechneter Stil sagt es selbst)
   const vh = el("div", { box: box(60, 740), css: { visibility: "hidden" } }, el("span", { box: box(70, 20), css: { visibility: "hidden" } }, "Text"));
   assert.strictEqual(hasVisibleContent(vh, env, BOUNDS), false, "visibility hidden");
   // … ein Kind darf sie wieder einschalten (Spotifys Hinweise unter html.mirage-im-open)
   const back = el("div", { box: box(60, 740), css: { visibility: "hidden" } }, el("span", { box: box(70, 20), css: { visibility: "visible" } }, "Text"));
-  assert.strictEqual(hasVisibleContent(back, env, BOUNDS), true, "Kind mit visibility visible zählt");
+  assert.strictEqual(hasVisibleContent(back, env, BOUNDS), true, "child with visibility visible counts");
   // Elternteil ohne Höhe, aber nicht abgeschnitten: das Kind ragt heraus und ist zu sehen
   const spill = el("div", { box: [1000, 60, 300, 0] }, el("span", { box: box(60, 20) }, "Text"));
   assert.strictEqual(hasVisibleContent(spill, env, BOUNDS), true);
   // … abgeschnitten nicht
   const clip = el("div", { box: [1000, 60, 300, 0], css: { overflow: "hidden" } }, el("span", { box: box(60, 20) }, "Text"));
-  assert.strictEqual(hasVisibleContent(clip, env, BOUNDS), false, "Höhe 0 mit overflow hidden");
+  assert.strictEqual(hasVisibleContent(clip, env, BOUNDS), false, "height 0 with overflow hidden");
   // Inhalt hinausgeschoben (z. B. angehaltene Einfahr-Animation): außerhalb der Leiste zählt nicht
   const away = el("div", { box: box(60, 740) }, el("div", { box: [1300, 60, 300, 740] }, el("span", { box: [1320, 70, 100, 20] }, "Text")));
-  assert.strictEqual(hasVisibleContent(away, env, BOUNDS), false, "außerhalb der Leiste");
-  assert.strictEqual(hasVisibleContent(away, env, null), true, "ohne Grenzen zählt es");
+  assert.strictEqual(hasVisibleContent(away, env, BOUNDS), false, "outside the sidebar");
+  assert.strictEqual(hasVisibleContent(away, env, null), true, "without bounds it counts");
   // nur ein Griff am Rand ohne Text
   assert.strictEqual(hasVisibleContent(el("div", { box: box(60, 740) }, el("div", { cls: "LayoutResizer__resize-bar", box: [1000, 60, 4, 740] })), env, BOUNDS), false);
 }
@@ -85,13 +85,13 @@ const box = (y, h = 40) => [1000, y, 300, h];
         el("div", { box: box(60, 0), css: { display: "none" } }, el("span", {}, "nie gezeigt")))));
   const lines = outline(tree, env);
   assert.strictEqual(lines[0], "div.Root__right-sidebar 300x740");
-  assert.strictEqual(lines[1], " div.Root__right-sidebar-peek.Root__right-sidebar-expanded.a 300x740", "höchstens drei Klassen, eingerückt nach Tiefe");
+  assert.strictEqual(lines[1], " div.Root__right-sidebar-peek.Root__right-sidebar-expanded.a 300x740", "at most three classes, indented by depth");
   assert.strictEqual(lines[2], "  div.Root__right-sidebar-peekContent 300x740 p:a tf:matrix(1,0,0,1,248,0)");
   assert.strictEqual(lines[3], "   aside 300x740 o:0 anim:fadeIn/paused");
-  assert.strictEqual(lines[4], "    span 300x20 v:hidden text:13", "Textlänge, nie der Text selbst");
+  assert.strictEqual(lines[4], "    span 300x20 v:hidden text:13", "text length, never the text itself");
   assert.strictEqual(lines[5], "   div 300x0 d:none");
-  assert.strictEqual(lines.length, 6, "unter display none wird nicht weitergegangen");
-  assert.ok(!lines.join("\n").includes("Geheimer"), "kein Text aus der Leiste");
+  assert.strictEqual(lines.length, 6, "no descent below display none");
+  assert.ok(!lines.join("\n").includes("Geheimer"), "no text from the sidebar");
 
   // Tiefe und Breite begrenzt
   let deep = el("p", {}, "x");
@@ -101,10 +101,10 @@ const box = (y, h = 40) => [1000, y, 300, h];
   assert.strictEqual(dl[8].trim(), "… 1 below");
   const wideTree = el("ul", {}, ...Array.from({ length: 30 }, () => el("li", {}, "a")));
   const wl = outline(wideTree, env);
-  assert.strictEqual(wl.length, 8, "sechs Kinder und ein Hinweis auf den Rest");
+  assert.strictEqual(wl.length, 8, "six children and a note about the rest");
   assert.strictEqual(wl[7], " … +24 more");
   const huge = el("div", {}, ...Array.from({ length: 6 }, () => el("div", {}, ...Array.from({ length: 6 }, () => el("div", {}, ...Array.from({ length: 6 }, () => el("i", {})))))));
-  assert.ok(outline(huge, env).length <= 72, "höchstens 70 Zeilen (plus Hinweise)");
+  assert.ok(outline(huge, env).length <= 72, "at most 70 lines (plus notes)");
 }
 
 /* ---- 3) Speicher: die letzten drei, zusammen begrenzt */
@@ -115,7 +115,7 @@ const box = (y, h = 40) => [1000, y, 300, h];
   assert.deepStrictEqual(trimStore([null, 5, snap(1)]).map((s) => s.id), [1]);
   // zu groß: alte fliegen zuerst
   const big = trimStore([snap(1, 300), snap(2, 300), snap(3, 300)], 14000);
-  assert.ok(JSON.stringify(big).length <= 14000 && big[big.length - 1].id === 3, "die neueste bleibt");
+  assert.ok(JSON.stringify(big).length <= 14000 && big[big.length - 1].id === 3, "the newest stays");
   // eine einzelne zu große wird am Umriss gekürzt, nicht verworfen
   const one = trimStore([snap(9, 5000)], 14000);
   assert.strictEqual(one.length, 1);
@@ -133,11 +133,11 @@ const box = (y, h = 40) => [1000, y, 300, h];
     errors: ["-3 s ChunkLoadError"], outline: ["div.Root__right-sidebar 420x900"],
   };
   const short = formatSnapshots([s], false);
-  assert.ok(!short.includes("\n") && /1 empty sidebar recorded/.test(short) && /none helped/.test(short), "Kurzform: eine Zeile");
+  assert.ok(!short.includes("\n") && /1 empty sidebar recorded/.test(short) && /none helped/.test(short), "short form: one line");
   const full = formatSnapshots([s, { ...s, id: 2 }]);
   assert.ok(/2 empty sidebars recorded/.test(full));
   for (const part of ["Spotify 1.2.99.111", "Mirage 1.35.0", "sidebar 420x900", "open in the last 60 s: yes", "last closed 12 s ago", "paused animations: 1 of 2", "content came later by itself: yes", "xpui-routes-buddy-feed.css (loaded)", "ChunkLoadError", "div.Root__right-sidebar 420x900", "html: mirage-glass mirage-playing"]) {
-    assert.ok(full.includes(part), "im Diagnosetext: " + part);
+    assert.ok(full.includes(part), "in the diagnostics text: " + part);
   }
 }
 
@@ -147,18 +147,18 @@ const box = (y, h = 40) => [1000, y, 300, h];
   const im = read("src/immersive.js");
   const close = /function close\(\) \{([\s\S]*?)\n {2}\}/.exec(im)[1];
   // gleich nach dem Entfernen der Klasse: Wecker aus open() löschen und den Abschluss stellen – vor allem, was werfen kann
-  assert.ok(/root\.classList\.remove\("mirage-im-open"\);[^;]*?fadingOut = true;\s*clearTimeout\(fadeT\);\s*fadeT = setTimeout\(closed, FADE_MS\);\s*dust\.pause\(false\)/.test(close.replace(/\/\/[^\n]*\n/g, "")), "close(): Abschluss wird sofort gestellt");
+  assert.ok(/root\.classList\.remove\("mirage-im-open"\);[^;]*?fadingOut = true;\s*clearTimeout\(fadeT\);\s*fadeT = setTimeout\(closed, FADE_MS\);\s*dust\.pause\(false\)/.test(close.replace(/\/\/[^\n]*\n/g, "")), "close(): the finish is scheduled at once");
   const closed = /function closed\(\) \{([\s\S]*?)\n {2}\}/.exec(im)[1];
-  assert.ok(/finally \{\s*document\.dispatchEvent\(new Event\("mirage:im-close"\)\)/.test(closed), "mirage:im-close kommt auch, wenn das Aufräumen wirft");
+  assert.ok(/finally \{\s*document\.dispatchEvent\(new Event\("mirage:im-close"\)\)/.test(closed), "mirage:im-close fires even when cleanup throws");
   // die Klasse wird nur in open() gesetzt, und nur wenn die Ebene dann noch offen ist
   assert.strictEqual((im.match(/classList\.add\("mirage-im-open"\)/g) || []).length, 1);
   assert.ok(/if \(!isOpen\(\)\) return;\s*root\.classList\.add\("mirage-im-open"\)/.test(im));
-  assert.ok(/import\("\.\/sidewatch\.js"\)\.then\(\(m\) => m\.start\(\)\)/.test(read("src/app.js")), "app.js startet den Wächter");
+  assert.ok(/import\("\.\/sidewatch\.js"\)\.then\(\(m\) => m\.start\(\)\)/.test(read("src/app.js")), "app.js starts the watcher");
   const sel = read("src/selectors.js");
-  assert.ok(/sideReport\(full\)/.test(sel) && /diagnostics: diagnostics\(false\)/.test(sel), "Diagnose enthält die Aufnahmen; die Melde-Adresse nur die Kurzform");
+  assert.ok(/sideReport\(full\)/.test(sel) && /diagnostics: diagnostics\(false\)/.test(sel), "diagnostics include the snapshots; the report URL only the short form");
   // der Wächter beobachtet nie die ganze Seite mit subtree und fragt nichts im Takt ab
   const sw = read("src/sidewatch.js");
-  assert.ok(!/subtree: true \}\)|setInterval|requestAnimationFrame\(function|document\.body/.test(sw.replace(/getAnimations\?\.\(\{ subtree: true \}\)/g, "")), "kein subtree-Beobachter, kein Takt");
+  assert.ok(!/subtree: true \}\)|setInterval|requestAnimationFrame\(function|document\.body/.test(sw.replace(/getAnimations\?\.\(\{ subtree: true \}\)/g, "")), "no subtree observer, no timer");
 }
 
-console.log("sidewatch: ok (sichtbarer Inhalt, Umriss, Speicher, Diagnosetext, Schließen des Immersiv-Modus)");
+console.log("sidewatch: ok (visible content, outline, storage, diagnostics text, closing immersive mode)");

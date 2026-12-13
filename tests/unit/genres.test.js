@@ -165,27 +165,27 @@ const APPLE_NAMES = [
 const pick = (genre) => pickProfile([genre], 0, -10, "", 0).key;
 const pickApple = (name) => pickProfile([], 0, -10, name, 0).key;
 const fails = [];
-for (const [g, want] of SPOTIFY) if (pick(g) !== want) fails.push(`Spotify „${g}“: ${want} erwartet, ${pick(g)} gewählt`);
-for (const [a, want] of APPLE_NAMES) if (pickApple(a) !== want) fails.push(`Apple „${a}“: ${want} erwartet, ${pickApple(a)} gewählt`);
+for (const [g, want] of SPOTIFY) if (pick(g) !== want) fails.push(`Spotify "${g}": expected ${want}, picked ${pick(g)}`);
+for (const [a, want] of APPLE_NAMES) if (pickApple(a) !== want) fails.push(`Apple "${a}": expected ${want}, picked ${pickApple(a)}`);
 assert.ok(!fails.length, fails.join("\n"));
-assert.ok(SPOTIFY.length + APPLE_NAMES.length >= 250, "mindestens 250 echte Genre-Namen im Test");
+assert.ok(SPOTIFY.length + APPLE_NAMES.length >= 250, "at least 250 real genre names in the test");
 // derselbe Name, zwei Bedeutungen: Apples „Hardcore“ ist Dance (Gabber), Spotifys „hardcore“ ist Punk
-assert.equal(pickApple("Hardcore"), "gabber", "Apple „Hardcore“ → Gabber");
-assert.equal(pick("hardcore"), "hardcorepunk", "Spotify „hardcore“ → Hardcore-Punk");
-assert.equal(pickProfile(["hardcore"], 180, -5, "Hardcore", 0).key, "gabber", "Apple zählt mehr als ein einzelnes Spotify-Genre");
+assert.equal(pickApple("Hardcore"), "gabber", "Apple \"Hardcore\" → gabber");
+assert.equal(pick("hardcore"), "hardcorepunk", "Spotify \"hardcore\" → hardcore punk");
+assert.equal(pickProfile(["hardcore"], 180, -5, "Hardcore", 0).key, "gabber", "Apple counts more than a single Spotify genre");
 
 // ---- Tie-Breaker: Tempo, Lautheit und Moll nur dort, wo die Namen schweigen
-assert.equal(pickProfile([], 174, -6, "Electronic", 0).key, "dnb", "Electronic mit 174 BPM → Drum & Bass");
-assert.equal(pickProfile([], 126, -6, "Dance", 0.8).key, "techno", "Dance in Moll → Techno");
-assert.equal(pickProfile([], 126, -6, "Dance", 0.1).key, "house", "Dance in Dur → House");
-assert.equal(pickProfile([], 70, -20, "Electronic", 0).key, "chill", "leise und langsam → Chill");
-assert.equal(pickProfile(["deep house"], 174, -6, "", 0).key, "deephouse", "ein genaues Genre schlägt das Tempo");
+assert.equal(pickProfile([], 174, -6, "Electronic", 0).key, "dnb", "Electronic at 174 BPM → drum & bass");
+assert.equal(pickProfile([], 126, -6, "Dance", 0.8).key, "techno", "Dance in minor → techno");
+assert.equal(pickProfile([], 126, -6, "Dance", 0.1).key, "house", "Dance in major → house");
+assert.equal(pickProfile([], 70, -20, "Electronic", 0).key, "chill", "quiet and slow → chill");
+assert.equal(pickProfile(["deep house"], 174, -6, "", 0).key, "deephouse", "a precise genre beats the tempo");
 assert.equal(pickProfile(["latin trap", "trap"], 0, -10, "", 0).key, "latintrap");
-assert.equal(pickProfile(["pop", "dance pop", "post-teen pop"], 0, -10, "", 0).key, "pop", "erstes Genre zählt doppelt");
-assert.equal(pickProfile(["hip hop", "trap"], 0, -10, "Holiday", 0).key, "christmas", "Apples „Holiday“ schlägt die Künstler-Genres");
-assert.equal(pick("christmas hip hop"), "christmas", "im selben Genre-Text gewinnt Weihnachten");
+assert.equal(pickProfile(["pop", "dance pop", "post-teen pop"], 0, -10, "", 0).key, "pop", "first genre counts double");
+assert.equal(pickProfile(["hip hop", "trap"], 0, -10, "Holiday", 0).key, "christmas", "Apple's \"Holiday\" beats the artist genres");
+assert.equal(pick("christmas hip hop"), "christmas", "within the same genre text Christmas wins");
 assert.equal(pick("kids hip hop"), "kids");
-assert.equal(pickProfile([], 0, -10, "", 0).key, "pop", "ohne Hinweise: Pop");
+assert.equal(pickProfile([], 0, -10, "", 0).key, "pop", "no hints: pop");
 // regionale Wörter: allein die Region, mit Genre-Wort das Genre
 assert.equal(pick("romanian"), "turbofolk");
 assert.equal(pick("romanian house"), "house");
@@ -195,51 +195,51 @@ assert.equal(pick("thai hip hop"), "bass");
 
 // ---- Katalog: keine doppelten Schlüssel, jede Spielart in genau einer Familie
 const all = Object.values(FAMILIES).flat();
-assert.equal(new Set(all).size, all.length, "Spielart doppelt in den Familien");
+assert.equal(new Set(all).size, all.length, "style listed twice in the families");
 // die Grund-Profile stehen in party.js, alle weiteren in styles.js
 const party = src("party.js");
 const OLD = [...party.slice(party.indexOf("const PROFILES = {"), party.indexOf("// Alle weiteren Spielarten")).matchAll(/^ {2}(\w+): (?:like\(|\{ decay)/gm)].map((m) => m[1]);
-assert.equal(OLD.length, 69, "69 Grund-Profile in party.js");
-for (const k of OLD) assert.ok(!(k in KIN), `${k} steht doppelt (party.js und styles.js)`);
-assert.deepEqual([...all].sort(), [...OLD, ...Object.keys(KIN)].sort(), "Familien = alle Profile");
-assert.ok(all.length >= 250 && all.length <= 345, `${all.length} Spielarten`);
+assert.equal(OLD.length, 69, "69 base profiles in party.js");
+for (const k of OLD) assert.ok(!(k in KIN), `${k} is listed twice (party.js and styles.js)`);
+assert.deepEqual([...all].sort(), [...OLD, ...Object.keys(KIN)].sort(), "families = all profiles");
+assert.ok(all.length >= 250 && all.length <= 345, `${all.length} styles`);
 // Verwandte stehen vorher (sonst erbt die Abwandlung ins Leere)
 const seen = new Set(OLD);
 for (const k of Object.keys(KIN)) {
-  assert.ok(seen.has(baseOf(k)), `${k}: Verwandter ${baseOf(k)} fehlt oder steht später`);
+  assert.ok(seen.has(baseOf(k)), `${k}: relative ${baseOf(k)} is missing or comes later`);
   seen.add(k);
 }
 
 // ---- jede Spielart erreichbar: eine Regel oder (für die groben) die Einstellungen
 const ruleKeys = new Set([...RULES, ...SPECIFIC, ...GENRES, ...APPLE].map((r) => r[0]));
-for (const k of all) assert.ok(ruleKeys.has(k) || all.includes(k), `${k} ist nicht erreichbar`);
-for (const k of Object.keys(KIN)) assert.ok(ruleKeys.has(k), `${k}: keine Regel`);
+for (const k of all) assert.ok(ruleKeys.has(k) || all.includes(k), `${k} is unreachable`);
+for (const k of Object.keys(KIN)) assert.ok(ruleKeys.has(k), `${k}: no rule`);
 const hit = new Set([...SPOTIFY, ...APPLE_NAMES].map((x) => x[1]));
 const untested = Object.keys(KIN).filter((k) => !hit.has(k));
-assert.ok(!untested.length, "ohne Testfall: " + untested.join(", "));
+assert.ok(!untested.length, "without a test case: " + untested.join(", "));
 // Regeln sind fertig übersetzt (kein Bauen pro Aufruf) und ohne g-Flag (exec bliebe sonst stehen)
 for (const r of [...RULES, ...SPECIFIC]) {
-  assert.ok(r[1] instanceof RegExp && !r[1].global && !r[1].sticky, `${r[0]}: Regel ist kein einfacher RegExp`);
-  assert.ok(!r[1].test(""), `${r[0]}: Regel passt auf leeren Text`);
+  assert.ok(r[1] instanceof RegExp && !r[1].global && !r[1].sticky, `${r[0]}: rule is not a plain RegExp`);
+  assert.ok(!r[1].test(""), `${r[0]}: rule matches empty text`);
 }
 
 // ---- Signatur der Lichtregie, Namen, Lichtsprache
 const sig = Object.values(STYLE).flat();
-assert.equal(new Set(sig).size, sig.length, "Spielart doppelt in STYLE");
-for (const k of all) assert.ok(sig.includes(k), `${k}: keine Signatur in director.js`);
-for (const k of sig) assert.ok(all.includes(k), `STYLE kennt ${k}, die Familien nicht`);
+assert.equal(new Set(sig).size, sig.length, "style listed twice in STYLE");
+for (const k of all) assert.ok(sig.includes(k), `${k}: no signature in director.js`);
+for (const k of sig) assert.ok(all.includes(k), `STYLE knows ${k}, the families do not`);
 const i18n = src("i18n.js");
 // Deutsch steht in i18n-genres.js nur, wo es anders heißt als Englisch (sonst gilt wie überall Englisch)
 const named = (k, lang) => GENRE_TEXT[lang]?.["party_" + k] || (k in KIN && GENRE_TEXT.en["party_" + k]) || [...i18n.matchAll(new RegExp(`party_${k}: "([^"]+)"`, "g"))][lang === "en" ? 0 : 1]?.[1];
-for (const k of all) for (const lang of ["en", "de"]) assert.ok(named(k, lang), `${k}: kein Name (${lang})`);
-for (const f of Object.keys(FAMILIES)) assert.ok(GENRE_TEXT.en["fam_" + f] || i18n.includes(`fam_${f}:`), `Familie ${f}: kein Name`);
+for (const k of all) for (const lang of ["en", "de"]) assert.ok(named(k, lang), `${k}: no name (${lang})`);
+for (const f of Object.keys(FAMILIES)) assert.ok(GENRE_TEXT.en["fam_" + f] || i18n.includes(`fam_${f}:`), `family ${f}: no name`);
 const enNames = all.map((k) => named(k, "en"));
-assert.equal(new Set(enNames).size, enNames.length, "zwei Spielarten mit gleichem Namen");
+assert.equal(new Set(enNames).size, enNames.length, "two styles with the same name");
 const FIELDS = new Set("decay beams accent flashOn spot spinRate sway shake tint mirror spin height pulse ring thick halo sparks bottom".split(" "));
 for (const [k, o] of Object.entries(LOOKS)) {
-  assert.ok(k in KIN, `LOOKS kennt ${k}, styles.js nicht`);
+  assert.ok(k in KIN, `LOOKS knows ${k}, styles.js does not`);
   for (const [f, v] of Object.entries(o)) {
-    assert.ok(FIELDS.has(f), `${k}: unbekanntes Feld ${f}`);
+    assert.ok(FIELDS.has(f), `${k}: unknown field ${f}`);
     if (f === "spot") assert.ok(["cross", "top", "floor", "pan", "scan", "disco", "aurora", "tunnel", "soft"].includes(v), `${k}: spot ${v}`);
     if (f === "tint") assert.ok(["cool", "warm", "hot", "pink", "gold", "jungle"].includes(v), `${k}: tint ${v}`);
     if (f === "flashOn") assert.ok(["", "down", "back", "down-hi"].includes(v), `${k}: flashOn ${v}`);
@@ -256,25 +256,25 @@ const VEN = table(venue, "VENUES"), AUTO = kin(table(venue, "AUTO_VENUE"), 1);
 const { MOVES, DANCES } = load("crowd.js");
 const moves = new Set(DANCES);
 for (const k of all) {
-  assert.ok(VEN[AUTO[k]], `${k}: Ort ${AUTO[k]} unbekannt`);
-  assert.ok(moves.has(MOVES[k]), `${k}: Bewegung ${MOVES[k]} unbekannt`);
+  assert.ok(VEN[AUTO[k]], `${k}: venue ${AUTO[k]} unknown`);
+  assert.ok(moves.has(MOVES[k]), `${k}: move ${MOVES[k]} unknown`);
 }
 const FX = { c: set(venue, "CO2"), p: set(venue, "PYRO"), s: set(venue, "STROBE"), l: set(venue, "SEA"), b: set(show, "BLIND"), w: set(show, "SHEET"), q: set(show, "CALM") };
 for (const [f, s] of Object.entries(FX)) kinSet(s, f);
-for (const [k, v] of Object.entries(KIN)) if (Array.isArray(v) && v[3]) assert.ok(/^(-|[cpslbwq]+)$/.test(v[3]), `${k}: Effekte ${v[3]}`);
+for (const [k, v] of Object.entries(KIN)) if (Array.isArray(v) && v[3]) assert.ok(/^(-|[cpslbwq]+)$/.test(v[3]), `${k}: effects ${v[3]}`);
 // ruhige Stile ohne CO2, Pyro und Stroboskop; laute Stile ohne ruhiges Bokeh
 for (const k of ["spoken", "sleep", "meditation", "kids", "comedy", "choral", "opera", "tarab", "fado", "lofi", "newage"]) {
-  for (const f of "cps") assert.ok(!FX[f].has(k), `${k} hat Effekt ${f}`);
+  for (const f of "cps") assert.ok(!FX[f].has(k), `${k} has effect ${f}`);
 }
-for (const k of ["metal", "deathmetal", "hardstyle", "gabber", "edm", "hardcorepunk"]) assert.ok(!FX.q.has(k), `${k} hat ruhiges Bokeh`);
-for (const k of ["deathmetal", "thrash", "numetal", "poppunk"]) assert.ok(FX.p.has(k), `${k}: Pyro fehlt`);
-for (const k of ["electrohouse", "gabber", "festivaltrap", "neurofunk"]) assert.ok(FX.c.has(k), `${k}: CO2 fehlt`);
-for (const k of ["worship", "bolero", "smoothjazz", "folk"]) assert.ok(FX.l.has(k), `${k}: Lichtermeer fehlt`);
+for (const k of ["metal", "deathmetal", "hardstyle", "gabber", "edm", "hardcorepunk"]) assert.ok(!FX.q.has(k), `${k} has calm bokeh`);
+for (const k of ["deathmetal", "thrash", "numetal", "poppunk"]) assert.ok(FX.p.has(k), `${k}: pyro missing`);
+for (const k of ["electrohouse", "gabber", "festivaltrap", "neurofunk"]) assert.ok(FX.c.has(k), `${k}: CO2 missing`);
+for (const k of ["worship", "bolero", "smoothjazz", "folk"]) assert.ok(FX.l.has(k), `${k}: sea of lights missing`);
 assert.equal(AUTO.choral, "cathedral");
 assert.equal(AUTO.opera, "hall");
 assert.equal(AUTO.partyschlager, "skihut");
 assert.equal(MOVES.metalcore, "jump");
-assert.equal(MOVES.rootsreggae, "skank", "Abwandlung erbt die Bewegung");
+assert.equal(MOVES.rootsreggae, "skank", "variant inherits the move");
 
 // ---- schnell: tausende Abfragen in wenigen Millisekunden (und je Text nur einmal gerechnet)
 const sample = [...SPOTIFY.map((x) => x[0]), ...APPLE_NAMES.map((x) => x[1].toLowerCase())];
@@ -284,7 +284,7 @@ const cold = Number(process.hrtime.bigint() - t0) / 1e6 / sample.length;
 t0 = process.hrtime.bigint();
 for (let i = 0; i < 20; i++) for (const g of sample) best(g + " x");
 const warm = Number(process.hrtime.bigint() - t0) / 1e6 / (sample.length * 20);
-assert.ok(cold < 0.5, `erste Abfrage zu langsam: ${cold.toFixed(3)} ms`);
-assert.ok(warm < 0.05, `gemerkte Abfrage zu langsam: ${warm.toFixed(4)} ms`);
+assert.ok(cold < 0.5, `first lookup too slow: ${cold.toFixed(3)} ms`);
+assert.ok(warm < 0.05, `cached lookup too slow: ${warm.toFixed(4)} ms`);
 
-console.log(`genres: ok (${all.length} Spielarten, ${SPOTIFY.length} Spotify- und ${APPLE_NAMES.length} Apple-Genres, ${cold.toFixed(3)} ms je neuer Abfrage)`);
+console.log(`genres: ok (${all.length} styles, ${SPOTIFY.length} Spotify and ${APPLE_NAMES.length} Apple genres, ${cold.toFixed(3)} ms per new lookup)`);

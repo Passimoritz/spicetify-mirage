@@ -58,7 +58,7 @@ async function launchChrome(exe, tmpRoot) {
   const portFile = path.join(profile, "DevToolsActivePort");
   let wsUrl = "";
   for (let i = 0; i < 150 && !wsUrl; i++) {
-    if (exited) throw new Error("Browser hat sich sofort beendet");
+    if (exited) throw new Error("browser exited immediately");
     try {
       const [port, p] = fs.readFileSync(portFile, "utf8").trim().split("\n");
       if (port && p) wsUrl = `ws://127.0.0.1:${port.trim()}${p.trim()}`;
@@ -67,7 +67,7 @@ async function launchChrome(exe, tmpRoot) {
   }
   if (!wsUrl) {
     child.kill();
-    throw new Error("Browser hat keine Steuerverbindung geöffnet");
+    throw new Error("browser did not open a control connection");
   }
   const ws = new WebSocket(wsUrl, { perMessageDeflate: false });
   await new Promise((ok, no) => ws.once("open", ok).once("error", no));

@@ -4,10 +4,10 @@ const { load } = require("./load.js");
 const { versionTags, baseTitle, matchScore, rankLyrics } = load("lyricmatch.js");
 
 const tags = (t, a) => [...versionTags(t, a)].sort().join(",");
-assert.equal(tags("Live and Let Die"), "", "Wort im Titel selbst zählt nicht");
+assert.equal(tags("Live and Let Die"), "", "word in the title itself does not count");
 assert.equal(tags("Hotel California - Live at The Forum"), "live");
 assert.equal(tags("Song (Acoustic)"), "acoustic");
-assert.equal(tags("Song - Remastered 2011"), "", "Remaster ist dieselbe Aufnahme");
+assert.equal(tags("Song - Remastered 2011"), "", "remaster is the same recording");
 assert.equal(tags("Song - 2009 Mono Mix"), "");
 assert.equal(tags("Song (Purple Disco Machine Remix)"), "remix");
 assert.equal(tags("Song [Sped Up]"), "speed");
@@ -33,8 +33,8 @@ const remix = { id: 8, title: "Song (DJ X Remix)", artist: "Band", sec: 214, syn
 let r = rankLyrics({ title: "Song", artist: "Band", album: "Album", sec: 215 }, [live, plain, studio, other, otherArtist, instr, remix]);
 assert.equal(r[0].id, 1);
 assert.equal(r[0].plainOnly, false);
-assert.ok(!r.some((x) => [2, 5, 6, 7].includes(x.id)), "andere Länge, anderer Song, anderer Künstler, Instrumental");
-assert.equal(r.find((x) => x.id === 8).plainOnly, true, "Remix gleicher Länge: Zeiten nicht übernehmen");
+assert.ok(!r.some((x) => [2, 5, 6, 7].includes(x.id)), "other length, other song, other artist, instrumental");
+assert.equal(r.find((x) => x.id === 8).plainOnly, true, "remix of the same length: do not take over timings");
 
 // Remastered-Titel = Studiofassung
 r = rankLyrics({ title: "Song - Remastered 2011", artist: "Band", sec: 216 }, [live, studio]);

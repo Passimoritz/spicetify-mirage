@@ -56,31 +56,31 @@ if (!globalThis.navigator) globalThis.navigator = { language: "en", languages: [
   const C = load("config.js");
 
   assert.ok(C.isHex("B69CFF") && C.isHex("b69cff"));
-  for (const bad of ["B69CF", "B69CFFF", "#B69CFF", "GGGGGG", evil, "", null, undefined, 123456, ["B69CFF"]]) assert.ok(!C.isHex(bad), `kein Hex: ${String(bad)}`);
+  for (const bad of ["B69CF", "B69CFFF", "#B69CFF", "GGGGGG", evil, "", null, undefined, 123456, ["B69CFF"]]) assert.ok(!C.isHex(bad), `not hex: ${String(bad)}`);
 
   // Laden: kaputte Arten fallen auf den Standard zurück, gültige Werte bleiben
-  assert.deepStrictEqual(C.cfg.pinned, {}, "pinned: null wird nicht übernommen");
-  assert.deepStrictEqual(C.cfg.plRecent, [], "plRecent als Text wird nicht übernommen");
+  assert.deepStrictEqual(C.cfg.pinned, {}, "pinned: null is not taken over");
+  assert.deepStrictEqual(C.cfg.plRecent, [], "plRecent as text is not taken over");
   assert.strictEqual(C.cfg.blur, 12);
-  assert.ok(!("Evil" in C.cfg.customSchemes) && !("Evil" in C.SCHEMES), "Schema mit CSS im Farbwert wird verworfen");
+  assert.ok(!("Evil" in C.cfg.customSchemes) && !("Evil" in C.SCHEMES), "scheme with CSS in a color value is dropped");
   assert.ok("Good" in C.cfg.customSchemes && "Good" in C.SCHEMES);
 
   // Baukasten: nur vier echte Farben ergeben ein Schema
   const ok = C.buildScheme({ base: "101018", accent: "B69CFF", deep: "7C5CFF", light: "D4C6FF" });
-  assert.ok(C.validScheme(ok), "abgeleitetes Schema ist gültig");
+  assert.ok(C.validScheme(ok), "derived scheme is valid");
   assert.strictEqual(Object.keys(ok).length, 18);
   assert.strictEqual(C.buildScheme({ base: evil, accent: "B69CFF", deep: "7C5CFF", light: "D4C6FF" }), null);
-  assert.strictEqual(C.buildScheme({ accent: "B69CFF" }), null, "unvollständiger Code wirft nicht, sondern ergibt nichts");
+  assert.strictEqual(C.buildScheme({ accent: "B69CFF" }), null, "incomplete code does not throw, it yields nothing");
   assert.strictEqual(C.buildScheme(undefined), null);
-  assert.ok(C.buildScheme({ base: "F4F1FA", accent: "6B4EE6", deep: "7C5CFF", light: "4F35C9" }).light === true, "helle Grundfarbe = helles Schema");
+  assert.ok(C.buildScheme({ base: "F4F1FA", accent: "6B4EE6", deep: "7C5CFF", light: "4F35C9" }).light === true, "light base color = light scheme");
 
   // selbst ein Schema, das an der Prüfung vorbei in SCHEMES steht, schreibt keinen fremden Text ins Stylesheet
   C.SCHEMES.Sneaky = { ...ok, card: evil };
   C.applyScheme("Sneaky");
   const css = sheets.find((s) => s.id === "mirage-scheme").textContent;
-  assert.ok(css.includes("--spice-main:#101018;"), "gültige Werte stehen im Stylesheet");
-  assert.ok(!css.includes("display:none") && !css.includes("--spice-card"), "der ungültige Wert fehlt ganz");
-  assert.strictEqual((css.match(/\}/g) || []).length, 1, "genau eine Regel");
+  assert.ok(css.includes("--spice-main:#101018;"), "valid values are in the stylesheet");
+  assert.ok(!css.includes("display:none") && !css.includes("--spice-card"), "the invalid value is missing entirely");
+  assert.strictEqual((css.match(/\}/g) || []).length, 1, "exactly one rule");
   delete C.SCHEMES.Sneaky;
 
   // Einstellungen einlesen (Code oder Datei)
@@ -88,14 +88,14 @@ if (!globalThis.navigator) globalThis.navigator = { language: "en", languages: [
   assert.strictEqual(C.cleanSettings([1, 2]), null);
   assert.strictEqual(C.cleanSettings("x"), null);
   const d = C.cleanSettings({ pinned: null, lyricPicks: [], gameTour: {}, blur: "40", particles: 0, scheme: "Pearl", zoomOff1155: true, neuIn2: { a: 1 }, customSchemes: { A: { main: evil }, B: ok } });
-  assert.ok(!("pinned" in d) && !("lyricPicks" in d) && !("gameTour" in d), "Objekt/Liste/null an falscher Stelle fällt weg");
-  assert.strictEqual(d.blur, "40", "einfache Werte bleiben (Regler speichern auch Text)");
+  assert.ok(!("pinned" in d) && !("lyricPicks" in d) && !("gameTour" in d), "object/list/null in the wrong place is dropped");
+  assert.strictEqual(d.blur, "40", "simple values stay (sliders also store text)");
   assert.strictEqual(d.particles, 0);
-  assert.strictEqual(d.zoomOff1155, true, "Merker ohne Standardwert bleiben");
-  assert.deepStrictEqual(d.neuIn2, { a: 1 }, "unbekannte Schlüssel einer neueren Version bleiben");
+  assert.strictEqual(d.zoomOff1155, true, "flags without a default stay");
+  assert.deepStrictEqual(d.neuIn2, { a: 1 }, "unknown keys from a newer version stay");
   assert.deepStrictEqual(Object.keys(d.customSchemes), ["B"]);
   assert.deepStrictEqual(C.cleanSchemes("x"), {});
-  assert.deepStrictEqual(C.cleanSchemes({ ["x".repeat(25)]: ok }), {}, "Name höchstens 24 Zeichen");
+  assert.deepStrictEqual(C.cleanSchemes({ ["x".repeat(25)]: ok }), {}, "name at most 24 characters");
 }
 
 /* ---- 2) Reparatur-Datei: der CSS-Filter lässt nichts durch, das nachlädt */
@@ -116,7 +116,7 @@ if (!globalThis.navigator) globalThis.navigator = { language: "en", languages: [
     "a{behavior:x}",
     "x".repeat(20001),
     null, 5, {},
-  ]) assert.ok(!okCss(bad), `abgelehnt: ${String(bad).slice(0, 40)}`);
+  ]) assert.ok(!okCss(bad), `rejected: ${String(bad).slice(0, 40)}`);
 }
 
 /* ---- 3) Bühnenbilder: der Blitz-Merker eines Schusses gilt nicht für ein späteres Gewitter */
@@ -133,32 +133,32 @@ if (!globalThis.navigator) globalThis.navigator = { language: "en", languages: [
   const sfx = createStageFx((c) => String(c), cap);
   // Schuss mit Kennung 3 (Schlüssel früher 3·16+i = 48…50) zündet mit Blitzen an
   for (let i = 0; i < 30; i++) sfx.draw(mk([]), base(10 + i / 60, { noFlash: false, flash: true, cues: [cueOf("muzzle", 3, 10)] }), {}, {});
-  assert.ok(takes > 0, "der Schuss fragt die Schranke");
+  assert.ok(takes > 0, "the shot asks the limiter");
   // Gewitter mit Kennung 12 (früher 12·4+k = 48, 49 – dieselben Schlüssel) bei „Keine Blitze“, ohne Blitze, weich
   takes = 0;
   const log = [];
   for (let i = 0; i < 60 * 4; i++) sfx.draw(mk(log), base(20 + i / 60, { noFlash: true, flash: false, cues: [cueOf("thunder", 12, 20, { soft: true })] }), {}, {});
-  assert.strictEqual(takes, 0, "weich und ohne Blitze: die Schranke wird nicht einmal gefragt");
-  assert.ok(!log.some((x) => x.full && /^rgba\(200,215,255/.test(x.fill)), "kein bildfüllendes Wetterleuchten mit „Keine Blitze“");
+  assert.strictEqual(takes, 0, "soft and without flashes: the limiter is not even asked");
+  assert.ok(!log.some((x) => x.full && /^rgba\(200,215,255/.test(x.fill)), "no full-screen sheet lightning with \"No flashes\"");
 }
 
 /* ---- 4) Overlay-App: Name des Diagnoseberichts, WebSocket-Fehler, Befehle der Fenster */
 {
   const main = read("overlay/main.js");
   const src = /const reportPhase = [^\n]+/.exec(main);
-  assert.ok(src, "reportPhase gefunden");
+  assert.ok(src, "reportPhase found");
   const reportPhase = vm.runInNewContext(`${src[0]}; reportPhase`);
   assert.strictEqual(reportPhase("boot"), "-boot");
   assert.strictEqual(reportPhase("after-nav_2"), "-after-nav_2");
-  for (const bad of ["/../settings", "..\\..\\x", "a/b", "a.b", "", null, undefined, 7, {}, "x".repeat(33), "a b"]) assert.strictEqual(reportPhase(bad), "", `kein Pfad im Dateinamen: ${String(bad)}`);
-  assert.ok(!/dom-report\$\{m\.phase/.test(main), "m.phase geht nicht mehr ungeprüft in den Dateinamen");
+  for (const bad of ["/../settings", "..\\..\\x", "a/b", "a.b", "", null, undefined, 7, {}, "x".repeat(33), "a b"]) assert.strictEqual(reportPhase(bad), "", `no path in the file name: ${String(bad)}`);
+  assert.ok(!/dom-report\$\{m\.phase/.test(main), "m.phase no longer goes unchecked into the file name");
   // jede WebSocket-Verbindung hat einen Zuhörer für "error" (sonst bricht eine zu große Nachricht den Hauptprozess ab)
   const conns = main.split('wss.on("connection"').slice(1);
-  assert.strictEqual(conns.length, 3, "drei Server: Theme, OBS, Steuerung");
-  for (const c of conns) assert.ok(/ws\.on\("error"/.test(c.slice(0, 900)), "ws.on(\"error\") direkt in der Verbindung");
-  assert.ok(/if \(!m \|\| typeof m !== "object"\) return;/.test(main), "JSON „null“ wird verworfen");
-  assert.ok(/ipcMain\.on\("cmd", \(_e, c\) => CONTROL_CMDS\.has\(c\) && command\(c\)\)/.test(main), "Fenster dürfen nur die bekannten Befehle schicken");
-  assert.ok(!/"yield"[^\n]*app\.exit\(0\)/.test(main), "Platz machen über app.quit (Lampen werden zurückgesetzt)");
+  assert.strictEqual(conns.length, 3, "three servers: theme, OBS, control");
+  for (const c of conns) assert.ok(/ws\.on\("error"/.test(c.slice(0, 900)), "ws.on(\"error\") directly in the connection");
+  assert.ok(/if \(!m \|\| typeof m !== "object"\) return;/.test(main), "JSON \"null\" is dropped");
+  assert.ok(/ipcMain\.on\("cmd", \(_e, c\) => CONTROL_CMDS\.has\(c\) && command\(c\)\)/.test(main), "windows may only send the known commands");
+  assert.ok(!/"yield"[^\n]*app\.exit\(0\)/.test(main), "yield via app.quit (lights are reset)");
 }
 
 /* ---- 5) Stream-Deck-Plugin: ein Fehlschlag (error + close) stellt genau einen Wecker */
@@ -182,8 +182,8 @@ if (!globalThis.navigator) globalThis.navigator = { language: "en", languages: [
     // zehn Runden „App läuft nicht“: es bleibt bei einem offenen Wecker und einer neuen Verbindung je Runde
     for (let round = 1; round <= 10; round++) {
       await tick();
-      assert.strictEqual(timers.size, 1, `Runde ${round}: genau ein Wecker (waren ${timers.size})`);
-      assert.strictEqual(made, round, `Runde ${round}: ${made} Verbindungen`);
+      assert.strictEqual(timers.size, 1, `round ${round}: exactly one timer (was ${timers.size})`);
+      assert.strictEqual(made, round, `round ${round}: ${made} connections`);
       const [[id, fn]] = [...timers];
       timers.delete(id);
       fn();
@@ -206,8 +206,8 @@ async function part6() {
   const cfg = { haOn: true, haUrl: `http://127.0.0.1:${srv.address().port}`, haToken: "x".repeat(40), haEntities: "light.test" };
   const lights = createLights(() => cfg, () => {}, () => {});
   const t0 = Date.now();
-  const out = await Promise.race([lights.haTest().then((r) => ({ r })), new Promise((r) => setTimeout(() => r("hängt"), 9000))]);
-  assert.notStrictEqual(out, "hängt", "haTest() kommt nach dem Zeitlimit zurück, statt für immer offen zu bleiben");
+  const out = await Promise.race([lights.haTest().then((r) => ({ r })), new Promise((r) => setTimeout(() => r("hangs"), 9000))]);
+  assert.notStrictEqual(out, "hangs", "haTest() returns after the timeout instead of staying open forever");
   assert.ok(Date.now() - t0 < 8500);
   for (const s of open) s.destroy();
   await new Promise((r) => srv.close(r));
@@ -233,17 +233,17 @@ function part7() {
   // im Handshake: ein Stück, das 16 MB ankündigt, wird nicht gesammelt
   c.state = "hello";
   c._handshake(hs(0xffffff, 5), 0);
-  assert.strictEqual(c.frags.size, 0, "16 MB aus einem ungeprüften Paket: kein Speicher");
+  assert.strictEqual(c.frags.size, 0, "16 MB from an unchecked packet: no memory");
   for (let i = 0; i < 40; i++) c._handshake(hs(64, 10 + i), 0);
-  assert.ok(c.frags.size <= 8, `höchstens 8 offene Nachrichten (${c.frags.size})`);
+  assert.ok(c.frags.size <= 8, `at most 8 open messages (${c.frags.size})`);
   // offen: ein Klartext-Alarm (close_notify) aus Epoche 0 beendet nichts mehr
   c.frags.clear();
   c.state = "open";
   const alert = record(21, 0, 9, Buffer.from([1, 0]));
   c._onDatagram(alert);
-  assert.strictEqual(shut + failed, 0, "Klartext-Alarm nach dem Handshake wird übergangen");
+  assert.strictEqual(shut + failed, 0, "plaintext alert after the handshake is ignored");
   c._onDatagram(record(22, 0, 10, hs(64, 99)));
-  assert.strictEqual(c.frags.size, 0, "Klartext-Handshake nach dem Handshake wird übergangen");
+  assert.strictEqual(c.frags.size, 0, "plaintext handshake after the handshake is ignored");
   try { c.close?.(); } catch {}
   part8();
 }
@@ -257,28 +257,28 @@ function part8() {
 
   /* ---- 9) Oberfläche: Regeln, die Mirages eigene Bedienelemente nicht mehr treffen dürfen */
   const css = read("Mirage/user.css");
-  assert.ok(!/\[role="dialog"\] input:(hover|focus)/.test(css), "Dialog-Regeln für Hover/Fokus gelten nur für Textfelder, nicht für Schalter und Regler");
-  assert.ok(!/::placeholder[^{]*\{\s*color: rgba\(255, 255, 255, 0\.4\) !important/.test(css), "Platzhalter mit 40 % Weiß (3,8 : 1) ist weg");
-  assert.ok(/html\.mirage-light \[style\*="--lyrics-color-background"\]/.test(css), "helles Schema: Liedtext-Seite hat dunkle Schrift");
+  assert.ok(!/\[role="dialog"\] input:(hover|focus)/.test(css), "dialog hover/focus rules apply only to text fields, not to toggles and sliders");
+  assert.ok(!/::placeholder[^{]*\{\s*color: rgba\(255, 255, 255, 0\.4\) !important/.test(css), "placeholder at 40 % white (3.8 : 1) is gone");
+  assert.ok(/html\.mirage-light \[style\*="--lyrics-color-background"\]/.test(css), "light scheme: lyrics page has dark text");
   assert.ok(/@media \(forced-colors: active\)/.test(css) && /@media \(prefers-reduced-transparency: reduce\)/.test(css));
   const focus = /:is\(#mirage-immersive, \.mirage-settings, \.mirage-welcome\) :focus-visible \{([^}]*)\}/.exec(css);
-  assert.ok(focus && !/border-radius/.test(focus[1]), "der Fokusring formt das Element nicht um");
+  assert.ok(focus && !/border-radius/.test(focus[1]), "the focus ring does not reshape the element");
   // Regeln, die auf jedem Element der Seite probiert wurden (gemessen mit Chromiums Selektor-Statistik: zwei Drittel
   // der Zeit, die Mirages Regeln je Stil-Durchlauf kosten) – sie dürfen nicht zurückkommen
-  assert.ok(!/html:not\(\.mirage-glass\) \*/.test(css), "Glas-Ausschalter ohne Stern-Regel");
-  assert.ok(/html:not\(\.mirage-glass\) \{\s*--m-noglass: none;/.test(css), "Glas-Ausschalter als geerbte Variable");
-  for (const m of css.matchAll(/^\s*(?:-webkit-)?backdrop-filter:\s*([^;]+);/gm)) assert.ok(/^(none|var\(--m-noglass, )/.test(m[1]), `backdrop-filter hängt am Glas-Ausschalter: ${m[1]}`);
-  assert.ok(!/concert-card[^{]*:hover \*/.test(css), "Konzert-Karten: kein „:hover *“");
-  assert.ok(!/^::highlight\(mirage-hit\)/m.test(css), "Fundstellen-Regel nur in den Einstellungen");
+  assert.ok(!/html:not\(\.mirage-glass\) \*/.test(css), "glass off switch without a star rule");
+  assert.ok(/html:not\(\.mirage-glass\) \{\s*--m-noglass: none;/.test(css), "glass off switch as an inherited variable");
+  for (const m of css.matchAll(/^\s*(?:-webkit-)?backdrop-filter:\s*([^;]+);/gm)) assert.ok(/^(none|var\(--m-noglass, )/.test(m[1]), `backdrop-filter depends on the glass off switch: ${m[1]}`);
+  assert.ok(!/concert-card[^{]*:hover \*/.test(css), "concert cards: no \":hover *\"");
+  assert.ok(!/^::highlight\(mirage-hit\)/m.test(css), "search-hit rule only in the settings");
   // „:is(a, b)“ als letzter Teil eines Selektors landet im Sammelbecken für alle Elemente: aufgeteilt schreiben
   const lastIs = [...css.matchAll(/^([^{}@/]+)\{/gm)].flatMap((m) => m[1].split(/,(?![^()]*\))/)).map((s) => s.trim()).filter((s) => /(^|[\s>+~]):is\((?:[.#][\w-]+|\[[^\]]+\])(?:,\s*(?:[.#][\w-]+|\[[^\]]+\]))+\)(::[\w-]+)?$/.test(s));
-  assert.deepStrictEqual(lastIs.filter((s) => !/\.Root__|#main-view|#Desktop_LeftSidebar_Id/.test(s) || /:is\(\.[\w-]+, \.[\w-]+\)$/.test(s)).slice(0, 5), [], "Selektor endet auf :is(.a, .b) – bitte als zwei Selektoren schreiben");
+  assert.deepStrictEqual(lastIs.filter((s) => !/\.Root__|#main-view|#Desktop_LeftSidebar_Id/.test(s) || /:is\(\.[\w-]+, \.[\w-]+\)$/.test(s)).slice(0, 5), [], "selector ends in :is(.a, .b) – please write it as two selectors");
   // Suchvorschläge: die Platte ist so hoch wie die Liste (ab 1200 px Fensterhöhe hing die untere Hälfte ohne Hintergrund da)
-  assert.ok(/\[role="listbox"\]\[id\*="searches"\]\[id\*="dropdown"\] \{[^}]*height: auto !important;[^}]*overflow: hidden;/.test(css) || /\[id\*="searches"\]\[id\*="dropdown"\]\)? \{[^}]*height: auto !important;/.test(css), "Suchvorschläge: Höhe folgt dem Inhalt");
+  assert.ok(/\[role="listbox"\]\[id\*="searches"\]\[id\*="dropdown"\] \{[^}]*height: auto !important;[^}]*overflow: hidden;/.test(css) || /\[id\*="searches"\]\[id\*="dropdown"\]\)? \{[^}]*height: auto !important;/.test(css), "search suggestions: height follows the content");
   // Immersiv: der Kranz endet unter der Kopfleiste; Menüs sind so hoch wie ihr Inhalt
-  assert.ok(/vizRect\.head/.test(read("src/immersive.js")) && /Math\.max\(maxLen \* 0\.4, Math\.min\(maxLen,/.test(read("src/immersive.js")), "Kranz wird auf den Platz unter der Kopfleiste gekürzt");
+  assert.ok(/vizRect\.head/.test(read("src/immersive.js")) && /Math\.max\(maxLen \* 0\.4, Math\.min\(maxLen,/.test(read("src/immersive.js")), "ring is trimmed to the space below the top bar");
   const side = /#mirage-immersive \.m-im-side \{([^}]*)\}/.exec(css);
-  assert.ok(side && /max-height:/.test(side[1]) && !/bottom:/.test(side[1]), "Menüs oben rechts: Höhe nach Inhalt");
+  assert.ok(side && /max-height:/.test(side[1]) && !/bottom:/.test(side[1]), "top-right menus: height by content");
   // Karaoke in Buchstaben: das zerlegte Wort hat keine eigene Füllung – auch nicht in farbigen Zeilen und Duetten,
   // deren Regeln mehr wiegen. Sonst malten Wort und Buchstaben dieselbe Schrift zweimal (versetzte Doppelkopie)
   const fills = [...css.matchAll(/^([^{}@/][^{]*)\{([^}]*)\}/gm)]
@@ -286,9 +286,9 @@ function part8() {
     .filter((m) => /karaoke/.test(m[1]) && /\.m-w\b/.test(m[1]) && /background:/.test(m[2]) && !/\.m-ch\b/.test(m[1]));
   const spec = (sel) => { const t = sel.replace(/:not\(#[\w-]+\)/g, " #x "); return [(t.match(/#[\w-]+/g) || []).length, (t.match(/\.[\w-]+|\[[^\]]+\]|:(?!not)[\w-]+/g) || []).length]; };
   const off = fills.find((m) => /is-split/.test(m[1]) && /background:\s*none/.test(m[2]));
-  assert.ok(off, "Regel: zerlegtes Wort ohne eigene Füllung");
+  assert.ok(off, "rule: split word without its own fill");
   const [oi, oc] = spec(off[1]);
-  for (const m of fills) if (!/is-split/.test(m[1])) for (const sel of m[1].split(/,(?![^()]*\))/)) { const [i, c] = spec(sel); assert.ok(oi > i || (oi === i && oc > c), "Füllung wiegt mehr als die Regel für zerlegte Wörter: " + sel.trim()); }
+  for (const m of fills) if (!/is-split/.test(m[1])) for (const sel of m[1].split(/,(?![^()]*\))/)) { const [i, c] = spec(sel); assert.ok(oi > i || (oi === i && oc > c), "fill outweighs the rule for split words: " + sel.trim()); }
   // Hinweis nach Spotify-Updates: die Laufzeit des Balkens übersteht „weniger Bewegung“ (sonst wäre er sofort weg)
   assert.ok(/setProperty\("animation-duration", .*"important"\)/.test(read("src/updnote.js")));
   // Antwortkacheln der Spiele: weiße Schrift mit mindestens 4,5 : 1 – am Handy und am großen Bild dieselben Farben
@@ -296,16 +296,16 @@ function part8() {
   const phone = read("docs/live/index.html");
   for (let i = 0; i < 6; i++) {
     const a = new RegExp(`\\.tile\\.t${i} \\{ background: #([0-9a-f]{6});`).exec(phone), b = new RegExp(`\\.m-g-opt\\.is-t${i} \\{\\s*background: #([0-9a-f]{6});`).exec(css);
-    assert.ok(a && b, `Kachel ${i} gefunden`);
-    assert.strictEqual(a[1], b[1], `Kachel ${i}: Handy und großes Bild gleich`);
+    assert.ok(a && b, `tile ${i} found`);
+    assert.strictEqual(a[1], b[1], `tile ${i}: phone and big screen match`);
     const ratio = 1.05 / (lum(a[1]) + 0.05);
-    assert.ok(ratio >= 4.5, `Kachel ${i} (#${a[1]}): ${ratio.toFixed(2)} : 1`);
+    assert.ok(ratio >= 4.5, `tile ${i} (#${a[1]}): ${ratio.toFixed(2)} : 1`);
   }
   // Handy-Seite: Felder ab 16 px (iOS zoomt sonst hinein), Blitz höchstens alle 340 ms, „weniger Bewegung“ zählt
   assert.ok(/\.sheet \.name input \{[^}]*font-size: 16px/.test(phone) && /\.scan input \{[^}]*font-size: 16px/.test(phone));
   assert.ok(/!CALM_SYS && nowF - \(show\.flashAt \|\| -1e9\) >= 340/.test(phone));
   assert.ok(/\.sheet \{[^}]*visibility: hidden/.test(phone) && /body\.wish \.sheet \{[^}]*visibility: visible/.test(phone));
 
-  console.log("hardening: ok (Schema-Import, Einstellungen, Reparatur-CSS, Blitz-Merker, Overlay, Stream Deck, Lampen, DTLS, Werkzeuge, Oberfläche)");
+  console.log("hardening: ok (scheme import, settings, repair CSS, flash flags, overlay, Stream Deck, lights, DTLS, tools, UI)");
   process.exit(0);
 }

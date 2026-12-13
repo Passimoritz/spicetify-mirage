@@ -24,7 +24,7 @@ const { version, versions, OK, EARLY } = require("./fixtures/dogdribble.js");
   const c = clusterLyrics(list);
   assert.equal(c.members.length, 4);
   assert.deepEqual(c.outliers, [0]);
-  assert.equal(list[c.members[0]].lrcId, 20150209, "bester Rang in der Gruppe");
+  assert.equal(list[c.members[0]].lrcId, 20150209, "best rank in the group");
   assert.equal(c.off(0), EARLY - OK);
 }
 // 3. Gezeigt wird der Ausreißer → Wechsel zur Mehrheit (bester Rang in der Gruppe)
@@ -73,7 +73,7 @@ const { version, versions, OK, EARLY } = require("./fixtures/dogdribble.js");
   assert.equal(j.off, OK - EARLY);
   assert.equal(j.lyr.lines[0].t, OK);
   assert.equal(j.lyr.lines[0].words[1].t, OK + 300);
-  assert.equal(shown.lines[0].t, EARLY, "Quelle unberührt");
+  assert.equal(shown.lines[0].t, EARLY, "source untouched");
 }
 // 7. zu wenige Fassungen oder keine Mehrheit: nichts tun
 {

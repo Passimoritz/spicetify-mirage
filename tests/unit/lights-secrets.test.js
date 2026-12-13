@@ -47,8 +47,8 @@ const cfg = { hueIp: "192.168.1.20", hueUser: HUE, hueClientKey: KEY, haToken: T
     assert.strictEqual(s.available(), false);
     const disk = await s.seal(cfg), text = JSON.stringify(disk);
     assert.strictEqual(s.available(), true);
-    for (const k of SECRET) assert.ok(!(k in disk), `${k} darf nicht als Feld in der Datei stehen`);
-    for (const v of [HUE, KEY, TOKEN, NANO]) assert.ok(!text.includes(v), "Klartext in der Datei");
+    for (const k of SECRET) assert.ok(!(k in disk), `${k} must not appear as a field in the file`);
+    for (const v of [HUE, KEY, TOKEN, NANO]) assert.ok(!text.includes(v), "plain text in the file");
     assert.strictEqual(disk.hueIp, "192.168.1.20");
     assert.strictEqual(disk.lightBright, 80);
     assert.deepStrictEqual(Object.keys(disk.secrets).sort(), [...SECRET].sort());
@@ -85,8 +85,8 @@ const cfg = { hueIp: "192.168.1.20", hueUser: HUE, hueClientKey: KEY, haToken: T
     assert.deepStrictEqual(opened.cfg, { hueIp: "192.168.1.20", hueOn: true, hueUser: HUE, hueClientKey: KEY, haToken: TOKEN });
     assert.strictEqual(st.calls.decrypt, 3);
     const disk = await s.seal(opened.cfg);
-    assert.deepStrictEqual(disk, legacy, "Datei bleibt Byte für Byte, wie sie war");
-    assert.strictEqual(st.calls.encrypt, 0, "unveränderte Schlüssel werden nicht neu verschlüsselt");
+    assert.deepStrictEqual(disk, legacy, "file stays byte for byte as it was");
+    assert.strictEqual(st.calls.encrypt, 0, "unchanged keys are not re-encrypted");
     // ein neuer Wert wird verschlüsselt, die anderen bleiben
     const disk2 = await s.seal({ ...opened.cfg, haToken: "new-token-new-token-new-token" });
     assert.strictEqual(st.calls.encrypt, 1);
@@ -159,9 +159,9 @@ const cfg = { hueIp: "192.168.1.20", hueUser: HUE, hueClientKey: KEY, haToken: T
     const s = createSecrets(fakeStorage({ delay: 120 }), { wait: 30 });
     const t0 = Date.now();
     const opened = await s.open(disk);
-    assert.ok(Date.now() - t0 < 110, "open wartet nicht auf den langsamen Schlüsselbund");
-    for (const k of SECRET) assert.ok(!opened.cfg[k], `${k} ist noch nicht da`);
-    assert.ok(opened.late, "late angekündigt");
+    assert.ok(Date.now() - t0 < 110, "open does not wait for the slow keychain");
+    for (const k of SECRET) assert.ok(!opened.cfg[k], `${k} is not there yet`);
+    assert.ok(opened.late, "late announced");
     // in der Zwischenzeit gespeichert: nichts geht verloren
     assert.deepStrictEqual((await s.seal(opened.cfg)).secrets, disk.secrets);
     const vals = await opened.late;

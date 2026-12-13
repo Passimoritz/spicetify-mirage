@@ -18,23 +18,23 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
 
 /* ---- Daten: jede Handschrift nennt nur Rezepte, Schriften und Farbarten, die es gibt */
 {
-  assert.ok(HAND_NAMES.length >= 7 && HAND_NAMES.length <= 10, "etwa sechs bis acht Handschriften (plus Pop): " + HAND_NAMES.length);
-  assert.deepEqual(HANDS.pop, {}, "Pop ist der bisherige Stil");
+  assert.ok(HAND_NAMES.length >= 7 && HAND_NAMES.length <= 10, "about six to eight hands (plus pop): " + HAND_NAMES.length);
+  assert.deepEqual(HANDS.pop, {}, "pop is the previous style");
   for (const [name, H] of Object.entries(HANDS)) {
     if (name === "pop") continue;
     for (const [part, list] of Object.entries(H.pools)) {
-      assert.ok(["verse", "pre", "chorus", "hit", "drop", "bridge", "calm", "rap", "ballad", "shout"].includes(part), `${name}: Teil ${part}`);
+      assert.ok(["verse", "pre", "chorus", "hit", "drop", "bridge", "calm", "rap", "ballad", "shout"].includes(part), `${name}: part ${part}`);
       for (const t of list) {
-        assert.ok(RECIPES[t] && !RECIPES[t].only, `${name}.${part}: Rezept ${t}`);
-        assert.ok(!H.ban.includes(t), `${name}: ${t} steht im Vorrat und auf der Sperrliste`);
+        assert.ok(RECIPES[t] && !RECIPES[t].only, `${name}.${part}: recipe ${t}`);
+        assert.ok(!H.ban.includes(t), `${name}: ${t} is in the pool and on the ban list`);
       }
     }
-    for (const t of H.ban) assert.ok(RECIPES[t], `${name}: gesperrtes Rezept ${t}`);
-    for (const r of [...H.fonts, ...Object.values(H.part || {}), H.punch, H.held, H.keyFont].filter(Boolean)) assert.ok(PFONTS[r], `${name}: Schrift ${r}`);
-    for (const r of Object.values(H.part || {})) assert.ok(H.fonts.includes(r), `${name}: Schrift ${r} des Teils gehört zu den Schriften`);
-    if (H.accent) assert.ok(KINDS[H.accent.kind] && ["rhyme", "loud", "hook", "bar"].includes(H.accent.on), `${name}: Akzent`);
-    assert.ok(H.lead[0] > 0 && H.lead[0] <= 1 && H.lead[1] <= LEAD_MAX, `${name}: Landung innerhalb des Vorlaufs`);
-    for (const z of Object.values(H.size || {})) assert.ok(z >= 0.9 && z <= 1.1, `${name}: Größe ${z}`);
+    for (const t of H.ban) assert.ok(RECIPES[t], `${name}: banned recipe ${t}`);
+    for (const r of [...H.fonts, ...Object.values(H.part || {}), H.punch, H.held, H.keyFont].filter(Boolean)) assert.ok(PFONTS[r], `${name}: font ${r}`);
+    for (const r of Object.values(H.part || {})) assert.ok(H.fonts.includes(r), `${name}: part font ${r} belongs to the fonts`);
+    if (H.accent) assert.ok(KINDS[H.accent.kind] && ["rhyme", "loud", "hook", "bar"].includes(H.accent.on), `${name}: accent`);
+    assert.ok(H.lead[0] > 0 && H.lead[0] <= 1 && H.lead[1] <= LEAD_MAX, `${name}: landing within the lead`);
+    for (const z of Object.values(H.size || {})) assert.ok(z >= 0.9 && z <= 1.1, `${name}: size ${z}`);
   }
 }
 
@@ -47,13 +47,13 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
     pop: "pop", dancepop: "pop", kpop: "pop", ballad: "ballad", indiefolk: "ballad", reggaeton: "sway", afrobeat: "sway", salsa: "sway",
     schlager: "anthem", partyschlager: "anthem", eurodance: "anthem", classical: "", ambient: "", comedy: "",
   };
-  for (const [key, hand] of Object.entries(want)) assert.equal(handFor(info(key)), hand, `${key} → ${hand || "keine"}`);
+  for (const [key, hand] of Object.entries(want)) assert.equal(handFor(info(key)), hand, `${key} → ${hand || "none"}`);
   // jede Spielart aus genres.js ergibt eine bekannte Handschrift oder keine
   for (const keys of Object.values(FAMILIES)) for (const k of keys) assert.ok(["", ...HAND_NAMES].includes(handFor(info(k))), k);
   assert.equal(handFor(null), "");
-  assert.equal(handFor({ key: "pop", why: "", bpm: 0 }), "", "noch nichts erkannt");
-  assert.equal(handFor(info("trap", HAND_CONF - 0.05)), "", "unsicher erkannt: wie bisher");
-  assert.equal(handFor(info("trap", 0.8, { talk: "talk" })), "", "Gesprochenes");
+  assert.equal(handFor({ key: "pop", why: "", bpm: 0 }), "", "nothing detected yet");
+  assert.equal(handFor(info("trap", HAND_CONF - 0.05)), "", "uncertain detection: as before");
+  assert.equal(handFor(info("trap", 0.8, { talk: "talk" })), "", "spoken word");
   // von Hand je Künstler festgelegt zählt immer – auch gegen die Erkennung
   assert.equal(handFor({ key: "heavymetal", family: "metal", conf: 1, manual: true, auto: { key: "pop", family: "pop", conf: 0.9 } }), "metal");
   // ein fest gewählter Party-Stil sagt nichts über den Song: es zählt die Erkennung
@@ -65,7 +65,7 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
   assert.equal(songTone([], null, { v: -0.6 }), "dark");
   assert.equal(songTone([], null, { v: 0.5 }), "bright");
   assert.equal(songTone([], null, { v: 0 }), "");
-  assert.equal(songTone([], null), "", "ohne Liedtext und Analyse: keine");
+  assert.equal(songTone([], null), "", "without lyrics and analysis: none");
   const sad = ["tears and pain", "lonely broken heart", "cry in the dark", "sad and cold alone", "I hate goodbye"].map((text, i) => ({ t: i * 1000, text }));
   assert.equal(songTone(sad, null), "dark");
 }
@@ -83,8 +83,8 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
       assert.equal(d.hand.name, name);
       for (const [part, list] of Object.entries(HANDS[name].pools)) {
         const mine = list.filter((t) => allowed(t, level));
-        assert.deepEqual(d[part].slice(0, mine.length), mine, `${name}.${part}: Vorrat der Handschrift vorn`);
-        for (const t of d[part]) assert.ok(!d.ban.has(t), `${name}.${part}: ${t} gesperrt`);
+        assert.deepEqual(d[part].slice(0, mine.length), mine, `${name}.${part}: hand pool first`);
+        for (const t of d[part]) assert.ok(!d.ban.has(t), `${name}.${part}: ${t} banned`);
       }
       assert.deepEqual(d.fonts, HANDS[name].fonts);
       assert.ok(d.amp >= 0.6 && d.amp <= 1.35);
@@ -114,17 +114,17 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
     for (const seed of ["s1", "s2", "s3", "s4", "s5", "s6"]) {
       const base = songDeck(seed), deck = handDeck(base, name, "");
       const got = pickTreatments(feats, deck), got0 = pickTreatments(feats, base);
-      assert.deepEqual(got, pickTreatments(feats, handDeck(songDeck(seed), name, "")), "gleiche Saat, gleiche Wahl");
-      for (const t of got) assert.ok(!deck.ban.has(t), `${name}/${seed}: gesperrtes Rezept ${t} gewählt`);
+      assert.deepEqual(got, pickTreatments(feats, handDeck(songDeck(seed), name, "")), "same seed, same choice");
+      for (const t of got) assert.ok(!deck.ban.has(t), `${name}/${seed}: banned recipe ${t} chosen`);
       inPool += got.filter((t) => mine.has(t)).length;
       inPool0 += got0.filter((t) => mine.has(t)).length;
       all += got.length;
       // weiter Abwechslung: nie dreimal dasselbe hintereinander, mindestens sechs verschiedene
-      for (let k = 2; k < got.length; k++) assert.ok(!(got[k] === got[k - 1] && got[k] === got[k - 2]), `${name}/${seed}: dreimal ${got[k]}`);
-      assert.ok(new Set(got).size >= 6, `${name}/${seed}: nur ${new Set(got).size} Rezepte`);
+      for (let k = 2; k < got.length; k++) assert.ok(!(got[k] === got[k - 1] && got[k] === got[k - 2]), `${name}/${seed}: three times ${got[k]}`);
+      assert.ok(new Set(got).size >= 6, `${name}/${seed}: only ${new Set(got).size} recipes`);
     }
-    assert.ok(inPool / all >= 0.6, `${name}: nur ${Math.round((100 * inPool) / all)} % der Zeilen aus dem Vorrat der Handschrift`);
-    assert.ok(inPool > inPool0 * 1.3, `${name}: die Handschrift lenkt die Wahl kaum (${inPool} gegen ${inPool0} ohne)`);
+    assert.ok(inPool / all >= 0.6, `${name}: only ${Math.round((100 * inPool) / all)} % of lines from the hand pool`);
+    assert.ok(inPool > inPool0 * 1.3, `${name}: the hand barely steers the choice (${inPool} vs ${inPool0} without)`);
   }
 }
 
@@ -137,9 +137,9 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
       const a = planPlayful(s.lines, s.words, null, o);
       assert.equal(a.hand, "");
       assert.equal(strip(planPlayful(s.lines, s.words, null, { ...o, hand: "" })), strip(a));
-      assert.equal(strip(planPlayful(s.lines, s.words, null, { ...o, hand: "pop", mood: { v: -1 } })), strip(a), `${name}/${level}: Pop = bisher`);
+      assert.equal(strip(planPlayful(s.lines, s.words, null, { ...o, hand: "pop", mood: { v: -1 } })), strip(a), `${name}/${level}: pop = previous`);
       assert.equal(strip(planPlayful(s.lines, s.words, null, { ...o, hand: "nix" })), strip(a));
-      assert.ok(a.every((p) => !p.cls.some((c) => c.startsWith("is-p-h"))), "keine Klassen der Handschrift");
+      assert.ok(a.every((p) => !p.cls.some((c) => c.startsWith("is-p-h"))), "no hand classes");
     }
   }
 }
@@ -163,18 +163,18 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
           const H = HANDS[hand], ban = plan.deck.ban || new Set();
           const fonts = plan.map((p) => p.font || { line: "", word: "" });
           plan.forEach((p, i) => {
-            if (p.t) assert.ok(!ban.has(p.t), `${name}/${level}: gesperrtes Rezept ${p.t}`);
-            assert.ok(motionLoad(p) <= 24, `${name}/${level}: ${motionLoad(p)} bewegte Elemente`);
+            if (p.t) assert.ok(!ban.has(p.t), `${name}/${level}: banned recipe ${p.t}`);
+            assert.ok(motionLoad(p) <= 24, `${name}/${level}: ${motionLoad(p)} moving elements`);
             // Größe der Zeile bleibt im Rahmen (Handschrift × Wiederholung)
             const prz = Number(p.vars["--prz"] || 1);
             assert.ok(prz >= 0.8 && prz <= 1.2, `${name}: --prz ${prz}`);
             if (level === "subtle") {
               // „Dezent“: nur Größe, Stärke, Farbe
-              assert.ok(!p.cls.some((c) => c.startsWith("is-f-") || c === "is-p-htr" || c === "is-p-hsl" || c === "is-p-up"), `${name}: Dezent mit ${p.cls}`);
+              assert.ok(!p.cls.some((c) => c.startsWith("is-f-") || c === "is-p-htr" || c === "is-p-hsl" || c === "is-p-up"), `${name}: subtle with ${p.cls}`);
               assert.ok(!p.words.some((w) => w.cls.some((c) => c.startsWith("is-f-") || c === "is-p-ital")));
             }
             // Großbuchstaben nur für kurze Zeilen, dort nie mit der Höhen-Grenze für eine Reihe
-            if (p.cls.includes("is-p-up")) assert.ok([...s.lines[i].text].length <= 22 && (!p.cls.includes("is-p-len1") || [...s.lines[i].text].length * 1.18 * 0.92 <= 22), "Großbuchstaben: " + s.lines[i].text);
+            if (p.cls.includes("is-p-up")) assert.ok([...s.lines[i].text].length <= 22 && (!p.cls.includes("is-p-len1") || [...s.lines[i].text].length * 1.18 * 0.92 <= 22), "uppercase: " + s.lines[i].text);
             // die Längen-Klasse (Höhen-Grenze in Party) ist mit Handschrift nie großzügiger als ohne
             {
               const n = [...s.lines[i].text.trim()].length;
@@ -182,20 +182,20 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
               if (p.cls.includes("is-p-len2")) assert.ok(n <= 40);
             }
             // Schrift der Zeile: aus den Schriften der Handschrift; im Fenster aus fünf Zeilen höchstens zwei
-            if (hand !== "pop" && level !== "subtle" && fonts[i].line) assert.ok(H.fonts.includes(fonts[i].line), `${name}: Schrift ${fonts[i].line}`);
-            assert.ok(windowFonts(fonts, i) <= 2 + (hand !== "pop" && H.held ? 0 : 0), `${name}: zu viele Schriften im Fenster`);
+            if (hand !== "pop" && level !== "subtle" && fonts[i].line) assert.ok(H.fonts.includes(fonts[i].line), `${name}: font ${fonts[i].line}`);
+            assert.ok(windowFonts(fonts, i) <= 2 + (hand !== "pop" && H.held ? 0 : 0), `${name}: too many fonts in the window`);
             p.words.forEach((pw, k) => {
               const w = s.words[i][k];
               words++;
-              assert.ok(pw.lead <= LEAD_MAX, `${name} ${p.t}: Vorlauf ${pw.lead}`);
-              assert.equal(parseFloat(pw.vars["--pl"] || "0"), pw.lead, "Vorlauf = Landedauer");
+              assert.ok(pw.lead <= LEAD_MAX, `${name} ${p.t}: lead ${pw.lead}`);
+              assert.equal(parseFloat(pw.vars["--pl"] || "0"), pw.lead, "lead = landing duration");
               // Landung auf dem Einsatz (±40 ms): Auslösen (sungAt) + Überblendung
               let T = null;
               for (let pos = w.a - 400; pos <= w.a + 400 && T == null; pos++) if (sungAt({ a: w.a, lead: pw.lead }, pos)) T = pos;
-              assert.ok(Math.abs(T + pw.lead - w.a) <= 40, `${name} ${p.t} „${w.text}“: ${T + pw.lead - w.a} ms neben dem Einsatz`);
+              assert.ok(Math.abs(T + pw.lead - w.a) <= 40, `${name} ${p.t} "${w.text}": ${T + pw.lead - w.a} ms off the entry`);
               const z = Number(pw.vars["--pz"] || 1);
-              assert.ok(z >= 0.84 && z <= 1.3, `${name}: Wortgröße ${z}`);
-              for (const c of pw.cls) if (c.startsWith("is-k-")) assert.ok(KINDS[c.slice(5)], `${name}: Farbart ${c}`);
+              assert.ok(z >= 0.84 && z <= 1.3, `${name}: word size ${z}`);
+              for (const c of pw.cls) if (c.startsWith("is-k-")) assert.ok(KINDS[c.slice(5)], `${name}: color kind ${c}`);
             });
           });
           if (level === "playful" && tone === 0 && seed === "a") {
@@ -204,52 +204,52 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
             const share = diff / plan.length;
             const top = Object.entries(plan.reduce((m, p) => ((m[p.t] = (m[p.t] || 0) + 1), m), {})).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([t, c]) => t + "×" + c).join(" ");
             const fl = fonts.reduce((m, f) => (f.line ? ((m[f.line] = (m[f.line] || 0) + 1), m) : m), {});
-            stats.push(`${name.padEnd(8)} ${hand.padEnd(7)} ${Math.round(share * 100)} % anders · ${top} · Schriften ${JSON.stringify(fl)}`);
-            if (hand !== "pop") assert.ok(share >= 0.5, `${name}: nur ${Math.round(share * 100)} % der Zeilen unterscheiden sich vom Stil ohne Genre`);
+            stats.push(`${name.padEnd(8)} ${hand.padEnd(7)} ${Math.round(share * 100)} % different · ${top} · fonts ${JSON.stringify(fl)}`);
+            if (hand !== "pop") assert.ok(share >= 0.5, `${name}: only ${Math.round(share * 100)} % of lines differ from the style without genre`);
             else assert.equal(diff, 0);
           }
         }
       }
     }
   }
-  assert.ok(words > 20000, "zu wenige Wörter geprüft: " + words);
+  assert.ok(words > 20000, "too few words checked: " + words);
   if (process.env.VERBOSE) console.log(stats.join("\n"));
   // die Handschriften unterscheiden sich untereinander: derselbe Song, andere Handschrift → andere Rezepte
   const s = buildHand("pop1");
   const sig = (hand) => planPlayful(s.lines, s.words, null, { lexicon: LEX, neg: NEG, parts: s.parts, seed: "same", hand }).map((p) => p.t + ":" + (p.font?.line || "")).join(",");
   const sigs = HAND_NAMES.map(sig);
-  assert.equal(new Set(sigs).size, HAND_NAMES.length, "zwei Handschriften spielen denselben Song gleich");
+  assert.equal(new Set(sigs).size, HAND_NAMES.length, "two hands render the same song identically");
   // Besonderheiten: Rap färbt Binnenreime und setzt die Pointe in die zweite Schrift, Ballade/Soul setzen gehaltene
   // Wörter kursiv, Rock steht schräg, Metal gesperrt und schwer, Elektronisch/Metal kurze Refrain-Zeilen in Großbuchstaben
   const has = (name, test) => {
     const x = buildHand(name);
     return planPlayful(x.lines, x.words, null, { lexicon: LEX, neg: NEG, parts: x.parts, seed: name, hand: x.hand }).some(test);
   };
-  assert.ok(has("rap1", (p) => p.words.some((w) => w.cls.includes("is-k-party"))), "Rap: Reimwörter in der Akzentfarbe");
-  assert.ok(has("rap2", (p) => p.words.length && p.words[p.words.length - 1].cls.includes("is-f-shout") && !p.cls.includes("is-f-shout")), "Rap: Pointe in der zweiten Schrift");
-  assert.ok(has("ballad1", (p) => p.words.some((w) => w.cls.includes("is-p-ital") && w.cls.includes("is-f-serif"))), "Ballade: gehaltenes Wort kursiv");
-  assert.ok(has("rock1", (p) => p.cls.includes("is-p-hsl") && p.vars["--phs"] === "italic"), "Rock: schräg");
-  assert.ok(has("metal1", (p) => p.cls.includes("is-p-htr") && p.cls.includes("is-p-hw") && p.vars["--phw"] === "900"), "Metal: gesperrt und schwer");
-  assert.ok(has("metal1", (p) => p.cls.includes("is-p-up")) && has("grid2", (p) => p.cls.includes("is-p-up")), "kurze Refrain-Zeilen in Großbuchstaben");
-  assert.ok(has("anthem1", (p) => p.cls.includes("is-p-chorus") && Number(p.vars["--prz"]) > 1), "Hymne: Refrain größer");
+  assert.ok(has("rap1", (p) => p.words.some((w) => w.cls.includes("is-k-party"))), "rap: rhyme words in the accent color");
+  assert.ok(has("rap2", (p) => p.words.length && p.words[p.words.length - 1].cls.includes("is-f-shout") && !p.cls.includes("is-f-shout")), "rap: punchline in the second font");
+  assert.ok(has("ballad1", (p) => p.words.some((w) => w.cls.includes("is-p-ital") && w.cls.includes("is-f-serif"))), "ballad: held word in italics");
+  assert.ok(has("rock1", (p) => p.cls.includes("is-p-hsl") && p.vars["--phs"] === "italic"), "rock: slanted");
+  assert.ok(has("metal1", (p) => p.cls.includes("is-p-htr") && p.cls.includes("is-p-hw") && p.vars["--phw"] === "900"), "metal: letter-spaced and heavy");
+  assert.ok(has("metal1", (p) => p.cls.includes("is-p-up")) && has("grid2", (p) => p.cls.includes("is-p-up")), "short chorus lines in uppercase");
+  assert.ok(has("anthem1", (p) => p.cls.includes("is-p-chorus") && Number(p.vars["--prz"]) > 1), "anthem: chorus larger");
 }
 
 /* ---- Späte Handschrift: erst ab der nächsten Zeile bzw. dem nächsten Teil */
 {
   const V = "is-p-verse", C = "is-p-chorus";
   const sets = [V, V, V, V, C, C, C, C, V, V, V, V, V, V];
-  assert.equal(applyFrom(-2, -1, sets), 0, "noch keine Zeile im Bild: alles");
+  assert.equal(applyFrom(-2, -1, sets), 0, "no line on screen yet: everything");
   assert.equal(applyFrom(-1, -1, sets), 0);
-  assert.equal(applyFrom(-1, 0, sets), 4, "die vorbereitete erste Zeile bleibt; der Refrain beginnt in Reichweite: erst dort");
-  assert.equal(applyFrom(8, -1, sets), 9, "keine Grenze in Reichweite: nächste Zeile");
-  assert.equal(applyFrom(0, 1, sets), 4, "Teil-Grenze in Reichweite: erst dort");
+  assert.equal(applyFrom(-1, 0, sets), 4, "the prepared first line stays; chorus starts within reach: only there");
+  assert.equal(applyFrom(8, -1, sets), 9, "no boundary within reach: next line");
+  assert.equal(applyFrom(0, 1, sets), 4, "part boundary within reach: only there");
   assert.equal(applyFrom(2, 3, sets), 4);
-  assert.equal(applyFrom(4, -1, sets), 8, "Ende des Refrains in Reichweite: mit der nächsten Strophe");
+  assert.equal(applyFrom(4, -1, sets), 8, "end of chorus within reach: with the next verse");
   assert.equal(applyFrom(9, 10, sets), 11);
-  assert.equal(applyFrom(13, -1, sets), 14, "letzte Zeile aktiv: nichts mehr");
+  assert.equal(applyFrom(13, -1, sets), 14, "last line active: nothing more");
   for (let a = -2; a < sets.length; a++) for (const p of [-1, Math.min(a + 1, sets.length - 1)]) {
     const from = applyFrom(a, p, sets);
-    assert.ok(a < 0 && p < 0 ? from === 0 : from > Math.max(a, p), "die aktive und die vorbereitete Zeile werden nie neu gemalt");
+    assert.ok(a < 0 && p < 0 ? from === 0 : from > Math.max(a, p), "the active and the prepared line are never repainted");
   }
 
   // Malen mit „from“: Zeilen davor bleiben unangetastet (Klassen, Variablen, Vorlauf), ab dort steht der neue Plan
@@ -271,12 +271,12 @@ const { HAND_SONGS, buildHand } = require("./fixtures/hand-songs.js");
   assert.ok(from >= 7);
   paintPlayful(lineEls, late, wl, 5, from);
   const after = snap();
-  for (let i = 0; i < from; i++) assert.equal(after[i], before[i], `Zeile ${i} vor der Grenze wurde neu gemalt`);
+  for (let i = 0; i < from; i++) assert.equal(after[i], before[i], `line ${i} before the boundary was repainted`);
   const fresh = s.lines.map(mk), wl2 = s.words.map((ws) => ws.map((w) => ({ ...w, el: mk() })));
   paintPlayful(fresh, late, wl2, 0);
   const want = fresh.map((e, i) => JSON.stringify([[...e.set].sort(), [...e.vars].sort(), wl2[i].map((w) => [[...w.el.set].sort(), [...w.el.vars].sort(), w.lead])]));
-  for (let i = from; i < s.lines.length; i++) assert.equal(after[i], want[i], `Zeile ${i} ab der Grenze trägt nicht den neuen Plan`);
+  for (let i = from; i < s.lines.length; i++) assert.equal(after[i], want[i], `line ${i} from the boundary on does not carry the new plan`);
   assert.ok(after.slice(from).some((x) => x.includes("is-p-hd-metal")) && !after.slice(0, from).some((x) => x.includes("is-p-hd-metal")));
 }
 
-console.log(`lyrichand: ${HAND_NAMES.length} Handschriften, ${Object.keys(HAND_SONGS).length} Beispiel-Songs, ok`);
+console.log(`lyrichand: ${HAND_NAMES.length} hands, ${Object.keys(HAND_SONGS).length} sample songs, ok`);

@@ -125,8 +125,8 @@ for (const pal of [
 ]) {
   const v = voiceColors(pal);
   assert.equal(v.length, 3);
-  for (const c of v) assert.ok(contrast(c, [46, 42, 58]) >= 4.5, "lesbar: " + c);
-  assert.ok(gap(hue(v[0]), hue(v[1])) >= 75 || pal[0][0] === 128 || pal[0][0] === 20, "Stimme 1 und 2 unterscheidbar: " + v);
+  for (const c of v) assert.ok(contrast(c, [46, 42, 58]) >= 4.5, "readable: " + c);
+  assert.ok(gap(hue(v[0]), hue(v[1])) >= 75 || pal[0][0] === 128 || pal[0][0] === 20, "voice 1 and 2 distinguishable: " + v);
   assert.notDeepEqual(v[0], v[1]);
 }
 console.log("lyricvoices: ok");

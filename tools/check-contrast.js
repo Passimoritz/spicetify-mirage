@@ -59,11 +59,11 @@ async function main() {
   for (const { name, sc, light } of schemes) {
     const mode = light ? "light" : "dark";
     for (const p of SCHEME_PAIRS) {
-      note(`${mode} | Schema: ${p.fg} auf ${p.bg}`, p.kind, contrast(hexRgb(sc[p.fg]), hexRgb(sc[p.bg])), `Schema ${name}`);
+      note(`${mode} | scheme: ${p.fg} on ${p.bg}`, p.kind, contrast(hexRgb(sc[p.fg]), hexRgb(sc[p.bg])), `scheme ${name}`);
     }
     const pal = [sc.button, sc.notification, sc["button-active"]].map(hexRgb);
     for (const p of pairs) {
-      if (p.mode === mode) note(`${mode} | ${p.id}`, p.kind, worst(p, envOf(pal, sc, mode)), `Schema ${name} ohne Cover, Leitfarben ${pal.map(hex).join(" ")}`);
+      if (p.mode === mode) note(`${mode} | ${p.id}`, p.kind, worst(p, envOf(pal, sc, mode)), `scheme ${name} without cover, key colors ${pal.map(hex).join(" ")}`);
     }
   }
 
@@ -83,7 +83,7 @@ async function main() {
         if (l !== light) continue;
         const env = envOf(pal, sc, mode);
         for (const p of pairs) {
-          if (p.mode === mode) note(`${mode} | ${p.id}`, p.kind, worst(p, env), `Cover „${cover.name}“, Schema ${name}, Leitfarben ${pal.map(hex).join(" ")}`);
+          if (p.mode === mode) note(`${mode} | ${p.id}`, p.kind, worst(p, env), `cover "${cover.name}", scheme ${name}, key colors ${pal.map(hex).join(" ")}`);
         }
       }
     }
@@ -99,7 +99,7 @@ async function main() {
     const next = {};
     for (const [key, s] of failing) next[key] = { min: Number(s.min.toFixed(2)), need: s.need, fails: s.fails, note: known[key]?.note || "" };
     fs.writeFileSync(KNOWN_FILE, JSON.stringify(next, null, 2) + "\n");
-    console.log(`known.json neu geschrieben: ${failing.length} Einträge`);
+    console.log(`known.json rewritten: ${failing.length} entries`);
     return;
   }
   // bekannt = steht in known.json UND ist nicht schlechter geworden – weder der schlechteste Wert noch die Zahl
@@ -110,46 +110,46 @@ async function main() {
   // behoben, aber noch in der Liste: melden, damit die Liste nicht veraltet
   const stale = Object.keys(known).filter((k) => !failing.some(([f]) => f === k));
 
-  console.log("Mirage · Lesbarkeit bei jedem Cover");
-  console.log(`  ${list.length} Cover (${colored} Farbauszüge, ${gray} fast farblose → Schemafarben), ${schemes.length} Schemata`);
-  console.log(`  ${stats.size} Farbpaare aus user.css und den Schemata, ${[...stats.values()].reduce((n, s) => n + s.n, 0)} Messungen`);
-  console.log(`  Mindestkontrast: 4.5 : 1 Schrift, 3 : 1 große Schrift und Symbole\n`);
+  console.log("Mirage · readability on every cover");
+  console.log(`  ${list.length} covers (${colored} color extractions, ${gray} near-colorless → scheme colors), ${schemes.length} schemes`);
+  console.log(`  ${stats.size} color pairs from user.css and the schemes, ${[...stats.values()].reduce((n, s) => n + s.n, 0)} measurements`);
+  console.log(`  minimum contrast: 4.5 : 1 text, 3 : 1 large text and icons\n`);
   const show = ([key, s]) => {
-    console.log(`  ${fmt(s.min)}  (nötig ${s.need}, ${s.kind})  ${s.fails} von ${s.n} Fällen zu schwach`);
+    console.log(`  ${fmt(s.min)}  (needs ${s.need}, ${s.kind})  ${s.fails} of ${s.n} cases too weak`);
     console.log(`      ${key}`);
-    console.log(`      schlechtester Fall: ${s.where}`);
-    if (known[key]?.note) console.log(`      bekannt: ${known[key].note}`);
+    console.log(`      worst case: ${s.where}`);
+    if (known[key]?.note) console.log(`      known: ${known[key].note}`);
   };
   if (args.has("--all")) {
-    console.log("Alle Paare (schlechtester Kontrast):");
+    console.log("All pairs (worst contrast):");
     for (const [key, s] of [...stats].sort((x, y) => x[1].min - y[1].min)) console.log(`  ${fmt(s.min).padStart(10)}  ${s.fails ? "✗" : "✓"} ${key}`);
     console.log("");
   }
   if (old.length) {
-    console.log(`Bekannte Schwächen (${old.length}, in tests/contrast/known.json, lassen den Lauf nicht scheitern; --known zeigt Einzelheiten):`);
+    console.log(`Known weaknesses (${old.length}, in tests/contrast/known.json, do not fail the run; --known shows details):`);
     // kurz halten: eine Zeile je Paar, die Begründung steht in known.json
     if (args.has("--known")) old.forEach(show);
-    else for (const [key, s] of old) console.log(`  ${fmt(s.min).padStart(9)} statt ${s.need}  ${key.length > 118 ? key.slice(0, 117) + "…" : key}`);
+    else for (const [key, s] of old) console.log(`  ${fmt(s.min).padStart(9)} instead of ${s.need}  ${key.length > 118 ? key.slice(0, 117) + "…" : key}`);
     console.log("");
   }
   if (stale.length) {
-    console.log(`Nicht mehr zu schwach – bitte aus tests/contrast/known.json streichen (${stale.length}):`);
+    console.log(`No longer too weak – please remove from tests/contrast/known.json (${stale.length}):`);
     stale.forEach((k) => console.log("  " + k));
     console.log("");
   }
-  console.log("Lesbarkeits-Wächter (readability.js):");
-  console.log(`  ${guard.n} Hintergründe, schlechtester Kontrast der gewählten Ersatzfarbe: ${fmt(guard.min)} (nötig ${guard.need}) – ${guard.where}`);
+  console.log("Readability guard (readability.js):");
+  console.log(`  ${guard.n} backgrounds, worst contrast of the chosen fallback color: ${fmt(guard.min)} (needs ${guard.need}) – ${guard.where}`);
   console.log("");
   const guardBad = guard.min < guard.need;
   if (fresh.length || guardBad) {
     if (fresh.length) {
-      console.log(`✗ ${fresh.length} Farbpaare sind zu schwach:`);
+      console.log(`✗ ${fresh.length} color pairs are too weak:`);
       fresh.forEach(show);
     }
-    if (guardBad) console.log("✗ Der Lesbarkeits-Wächter wählt eine unlesbare Ersatzfarbe.");
+    if (guardBad) console.log("✗ The readability guard picks an unreadable fallback color.");
     process.exit(1);
   }
-  console.log(`✓ Alle ${stats.size - old.length} übrigen Farbpaare sind bei jedem Cover lesbar.`);
+  console.log(`✓ All ${stats.size - old.length} remaining color pairs are readable on every cover.`);
 }
 
 // Der Wächter greift nur, wenn Schrift unter 3 : 1 liegt, und setzt dann helle oder dunkle Schrift.
@@ -158,7 +158,7 @@ function guardCheck(theme, schemes, list) {
   const need = 3;
   const res = { n: 0, min: Infinity, where: "", need };
   const inkFor = theme.readability.inkFor;
-  if (typeof inkFor !== "function") return { ...res, min: 0, where: "readability.js exportiert inkFor nicht" };
+  if (typeof inkFor !== "function") return { ...res, min: 0, where: "readability.js does not export inkFor" };
   const bgs = [];
   for (let v = 0; v <= 255; v++) bgs.push([v, v, v]);
   for (const c of list.slice(0, 1200)) bgs.push([c.px[0], c.px[1], c.px[2]]);
@@ -172,7 +172,7 @@ function guardCheck(theme, schemes, list) {
       res.n++;
       if (r < res.min) {
         res.min = r;
-        res.where = `Hintergrund ${hex(bg)} (Leuchtdichte ${lum(bg).toFixed(2)}), Schema ${name}, Schrift ${hex(ink)}`;
+        res.where = `background ${hex(bg)} (luminance ${lum(bg).toFixed(2)}), scheme ${name}, text ${hex(ink)}`;
       }
     }
   }

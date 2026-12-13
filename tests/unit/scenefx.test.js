@@ -168,8 +168,8 @@ for (const f of SCENE_FAMS) {
         const t = 10 + (i / 40) * (c0.dur + 0.5);
         ctx.reset();
         sfx.draw(ctx, base(t, { quality, noFlash: false, flash: true, cues: [{ ...c0 }] }), {}, {});
-        for (const x of ctx.L) assert.ok(Number.isFinite(x), `${f}: NaN im Bild`);
-        assert.strictEqual(ctx.globalCompositeOperation, "lighter", `${f}: Mischmodus nicht zurückgesetzt`);
+        for (const x of ctx.L) assert.ok(Number.isFinite(x), `${f}: NaN in the frame`);
+        assert.strictEqual(ctx.globalCompositeOperation, "lighter", `${f}: blend mode not reset`);
       }
     }
   }
@@ -190,10 +190,10 @@ for (const f of SCENE_FAMS) {
     sfx.draw(ctx, base(t, { cues }), {}, {});
   }, secs);
   if (r.worst > worst) [worst, worstF] = [r.worst, f];
-  if (r.worst > 3) bad.push(`${f} ${r.worst}×/s bei ${r.where.map(Math.round)}`);
+  if (r.worst > 3) bad.push(`${f} ${r.worst}×/s at ${r.where.map(Math.round)}`);
 }
 
-assert.ok(!bad.length, `Keine Blitze: zu viele Wechsel pro Sekunde:\n${bad.join("\n")}`);
+assert.ok(!bad.length, `no flashes: too many changes per second:\n${bad.join("\n")}`);
 
 /* ---- mit Blitzen: das Wetterleuchten geht durch die Schranke (nie mehr als 3 Aufhellungen je Sekunde) */
 {
@@ -210,8 +210,8 @@ assert.ok(!bad.length, `Keine Blitze: zu viele Wechsel pro Sekunde:\n${bad.join(
     if (log.some((x) => x.full && /^rgba\(200,215,255/.test(x.fill))) flashes.push(t);
   }
   const onsets = flashes.filter((t, i) => i === 0 || t - flashes[i - 1] > 1.5 / 60);
-  assert.ok(onsets.length > 2, "mit Blitzen leuchtet das Gewitter auch");
-  for (let i = 0; i < onsets.length; i++) assert.ok(onsets.filter((x) => x >= onsets[i] && x < onsets[i] + 1).length <= 3, "mehr als 3 Blitze in einer Sekunde");
+  assert.ok(onsets.length > 2, "with flashes the storm does light up");
+  for (let i = 0; i < onsets.length; i++) assert.ok(onsets.filter((x) => x >= onsets[i] && x < onsets[i] + 1).length <= 3, "more than 3 flashes in one second");
 }
 
-console.log(`scenefx: ok (${SCENE_FAMS.length} neue Bilder, Keine Blitze: höchstens ${worst} Wechsel/s bei ${worstF})`);
+console.log(`scenefx: ok (${SCENE_FAMS.length} new looks, no flashes: at most ${worst} changes/s at ${worstF})`);

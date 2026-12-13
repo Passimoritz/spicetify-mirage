@@ -11,7 +11,7 @@ for (const [k, l] of Object.entries(want)) assert.equal(G.langFor(k), l, `${k} �
 // jede Lichtsprache hat mindestens einen echten Genre-Schlüssel
 const keys = new Set(Object.values(FAMILIES).flat());
 assert.ok(keys.size > 100);
-for (const l of G.LANGS) assert.ok([...Object.entries(want)].some(([k, v]) => v === l && keys.has(k)), "Schlüssel für " + l);
+for (const l of G.LANGS) assert.ok([...Object.entries(want)].some(([k, v]) => v === l && keys.has(k)), "key for " + l);
 
 // ---- Lichtermeer: Farbe des Teils, hell wie ein Display
 assert.deepEqual(G.seaColor([[200, 0, 100], [0, 50, 100], [10, 10, 10]], 0), [235, 0, 118]);
@@ -51,51 +51,51 @@ assert.equal(box().dataset.lang, "phonk");
 assert.ok(box().classList.contains("is-on"));
 gl.frame(px({ phase: 0.55 }), pal, 0.016, on);
 const s0 = Number(kid("stab").style.opacity);
-assert.ok(s0 > 0.4 && flashes === 1, "Stoß auf dem Offbeat " + s0);
+assert.ok(s0 > 0.4 && flashes === 1, "stab on the offbeat " + s0);
 for (let k = 0; k < 20; k++) gl.frame(px({ phase: 0.6 + k * 0.01 }), pal, 0.016, on);
-assert.ok(Number(kid("stab").style.opacity) < 0.05, "Stoß klingt ab");
-assert.ok(Number(kid("haze").style.opacity) > 0.3 && Number(kid("grain").style.opacity) > 0, "Dunst und Korn");
+assert.ok(Number(kid("stab").style.opacity) < 0.05, "stab decays");
+assert.ok(Number(kid("haze").style.opacity) > 0.3 && Number(kid("grain").style.opacity) > 0, "haze and grain");
 // ohne Blitze: nur ein schwacher Schimmer, kein Budget
 flashes = 0;
 gl.frame(px({ phase: 0.3 }), pal, 0.016, { ...on, flash: false });
 gl.frame(px({ phase: 0.6 }), pal, 0.016, { ...on, flash: false });
-assert.ok(flashes === 0 && Number(kid("stab").style.opacity) <= 0.14, "Keine Blitze: kein Stoß");
+assert.ok(flashes === 0 && Number(kid("stab").style.opacity) <= 0.14, "No flashes: no stab");
 
 // Techno: Treffer nur auf der Kick, mit Budget; ohne Freigabe nur ein Heben; im Aufbau ziehen die Köpfe zusammen
 const t1 = px({ key: "techno", kickHit: true });
 gl.frame(t1, pal, 0.016, on);
-assert.ok(Number(kid("hit").style.opacity) >= 0.4, "weißer Treffer");
+assert.ok(Number(kid("hit").style.opacity) >= 0.4, "white hit");
 allow = false;
 for (let k = 0; k < 10; k++) gl.frame(px({ key: "techno" }), pal, 0.016, on);
 gl.frame(px({ key: "techno", kickHit: true }), pal, 0.016, on);
 const lift = Number(kid("hit").style.opacity);
-assert.ok(lift > 0.1 && lift < 0.2, "ohne Freigabe nur ein kurzes Heben " + lift);
+assert.ok(lift > 0.1 && lift < 0.2, "without a grant only a short lift " + lift);
 allow = true;
 const b = px({ key: "techno", build: 0.8, conv: 0 });
 gl.frame(b, pal, 0.016, on);
-assert.ok(b.conv >= 0.7, "Aufbau: Köpfe zur Mitte");
+assert.ok(b.conv >= 0.7, "build-up: heads to the center");
 
 // Afro: Welle folgt dem Bass
 gl.frame(px({ key: "amapiano", bass: 0 }), pal, 0.016, on);
 const w0 = Number(kid("wave").style.opacity);
 gl.frame(px({ key: "amapiano", bass: 0.9 }), pal, 0.016, on);
-assert.ok(Number(kid("wave").style.opacity) > w0 + 0.4, "Bass hebt die Welle");
+assert.ok(Number(kid("wave").style.opacity) > w0 + 0.4, "bass lifts the wave");
 
 // Hyperpop: RGB-Versatz beim Drop, kurz; ohne Blitze nie
 gl.frame(px({ key: "hyperpop", dropHit: true }), pal, 0.016, { ...on, now: 1000 });
 assert.ok(root.classList.contains("is-glx-rgb"));
 gl.frame(px({ key: "hyperpop" }), pal, 0.016, { ...on, now: 1230 });
-assert.ok(!root.classList.contains("is-glx-rgb"), "nach 220 ms vorbei");
+assert.ok(!root.classList.contains("is-glx-rgb"), "over after 220 ms");
 gl.frame(px({ key: "hyperpop", dropHit: true }), pal, 0.016, { ...on, flash: false, now: 2000 });
-assert.ok(!root.classList.contains("is-glx-rgb"), "Keine Blitze: kein Versatz");
+assert.ok(!root.classList.contains("is-glx-rgb"), "No flashes: no offset");
 
 // K-Pop: Lichtermeer im Refrain, Farbe des Teils
 const k1 = px({ key: "kpop", kind: "chorus", energy: 0.75, scene: 1 });
 gl.frame(k1, pal, 0.016, on);
-assert.ok(k1.sea > 0.9 && k1.seaCol[2] === 235, "Lichtermeer in Farbe B " + JSON.stringify(k1.seaCol));
+assert.ok(k1.sea > 0.9 && k1.seaCol[2] === 235, "sea of lights in color B " + JSON.stringify(k1.seaCol));
 const k2 = px({ key: "kpop", kind: "verse", energy: 0.3 });
 gl.frame(k2, pal, 0.016, on);
-assert.equal(k2.sea, 0, "leise Strophe: kein Meer");
+assert.equal(k2.sea, 0, "quiet verse: no sea");
 
 // Lo-Fi: halbe Geschwindigkeit, keine Stroboskope, keine Laser
 let lp = px({ key: "lofi", spin: 0, mt: 0 });
@@ -107,8 +107,8 @@ for (let k = 1; k <= 60; k++) {
   out = px({ key: "lofi", spin, mt });
   gl.frame(out, pal, 0.016, on);
 }
-assert.ok(Math.abs(out.spin - spin / 2) < 0.02 && Math.abs(out.mt - mt / 2) < 0.02, "halbes Tempo " + out.spin + " " + out.mt);
-assert.ok(out.level <= 3 && !out.flashGo && out.flash === 0 && out.lasers === 0, "keine Stroboskope, keine Laser");
+assert.ok(Math.abs(out.spin - spin / 2) < 0.02 && Math.abs(out.mt - mt / 2) < 0.02, "half tempo " + out.spin + " " + out.mt);
+assert.ok(out.level <= 3 && !out.flashGo && out.flash === 0 && out.lasers === 0, "no strobes, no lasers");
 
 // aus: ohne Bühneneffekte, bei Gesprochenem, fremde Genres
 gl.frame(px({ key: "phonk" }), pal, 0.016, { ...on, on: false });
@@ -117,4 +117,4 @@ gl.frame(px({ key: "pop" }), pal, 0.016, on);
 assert.equal(gl.lang, "");
 gl.frame(px({ key: "phonk", fx: false }), pal, 0.016, on);
 assert.equal(gl.lang, "");
-console.log("genrelight: Zuordnung, Lichtermeer, Phonk/Techno/Afro/Hyperpop/K-Pop/Lo-Fi je Bild, Budget und Schalter ok");
+console.log("genrelight: mapping, sea of lights, Phonk/Techno/Afro/Hyperpop/K-Pop/Lo-Fi per look, budget and switches ok");

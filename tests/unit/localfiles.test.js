@@ -95,7 +95,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
   assert.equal(isFresh({ m: {}, at0: 0 }, KEEP_MATCH + 1), false);
   assert.equal(isFresh({ m: null, none: true, at0: 0 }, KEEP_NONE - 1), true);
   assert.equal(isFresh({ m: null, none: true, at0: 0 }, KEEP_NONE + 1), false);
-  assert.equal(isFresh({ off: true, at0: 0 }, 1e15), true, "„keine Zuordnung gewünscht“ läuft nie ab");
+  assert.equal(isFresh({ off: true, at0: 0 }, 1e15), true, "\"no match wanted\" never expires");
   assert.equal(isFresh(null, 0), false);
   assert.deepEqual(surplus(["a", "b", "c", "d"], 2), ["a", "b"]);
   assert.deepEqual(surplus(["a"], 2), []);
@@ -109,7 +109,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     // abgelaufen: wird trotzdem geliefert, aber als alt
     clock.t += KEEP_MATCH + DAY;
     assert.equal((await st.get("a")).fresh, false);
-    assert.ok((await st.get("a")).v.m, "alte Zuordnung bleibt lesbar");
+    assert.ok((await st.get("a")).v.m, "old match stays readable");
     await tick();
     // Vorschaubild getrennt
     await st.putThumb("a", "data:x");
@@ -123,7 +123,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     await st.prune();
     await tick();
     assert.deepEqual([...idb.stores.files.rows.keys()].sort(), ["c", "d", "e"]);
-    assert.equal(await st.thumb("a"), "", "Vorschaubild geht mit dem Eintrag");
+    assert.equal(await st.thumb("a"), "", "thumbnail goes with the entry");
     // Zugriff rückt nach vorn (höchstens einmal am Tag geschrieben)
     clock.t += 2 * DAY;
     await st.get("c");
@@ -132,7 +132,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     await st.put("f", { m: null, none: true, at0: clock.t });
     await st.prune();
     await tick();
-    assert.deepEqual([...idb.stores.files.rows.keys()].sort(), ["c", "e", "f"], "c wurde gerade gebraucht und bleibt");
+    assert.deepEqual([...idb.stores.files.rows.keys()].sort(), ["c", "e", "f"], "c was just used and stays");
     assert.deepEqual((await st.all()).map((x) => x.uri).sort(), ["c", "e", "f"]);
     // anderes Format (spätere oder frühere Fassung): gilt als nicht vorhanden und wird entfernt
     idb.stores.files.rows.set("alt", { k: "alt", f: FORMAT + 1, v: { m: { cover: "x" } }, at: clock.t });
@@ -144,7 +144,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     await tick();
     assert.equal(idb.stores.files.rows.size, 0);
     assert.equal(idb.stores.thumbs.rows.size, 0);
-    assert.equal(idb.opens, 1, "die Datenbank wird einmal geöffnet");
+    assert.equal(idb.opens, 1, "the database is opened once");
   }
   // Speicher voll: aufräumen und noch einmal versuchen
   {
@@ -155,7 +155,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
   }
   // ohne IndexedDB: nichts wirft, nichts wird behalten
   {
-    const st = createLocalStore({ open: () => { throw new Error("gesperrt"); } });
+    const st = createLocalStore({ open: () => { throw new Error("blocked"); } });
     assert.equal(await st.get("a"), null);
     assert.equal(await st.put("a", { m: null }), false);
     assert.deepEqual(await st.all(), []);
@@ -166,7 +166,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     const idb = fakeIdb();
     await createLocalStore(idb).put("a", { m: null, none: true, at0: 1 });
     const st2 = createLocalStore(idb);
-    assert.ok((await st2.get("a")).v, "Einträge überleben das erneute Öffnen");
+    assert.ok((await st2.get("a")).v, "entries survive reopening");
   }
 
   /* ---------------- Ablauf */
@@ -176,26 +176,26 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     const st = await s.flow.prepare(ITEM);
     assert.equal(st.state, "matched");
     assert.equal(st.rec.m.src, "spotify");
-    assert.equal(st.rec.m.twin, "spotify:track:tw1", "gleiche Länge und gleiches Album schlägt den Sampler");
+    assert.equal(st.rec.m.twin, "spotify:track:tw1", "same length and same album beats the compilation");
     assert.equal(st.rec.m.cover, "https://i.scdn.co/image/abc");
     assert.equal(st.rec.m.artistUri, "spotify:artist:k1");
-    assert.deepEqual(s.calls, ["spotify:Die Kometen Regen"], "nur Titel und Künstler gehen raus, nur an Spotify");
+    assert.deepEqual(s.calls, ["spotify:Die Kometen Regen"], "only title and artist go out, only to Spotify");
     assert.deepEqual(await s.flow.twin(URI), { uri: "spotify:track:tw1", tight: true });
     assert.equal(s.flow.twinNow(URI), "spotify:track:tw1");
     assert.ok(s.emitted.includes(URI));
     await tick();
-    assert.deepEqual(s.thumbs, ["https://i.scdn.co/image/abc"], "Vorschaubild fürs nächste Mal");
+    assert.deepEqual(s.thumbs, ["https://i.scdn.co/image/abc"], "thumbnail for next time");
     assert.equal(await s.store.thumb(URI), "data:image/jpeg;base64,THUMB");
     assert.equal((await s.store.get(URI)).v.m.twin, "spotify:track:tw1");
     // Genre und Hörprobe erst, wenn jemand sie braucht (Party) – dann einmal, danach aus dem Gedächtnis
     const x = await s.flow.extras(URI);
     assert.equal(x.it.genre, "Rock");
-    assert.equal(st.rec.m.genre, "Rock", "Genre wandert in die Zuordnung");
+    assert.equal(st.rec.m.genre, "Rock", "genre goes into the match");
     const n = s.calls.length;
     await s.flow.extras(URI);
-    assert.equal(s.calls.length, n, "zweite Frage ohne Anfrage");
+    assert.equal(s.calls.length, n, "second lookup without a request");
     // zweites Abspielen (neue Sitzung, gleiches Gedächtnis): sofort da, keine Anfrage
-    const again = setup({ idb: s.idb, spotify: () => { throw new Error("darf nicht gefragt werden"); } });
+    const again = setup({ idb: s.idb, spotify: () => { throw new Error("must not be queried"); } });
     const st2 = await again.flow.prepare(ITEM);
     assert.equal(st2.state, "matched");
     assert.equal(st2.thumb, "data:image/jpeg;base64,THUMB");
@@ -220,7 +220,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     assert.equal(st.rec.m.year, "1999");
     assert.equal(st.rec.x.dz.bpm, 128);
     assert.deepEqual(st.rec.x.dz.genres, ["Rock", "Pop"]);
-    assert.equal(s.calls[0], "spotify:Die Kometen Regen", "Spotify zuerst");
+    assert.equal(s.calls[0], "spotify:Die Kometen Regen", "Spotify first");
     assert.deepEqual(s.calls.slice(1, 3).sort(), ["deezer:Regen|Die Kometen", "itunes:Regen|Die Kometen"]);
     assert.equal(await s.flow.twin(URI), null);
     // extras liefert dasselbe ohne neue Anfrage
@@ -258,7 +258,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     assert.equal(await s.flow.twin(URI), null);
     const again = setup({ idb: s.idb, clock: s.clock });
     assert.equal((await again.flow.prepare(ITEM)).state, "none");
-    assert.deepEqual(again.calls, [], "eine Woche lang keine neue Suche");
+    assert.deepEqual(again.calls, [], "no new search for a week");
     s.clock.t += KEEP_NONE + DAY;
     const later = setup({ idb: s.idb, clock: s.clock, spotify: () => [SP_HIT] });
     assert.equal((await later.flow.prepare(ITEM)).state, "matched");
@@ -272,7 +272,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     assert.equal(await s.store.get(URI), null);
     assert.equal(await s.flow.twin(URI), null);
     const again = setup({ idb: s.idb, spotify: () => [SP_HIT] });
-    assert.equal((await again.flow.prepare(ITEM)).state, "matched", "beim nächsten Mal wird wieder gesucht");
+    assert.equal((await again.flow.prepare(ITEM)).state, "matched", "next time it searches again");
     // Quellen, die werfen, zählen wie „keine Antwort“
     const bad = setup({ spotify: () => { throw new Error("x"); }, itunes: () => Promise.reject(new Error("y")), deezer: () => null });
     assert.equal((await bad.flow.prepare(ITEM)).state, "offline");
@@ -287,7 +287,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     const st = await off.flow.prepare(ITEM);
     assert.equal(st.state, "matched");
     assert.equal(st.rec.m.twin, "spotify:track:tw1");
-    assert.ok(off.calls.length >= 1, "abgelaufen: es wurde nachgefragt");
+    assert.ok(off.calls.length >= 1, "expired: it was looked up again");
     // abgelaufen und wieder online: aufgefrischt, die Zuordnung bleibt
     const on = setup({ idb: s.idb, clock: s.clock, spotify: () => [SP_HIT] });
     assert.equal((await on.flow.prepare(ITEM)).fresh, true);
@@ -300,9 +300,9 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     assert.equal(await s.flow.extras(URI), null);
     assert.equal(await s.flow.twin(URI), null);
     await tick();
-    assert.deepEqual(s.calls, [], "Schalter aus: nichts geht raus");
+    assert.deepEqual(s.calls, [], "switch off: nothing goes out");
     assert.deepEqual(s.thumbs, []);
-    assert.equal(await s.store.get(URI), null, "und nichts wird als „nicht gefunden“ gemerkt");
+    assert.equal(await s.store.get(URI), null, "and nothing is stored as \"not found\"");
     // was schon im Gedächtnis liegt, bleibt nutzbar – weiterhin ohne Anfrage
     const on = setup({ idb: s.idb, spotify: () => [SP_HIT] });
     await on.flow.prepare(ITEM);
@@ -327,16 +327,16 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     await s.flow.prepare(ITEM);
     assert.equal(s.flow.twinNow(URI), "spotify:track:tw1");
     let st = await s.flow.reject(URI);
-    assert.equal(st.rec.m.twin, "spotify:track:tw2", "zweiter Kandidat");
+    assert.equal(st.rec.m.twin, "spotify:track:tw2", "second candidate");
     assert.deepEqual(st.rec.rej, ["spotify:tw1"]);
     st = await s.flow.reject(URI);
-    assert.equal(st.rec.m.src, "itunes", "kein Spotify-Kandidat mehr: iTunes");
+    assert.equal(st.rec.m.src, "itunes", "no Spotify candidate left: iTunes");
     st = await s.flow.reject(URI);
     assert.equal(st.state, "none");
     assert.equal(st.rec.m, null);
     assert.ok(["spotify:tw1", "spotify:tw2", "itunes:77"].every((k) => st.rec.rej.includes(k)));
     await tick();
-    assert.equal(await s.store.thumb(URI), "", "Vorschaubild des abgelehnten Treffers ist weg");
+    assert.equal(await s.store.thumb(URI), "", "thumbnail of the rejected match is gone");
     // neue Sitzung: die Ablehnungen gelten weiter
     s.clock.t += KEEP_NONE + DAY;
     const again = setup({ idb: s.idb, clock: s.clock, spotify: () => [SP_HIT, SP_OTHER], itunes: () => [IT_HIT] });
@@ -367,7 +367,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     const s = setup({});
     await s.flow.prepare(ITEM);
     s.flow.noteTempo(URI, { bpm: 120, bpmSrc: "guess" });
-    assert.equal(s.flow.kept(URI), null, "ein Richtwert wird nicht gemerkt");
+    assert.equal(s.flow.kept(URI), null, "an estimate is not stored");
     s.flow.noteTempo(URI, { bpm: 126, bpmSrc: "preview", loud: -7, sound: { loud: -9, density: 4, bpm: 126, conf: 0.6 }, feat: null });
     assert.equal(s.flow.kept(URI).bpm, 126);
     await tick();
@@ -385,7 +385,7 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     const t0 = Date.now();
     const st = await flow.prepare(ITEM);
     assert.equal(st.state, "local");
-    assert.ok(Date.now() - t0 < 1500, "wartet höchstens kurz auf das Gedächtnis");
+    assert.ok(Date.now() - t0 < 1500, "waits only briefly for the store");
   }
   // 10) kein Titel, keine lokale Datei, doppelte Aufrufe
   {
@@ -393,10 +393,10 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     assert.equal(await s.flow.prepare({ uri: "spotify:track:abc" }), null);
     assert.equal(await s.flow.prepare(null), null);
     assert.equal((await s.flow.prepare({ uri: "spotify:local::::0" })).state, "none");
-    assert.deepEqual(s.calls, [], "ohne Titel wird nicht gesucht");
+    assert.deepEqual(s.calls, [], "no search without a title");
     const [a, b] = await Promise.all([s.flow.prepare(ITEM), s.flow.prepare(ITEM)]);
     assert.strictEqual(a, b);
-    assert.equal(s.calls.length, 1, "gleichzeitig gefragt: eine Suche");
+    assert.equal(s.calls.length, 1, "asked concurrently: one search");
     // „Zuordnungen löschen“
     await tick();
     await s.flow.clearAll();
@@ -419,18 +419,18 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
   const src = fs.readFileSync(path.join(__dirname, "..", "..", "src", "localfiles.js"), "utf8");
   const code = src.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
   const hosts = new Set([...code.matchAll(/https:\/\/([a-z0-9.-]+)\//g)].map((m) => m[1]));
-  assert.deepEqual([...hosts].sort(), ["api.deezer.com", "api.spotify.com", "itunes.apple.com"], "nur diese drei Dienste werden gefragt");
+  assert.deepEqual([...hosts].sort(), ["api.deezer.com", "api.spotify.com", "itunes.apple.com"], "only these three services are queried");
   for (const f of ["localflow.js", "localid.js", "localstore.js", "localcover.js", "localhints.js", "taptempo.js"]) {
-    assert.ok(!/https?:\/\//.test(fs.readFileSync(path.join(__dirname, "..", "..", "src", f), "utf8")), f + " kennt keine Adressen");
-    assert.ok(!/\bfetch\(|CosmosAsync|XMLHttpRequest/.test(fs.readFileSync(path.join(__dirname, "..", "..", "src", f), "utf8")), f + " fragt nichts selbst an");
+    assert.ok(!/https?:\/\//.test(fs.readFileSync(path.join(__dirname, "..", "..", "src", f), "utf8")), f + " knows no URLs");
+    assert.ok(!/\bfetch\(|CosmosAsync|XMLHttpRequest/.test(fs.readFileSync(path.join(__dirname, "..", "..", "src", f), "utf8")), f + " makes no requests of its own");
   }
   // gesucht wird nur mit Titel und Künstler – Album, Dateiname und Länge stehen in keiner Adresse
   {
     const urls = code.split("\n").filter((l) => /`https:\/\//.test(l)).map((l) => l.slice(l.indexOf("`https://"), l.lastIndexOf("`") + 1));
     // (1.35: dazu Spotifys Künstler – seine Genres, wenn der Song selbst nirgends zu finden ist)
-    assert.equal(urls.length, 6, "sechs Adressen: Spotify-Suche, iTunes-Suche, Deezer-Suche, Deezer-Song, Deezer-Album, Spotify-Künstler");
+    assert.equal(urls.length, 6, "six URLs: Spotify search, iTunes search, Deezer search, Deezer song, Deezer album, Spotify artist");
     const names = new Set(urls.flatMap((u) => [...u.matchAll(/\$\{([^}]*)\}/g)].flatMap((m) => m[1].replace(/encodeURIComponent|trim/g, "").match(/[A-Za-z_]\w*/g) || [])));
-    assert.deepEqual([...names].sort(), ["artist", "country", "id", "q", "title"], "in den Adressen stehen nur Titel, Künstler, Land und die Kennung eines Treffers");
+    assert.deepEqual([...names].sort(), ["artist", "country", "id", "q", "title"], "the URLs contain only title, artist, country and the id of a match");
   }
   {
     Object.assign(globalThis, {
@@ -443,12 +443,12 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     if (!globalThis.navigator) globalThis.navigator = { language: "de-DE", languages: ["de-DE"] };
     const { IMG_OK, fromGql, fromApi, localFiles } = load("localfiles.js");
     for (const ok of ["https://i.scdn.co/image/ab67616d0000b273abcdef", "https://is1-ssl.mzstatic.com/image/thumb/Music/v4/a/b/c/x.jpg/600x600bb.jpg", "https://cdn-images.dzcdn.net/images/cover/abc/1000x1000-000000-80-0-0.jpg"]) assert.ok(IMG_OK.test(ok), ok);
-    for (const bad of ["http://i.scdn.co/image/abc", "https://i.scdn.co.evil.example/image/abc", "https://evil.example/x.jpg", "https://mzstatic.com.evil.example/a.jpg", "javascript:alert(1)", "https://i.scdn.co/image/abc?x=1", "data:image/png;base64,AAAA", ""]) assert.ok(!IMG_OK.test(bad), "abgelehnt: " + bad);
+    for (const bad of ["http://i.scdn.co/image/abc", "https://i.scdn.co.evil.example/image/abc", "https://evil.example/x.jpg", "https://mzstatic.com.evil.example/a.jpg", "javascript:alert(1)", "https://i.scdn.co/image/abc?x=1", "data:image/png;base64,AAAA", ""]) assert.ok(!IMG_OK.test(bad), "rejected: " + bad);
     // Spotifys Antworten → Kandidaten
     const g = fromGql({ uri: "spotify:track:abc", name: "Regen", artists: { items: [{ uri: "spotify:artist:k", profile: { name: "Die Kometen" } }, { profile: { name: "Mara Lind" } }] }, albumOfTrack: { name: "Sternstaub", coverArt: { sources: [{ url: "https://i.scdn.co/image/s", width: 64 }, { url: "https://i.scdn.co/image/l", width: 640 }, { url: "https://evil.example/x", width: 300 }] } }, duration: { totalMilliseconds: 240400 } });
     assert.deepEqual([g.id, g.title, g.artist, g.artists.length, g.artistUri, g.album, g.sec, g.cover], ["abc", "Regen", "Die Kometen", 2, "spotify:artist:k", "Sternstaub", 240, "https://i.scdn.co/image/l"]);
     const a = fromApi({ id: "abc", uri: "spotify:track:abc", name: "Regen", artists: [{ name: "Die Kometen", uri: "spotify:artist:k" }], album: { name: "Sternstaub", release_date: "1999-03-01", images: [{ url: "https://evil.example/x.jpg", width: 640 }] }, duration_ms: 239600 });
-    assert.deepEqual([a.sec, a.year, a.cover], [240, "1999", ""], "Bild von fremdem Server wird nicht übernommen");
+    assert.deepEqual([a.sec, a.year, a.cover], [240, "1999", ""], "image from a foreign server is not used");
     assert.equal(localFiles.isLocal(URI), true);
     assert.equal(localFiles.status("spotify:track:x"), null);
 
@@ -459,13 +459,13 @@ function setup({ idb = fakeIdb(), cfg = { localOnline: true, partyOnline: true }
     globalThis.fetch = async (u) => (asked.push(String(u)), { ok: false, json: async () => ({}) });
     const { estimateAnalysis } = load("estimate.js");
     assert.equal(await estimateAnalysis("spotify:local:DJ+Beispiel::Sommer-Set+2019:7200", null, () => true), null);
-    assert.deepEqual(asked, [], "für ein Zwei-Stunden-Set wird nichts gefragt und nichts geraten");
+    assert.deepEqual(asked, [], "for a two-hour set nothing is queried and nothing guessed");
     const est = fs.readFileSync(path.join(__dirname, "..", "..", "src", "estimate.js"), "utf8");
     // die Song-ID kommt nur noch aus „spotify:track:…“ (oder vom Zwilling), nie blind aus dem dritten Feld der Adresse
-    assert.ok(/uri\.startsWith\("spotify:track:"\) \? uri\.split\(":"\)\[2\] : ""/.test(est), "Song-ID nur für Spotify-Songs");
-    assert.ok(/const feat = |feat = id \? await spotifyFeatures\(id\) : null/.test(est) && !/await spotifyFeatures\(id\);/.test(est.replace(/id \? await spotifyFeatures\(id\) : null;/, "")), "audio-features nur mit echter ID");
+    assert.ok(/uri\.startsWith\("spotify:track:"\) \? uri\.split\(":"\)\[2\] : ""/.test(est), "song id only for Spotify songs");
+    assert.ok(/const feat = |feat = id \? await spotifyFeatures\(id\) : null/.test(est) && !/await spotifyFeatures\(id\);/.test(est.replace(/id \? await spotifyFeatures\(id\) : null;/, "")), "audio-features only with a real id");
     const au = fs.readFileSync(path.join(__dirname, "..", "..", "src", "audio.js"), "utf8");
-    assert.ok(/if \(!audio\.data && uri\.startsWith\("spotify:track:"\)\) fallback\(uri\);/.test(au), "geschätzt wird nur für Songs (und lokale Dateien über loadLocal)");
+    assert.ok(/if \(!audio\.data && uri\.startsWith\("spotify:track:"\)\) fallback\(uri\);/.test(au), "estimates only for songs (and local files via loadLocal)");
     assert.ok(/if \(isLocalUri\(uri\)\) return loadLocal\(uri\);/.test(au));
   }
 

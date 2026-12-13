@@ -18,31 +18,31 @@ Object.assign(globalThis, {
 if (!globalThis.navigator) globalThis.navigator = { language: "en", languages: ["en"] };
 const { I18N } = load("i18n.js");
 const LANGS = Object.keys(I18N);
-assert.ok(LANGS.length >= 14, "alle Sprachen geladen");
+assert.ok(LANGS.length >= 14, "all languages loaded");
 const tr = (l, k) => I18N[l][k] ?? I18N.en[k];
 
 // ---- Zahl der Ansichten im Immersiv-Modus (MODES in immersive.js)
 const im = read("immersive.js");
 const modesSrc = im.slice(im.indexOf("const MODES = ["), im.indexOf("];", im.indexOf("const MODES = [")));
 const VIEWS = [...modesSrc.matchAll(/\["(\w+)", "tab\w+"\]/g)].length;
-assert.ok(VIEWS >= 6, "MODES gefunden");
+assert.ok(VIEWS >= 6, "MODES found");
 const digits = (s) => [...String(s).matchAll(/(?<![\d.])\d(?![\d])/g)].map((m) => Number(m[0]));
 for (const l of LANGS) {
   // „Tasten 1 bis N“ (Einführung) und „1 – N Ansicht“ (Tipp unten im Dialog): N ist die Zahl der Ansichten
   for (const k of ["tour2", "tip"]) {
     const d = digits(tr(l, k));
-    assert.ok(d.includes(1), `${l}.${k} nennt die Tasten ab 1`);
-    assert.strictEqual(Math.max(...d), VIEWS, `${l}.${k}: höchste Taste ${Math.max(...d)}, es gibt ${VIEWS} Ansichten`);
+    assert.ok(d.includes(1), `${l}.${k} names the keys from 1`);
+    assert.strictEqual(Math.max(...d), VIEWS, `${l}.${k}: highest key ${Math.max(...d)}, there are ${VIEWS} views`);
   }
   // Tastenliste: eine Ansicht je Eintrag
-  assert.strictEqual(tr(l, "k_view").split("·").length, VIEWS, `${l}.k_view nennt ${VIEWS} Ansichten`);
+  assert.strictEqual(tr(l, "k_view").split("·").length, VIEWS, `${l}.k_view names ${VIEWS} views`);
 }
 
 // ---- Hinweise auf Knöpfe, die heute Zeilen im Menü „Mehr“ sind (Party-Modus)
 for (const l of LANGS) {
   const more = tr(l, "pmTitle");
   // (1.36: „Party-Rückblick“ und „Party auf anderem Bildschirm“ sind keine Schalter mehr – immer im Menü „Mehr“)
-  for (const k of ["canvasHint"]) assert.ok(tr(l, k).includes(more), `${l}.${k} verweist auf „${more}“`);
+  for (const k of ["canvasHint"]) assert.ok(tr(l, k).includes(more), `${l}.${k} points to "${more}"`);
 }
 
 // ---- ein Begriff je Sache
@@ -63,30 +63,30 @@ keys.push(...[...st.slice(st.indexOf("function wishRules()"), st.indexOf("functi
 const merged = [...body.matchAll(/\b(multi|choice|chips)\("(\w+)", \[([^\]]*)\]/g)];
 for (const [, fn, label, list] of merged) {
   const ks = [...list.matchAll(/"(\w+)"/g)].map((m) => m[1]);
-  assert.ok(ks.length >= 2, `${fn}(${label}) mit mehreren Schlüsseln`);
+  assert.ok(ks.length >= 2, `${fn}(${label}) with several keys`);
   keys.push(...ks);
   for (const l of LANGS) assert.ok(tr(l, fn === "chips" ? ks[0] : label) && tr(l, label), `${l}.${label}`);
 }
-assert.ok(merged.length >= 9, "zusammengelegte Bedienelemente gefunden: " + merged.length);
+assert.ok(merged.length >= 9, "merged controls found: " + merged.length);
 // zusammengelegt: die alten Einzelschalter stehen nicht mehr daneben (jeder Schlüssel genau einmal, siehe dup)
-for (const k of ["partyScreen", "partyRecap"]) assert.ok(!keys.includes(k), k + " ist kein Schalter mehr");
-assert.ok(/c\.partyScreen = c\.partyRecap = true/.test(read("config.js")), "partyScreen/partyRecap fest an (migrateMenus)");
+for (const k of ["partyScreen", "partyRecap"]) assert.ok(!keys.includes(k), k + " is no longer a toggle");
+assert.ok(/c\.partyScreen = c\.partyRecap = true/.test(read("config.js")), "partyScreen/partyRecap always on (migrateMenus)");
 const dup = keys.filter((k, i) => keys.indexOf(k) !== i);
-assert.deepStrictEqual(dup, [], "doppelt im Dialog: " + dup.join(", "));
-assert.ok(!keys.includes("calm"), "„Ruhig“ gibt es nur als Preset, nicht als eigenen Schalter");
-for (const k of ["remoteFix", "onlineLyrics", "partyOnline"]) assert.ok(keys.includes(k), k + " im Dialog");
+assert.deepStrictEqual(dup, [], "duplicated in the dialog: " + dup.join(", "));
+assert.ok(!keys.includes("calm"), "'Calm' exists only as a preset, not as its own toggle");
+for (const k of ["remoteFix", "onlineLyrics", "partyOnline"]) assert.ok(keys.includes(k), k + " in the dialog");
 const GROUPS = JSON.parse(st.match(/const GROUPS = (\[[^\]]*\]);/)[1]);
 // 1.36.3: die Party-Karten entstehen über partyCard(id, …) – auch sie zählen als Gruppe
 const used = [...body.matchAll(/\b(?:group|partyCard)\(\s*"(\w+)"/g)].map((m) => m[1]);
-assert.deepStrictEqual(used, GROUPS, "Gruppen im Dialog = GROUPS, in derselben Reihenfolge");
+assert.deepStrictEqual(used, GROUPS, "groups in the dialog = GROUPS, in the same order");
 // jede Gruppe hat ihren Titel in jeder Sprache
 for (const k of ["g_comfort", "g_lyrics", "g_viz", "g_system", "ps_screen", "offBy", "calmSwitchHint"]) for (const l of LANGS) assert.ok(I18N[l][k], `${l}.${k}`);
-for (const l of LANGS) assert.ok(I18N[l].offBy.includes("{s}"), `${l}.offBy hat {s}`);
+for (const l of LANGS) assert.ok(I18N[l].offBy.includes("{s}"), `${l}.offBy has {s}`);
 
 // ---- Schnellmenü und Dialog: Energiesparen mit denselben drei Stufen
-assert.ok(/const ECO = \["auto", "on", "off"\]/.test(st), "ECO im Dialog");
-assert.ok(/for \(const k of ECO\)/.test(im) && /t\("eco_" \+ k\)/.test(im), "Schnellmenü nimmt ECO und dieselben Namen");
-assert.ok(!/ecoQuick/.test(im + st), "keine eigenen Schnellmenü-Namen fürs Energiesparen");
+assert.ok(/const ECO = \["auto", "on", "off"\]/.test(st), "ECO in the dialog");
+assert.ok(/for \(const k of ECO\)/.test(im) && /t\("eco_" \+ k\)/.test(im), "quick menu uses ECO and the same names");
+assert.ok(!/ecoQuick/.test(im + st), "no separate quick-menu names for power saving");
 
 // ---- Abhängigkeiten (settingsdeps.js)
 const { DEPENDS, blockedBy } = load("settingsdeps.js");
@@ -95,11 +95,11 @@ const defaults = new Set([...cfgSrc.slice(cfgSrc.indexOf("const DEFAULTS = {")).
 for (const d of DEPENDS) {
   for (const k of d.keys) {
     assert.ok(defaults.has(k), `${d.id}: ${k} in DEFAULTS`);
-    assert.ok(keys.includes(k), `${d.id}: ${k} ist ein Schalter im Dialog`);
+    assert.ok(keys.includes(k), `${d.id}: ${k} is a toggle in the dialog`);
   }
-  assert.ok(I18N.en[d.label], `${d.id}: Name ${d.label}`);
+  assert.ok(I18N.en[d.label], `${d.id}: name ${d.label}`);
   if (d.jump.startsWith("preset:")) assert.ok(new RegExp(`\\b${d.jump.slice(7)}: \\d`).test(read("perf.js")), `${d.id}: Preset ${d.jump}`);
-  else assert.ok(keys.includes(d.jump), `${d.id}: Sprungziel ${d.jump} im Dialog`);
+  else assert.ok(keys.includes(d.jump), `${d.id}: jump target ${d.jump} in the dialog`);
 }
 assert.strictEqual(blockedBy("partyStrobe", { noFlash: true }).id, "noFlash");
 assert.strictEqual(blockedBy("partyStrobe", { noFlash: false }), null);
@@ -108,7 +108,7 @@ assert.strictEqual(blockedBy("vizGlow", { calm: true, noFlash: true }), null);
 
 // ---- „Ruhig“: eine Quelle für die Werte (config.js), perf.js übernimmt sie
 assert.ok(/calm: CALM_PRESET/.test(read("perf.js")), "PRESETS.calm = CALM_PRESET");
-assert.ok(/calm: false,/.test(cfgSrc.slice(cfgSrc.indexOf("const DEFAULTS = {"))), "calm folgt dem Preset (Standard aus)");
+assert.ok(/calm: false,/.test(cfgSrc.slice(cfgSrc.indexOf("const DEFAULTS = {"))), "calm follows the preset (off by default)");
 
 // ---- Umstellung alter „Ruhiger Modus“-Schalter (config.js, migrateCalm) und neue Standardwerte
 {
@@ -146,45 +146,45 @@ assert.ok(/calm: false,/.test(cfgSrc.slice(cfgSrc.indexOf("const DEFAULTS = {"))
   const { DEFAULTS } = load("config.js");
   // jede Unter-Einstellung hängt an einem Schalter, den es gibt (sonst wäre sie immer gesperrt)
   const subs = [...st.matchAll(/\bsub\(\s*"(\w+)"/g)].map((m) => m[1]);
-  assert.deepStrictEqual([...subs].sort(), ["canvas", "glass", "lyrPlayful", "overlay", "party3d", "partyCrowd", "partyLive", "partyWishes"], "Unter-Einstellungen: " + subs.join());
+  assert.deepStrictEqual([...subs].sort(), ["canvas", "glass", "lyrPlayful", "overlay", "party3d", "partyCrowd", "partyLive", "partyWishes"], "sub-settings: " + subs.join());
   for (const k of subs) {
-    assert.strictEqual(typeof DEFAULTS[k], "boolean", `Unter-Einstellung unter „${k}“: ein Schalter in DEFAULTS`);
-    assert.ok(keys.includes(k), `${k} ist selbst ein Schalter im Dialog`);
+    assert.strictEqual(typeof DEFAULTS[k], "boolean", `sub-setting under "${k}": a toggle in DEFAULTS`);
+    assert.ok(keys.includes(k), `${k} is itself a toggle in the dialog`);
     // der Schalter steht vor seinen Unter-Einstellungen
     // (die Wunsch-Regeln baut wishRules() außerhalb von render(), gleich hinter dem Schalter)
     const at = body.search(new RegExp(`\\bsub\\(\\s*"${k}"`));
-    assert.ok(k === "partyWishes" || (at > 0 && body.indexOf(`toggle("${k}"`) < at), `${k}: Schalter vor seinen Unter-Einstellungen`);
+    assert.ok(k === "partyWishes" || (at > 0 && body.indexOf(`toggle("${k}"`) < at), `${k}: toggle before its sub-settings`);
   }
   // was nur über die Handys geht, hängt am Live-Link; die Stärke am verspielten Stil; die Unschärfe am Glas
   const subBody = (k) => body.slice(body.search(new RegExp(`\\bsub\\(\\s*"${k}"`))).slice(0, 900);
-  for (const k of ["partyWishes", "partyReacts", "partyPhotos", "partyWave"]) assert.ok(subBody("partyLive").includes(k), `${k} unter dem Live-Link`);
-  assert.ok(/sub\("lyrPlayful", playLevel\(\)[,)]/.test(body), "Verspieltheit unter dem verspielten Stil");
-  assert.ok(subBody("lyrPlayful").includes('toggle("lyrGenre"'), "Stil nach Genre unter dem verspielten Stil");
-  assert.ok(/sub\("glass", range\("blur"/.test(body), "Unschärfe unter Echtes Glas");
-  assert.ok(!/cfg\.lyrPlayful \? playLevel/.test(st), "Verspieltheit wird nicht mehr versteckt, sondern gesperrt");
+  for (const k of ["partyWishes", "partyReacts", "partyPhotos", "partyWave"]) assert.ok(subBody("partyLive").includes(k), `${k} under the live link`);
+  assert.ok(/sub\("lyrPlayful", playLevel\(\)[,)]/.test(body), "playfulness under the playful style");
+  assert.ok(subBody("lyrPlayful").includes('toggle("lyrGenre"'), "style by genre under the playful style");
+  assert.ok(/sub\("glass", range\("blur"/.test(body), "blur under Real glass");
+  assert.ok(!/cfg\.lyrPlayful \? playLevel/.test(st), "playfulness is no longer hidden but disabled");
   // gesperrt heißt: Bedienelemente disabled, Kasten aria-disabled, Hinweis „Nur mit …“
   const subFn = st.slice(st.indexOf("function sub("), st.indexOf("function bolt("));
-  assert.ok(/c\.disabled = true/.test(subFn) && /aria-disabled/.test(subFn) && /needsParent/.test(subFn), "sub() sperrt und sagt, wovon es abhängt");
+  assert.ok(/c\.disabled = true/.test(subFn) && /aria-disabled/.test(subFn) && /needsParent/.test(subFn), "sub() disables and says what it depends on");
   // „mehr“ steht nur im CSS (data-label), nicht im Text: sonst fände die Suche „mehr“ in jeder langen Zeile
   const clamp = st.slice(st.indexOf("function clampHints("), st.indexOf("function watchHints("));
-  assert.ok(/dataset\.label = t\("hintMore"\)/.test(clamp) && !/el\("button", "m-more", t\(/.test(clamp), "„mehr“ ohne Textinhalt");
-  assert.ok(/is-searching/.test(clamp), "beim Suchen wird nicht gemessen");
+  assert.ok(/dataset\.label = t\("hintMore"\)/.test(clamp) && !/el\("button", "m-more", t\(/.test(clamp), "'more' without text content");
+  assert.ok(/is-searching/.test(clamp), "no measuring while searching");
   // neue Texte in allen Sprachen
   for (const l of LANGS) {
     for (const k of ["hintMore", "hintLess", "needsParent", "moreShare", "moreBackup", "moreHelp"]) assert.ok(I18N[l][k], `${l}.${k}`);
-    assert.ok(I18N[l].needsParent.includes("{s}"), `${l}.needsParent hat {s}`);
+    assert.ok(I18N[l].needsParent.includes("{s}"), `${l}.needsParent has {s}`);
   }
   // Schemata stehen in der Gruppe „Farben“ (früher frei zwischen den Gruppen)
-  assert.ok(/group\("colours", t\("g_colours"\), true, schemeField/.test(body), "Farbschema oben in „Farben“");
+  assert.ok(/group\("colours", t\("g_colours"\), true, schemeField/.test(body), "color scheme at the top of 'Colours'");
   // Suche: die Gruppen hängen nicht an der Einheit davor, Unter-Einstellungen werden zeilenweise gesucht
   // 1.36.3: die Gruppen liegen in Seiten (.m-page) – auch dort sind sie keine Zeilen
-  assert.ok(/\(parent === top \|\| parent\.matches\("\.m-page"\)\) && c\.matches\("details/.test(st) && /\.m-page, details\.m-group, \.m-sub/.test(st), "Suche: Seiten, Gruppen und Unter-Einstellungen richtig zerlegt");
+  assert.ok(/\(parent === top \|\| parent\.matches\("\.m-page"\)\) && c\.matches\("details/.test(st) && /\.m-page, details\.m-group, \.m-sub/.test(st), "search: pages, groups and sub-settings split correctly");
   // Suchleiste über einem eigenen Bildlauf-Bereich (keine klebende Leiste mit eigener Fläche); die Bildlauf-Stelle
   // überlebt den Neuaufbau nach jedem Schalter
-  assert.ok(/:scope > \.m-scroll/.test(body) && /box\.replaceChildren\(navBar\(box\), barEl, sayEl, scroll\)/.test(body) && /scroll\.scrollTop = at/.test(body), "Suchleiste fest, Inhalt in .m-scroll");
+  assert.ok(/:scope > \.m-scroll/.test(body) && /box\.replaceChildren\(navBar\(box\), barEl, sayEl, scroll\)/.test(body) && /scroll\.scrollTop = at/.test(body), "search bar fixed, content in .m-scroll");
   const css = fs.readFileSync(path.join(__dirname, "..", "..", "Mirage", "user.css"), "utf8");
   const barRules = [...css.matchAll(/([^{}]*\.m-search-bar)\s*\{([^}]*)\}/g)].map((m) => m[2]).join("");
-  assert.ok(!/background|position:\s*sticky/.test(barRules), "die Suchleiste malt keine eigene Fläche und klebt nicht");
+  assert.ok(!/background|position:\s*sticky/.test(barRules), "the search bar paints no background of its own and is not sticky");
 }
 
-console.log(`settingsui: ${LANGS.length} Sprachen, ${keys.length} Einstellungen, ${GROUPS.length} Gruppen, ok`);
+console.log(`settingsui: ${LANGS.length} languages, ${keys.length} settings, ${GROUPS.length} groups, ok`);

@@ -62,7 +62,7 @@ const DAY = 864e5;
   assert.deepEqual(surplus(["a"], 3), []);
 
   // ohne IndexedDB: nichts wirft, nichts wird gemerkt
-  for (const broken of [undefined, null, { open() { throw new Error("gesperrt"); } }]) {
+  for (const broken of [undefined, null, { open() { throw new Error("blocked"); } }]) {
     const s = createLyricStore(broken);
     await s.put("x", { synced: true, lines: [] });
     assert.equal(await s.get("x"), null);
@@ -76,7 +76,7 @@ const DAY = 864e5;
   const lyr = { synced: true, source: "lrclib", lines: [{ t: 0, text: "la" }] };
   await s.put("song1|web|", lyr);
   assert.deepEqual(await s.get("song1|web|"), { v: lyr, fresh: true });
-  assert.equal(await s.get("song1|web|k|"), null, "anderer Schlüssel (Karaoke, gewählte Fassung) = anderer Eintrag");
+  assert.equal(await s.get("song1|web|k|"), null, "different key (karaoke, chosen version) = different entry");
 
   // Grenze: der am längsten nicht gehörte fliegt zuerst raus
   for (let i = 2; i <= 9; i++) {
@@ -84,13 +84,13 @@ const DAY = 864e5;
     await s.put("song" + i, lyr);
   }
   clock += 2 * DAY;
-  assert.ok(await s.get("song2"), "noch da");
+  assert.ok(await s.get("song2"), "still there");
   await tick(); // der Zugriff auf song2 wird nachgetragen
   await s.prune();
   await tick();
   assert.equal(idb.rows.size, 5);
-  assert.ok(idb.rows.has("song2"), "gerade gehört: bleibt");
-  assert.ok(!idb.rows.has("song1|web|") && !idb.rows.has("song3"), "älteste sind weg");
+  assert.ok(idb.rows.has("song2"), "just played: stays");
+  assert.ok(!idb.rows.has("song1|web|") && !idb.rows.has("song3"), "oldest are gone");
 
   // abgelaufen: als „nicht mehr frisch“ geliefert (ohne Netz besser als nichts), drop entfernt
   await s.put("plain", { synced: false, lines: [{ t: 0, text: "la" }] });

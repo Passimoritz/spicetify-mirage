@@ -13,10 +13,10 @@ dtls:
       run: |
         command -v openssl || (sudo apt-get update && sudo apt-get install -y openssl)
         openssl version
-    - name: Testvektoren und Ablauf
+    - name: Test vectors and flow
       run: |
         node tests/dtls/vectors.test.js
         node tests/dtls/handshake.test.js
-    - name: Ende-zu-Ende gegen openssl s_server -dtls1_2
+    - name: End-to-end against openssl s_server -dtls1_2
       # --require: ohne funktionierenden DTLS-Server schlägt der Job fehl statt zu überspringen
       run: node tests/dtls/run.js --require

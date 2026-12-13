@@ -14,10 +14,10 @@ const { shaped } = require("./songshapes.js");
 
 /* ---- jeder Begriff mit Bühnen-Antwort ist ein Wortbild, jede Antwort eine bekannte Familie */
 for (const [c, list] of Object.entries(STAGE)) {
-  assert.ok(FX[c], `Begriff ${c} fehlt in words.js`);
-  for (const [f] of list) assert.ok(FAM[f], `${c}: unbekannte Familie ${f}`);
+  assert.ok(FX[c], `term ${c} missing from words.js`);
+  for (const [f] of list) assert.ok(FAM[f], `${c}: unknown family ${f}`);
 }
-for (const s of Object.keys(SIG)) assert.ok(DROP_PAL[s], `Stil ${s} ohne Drop-Palette`);
+for (const s of Object.keys(SIG)) assert.ok(DROP_PAL[s], `style ${s} without a drop palette`);
 for (const pal of Object.values(DROP_PAL)) for (const l of pal) assert.ok(DROP_LOOKS.includes(l), l);
 
 /* ---- Wörterbuch: neue Begriffe in mehreren Sprachen, Wortgruppen vor Einzelwörtern */
@@ -31,18 +31,18 @@ const CASES = [
   ["gelbe Sonne", "de", "yellow"], ["amarillo", "es", "yellow"], ["turquoise sea", "en", "cyan"], ["orange sky", "en", "orange"],
   ["like a volcano", "en", "fire"], ["heiße Nacht", "de", "fire"], ["the waves", "en", "ocean"], ["cometa", "es", "star"],
 ];
-for (const [text, lang, c] of CASES) assert.ok(hit(text, lang).includes(c), `${lang}: „${text}“ sollte ${c} treffen, trifft ${hit(text, lang)}`);
+for (const [text, lang, c] of CASES) assert.ok(hit(text, lang).includes(c), `${lang}: "${text}" should hit ${c}, hits ${hit(text, lang)}`);
 // die alten Begriffe sind noch da (angehängt, nicht ersetzt)
 assert.ok(hit("we are on fire", "en").includes("fire"));
 assert.ok(hit("Feuer und Flamme", "de").includes("fire"));
 // keine Fehltreffer auf Alltagswörtern
 for (const [text, lang] of [["under the table", "en"], ["bajo la luna", "es"], ["a basso costo", "it"], ["nada mais baixo", "pt"]]) {
-  assert.ok(!hit(text, lang).includes("bass"), `${lang}: „${text}“ ist kein Bass`);
+  assert.ok(!hit(text, lang).includes("bass"), `${lang}: "${text}" is not bass`);
 }
 
 /* ---- Countdown: nur echtes Herunterzählen bis zur Eins */
 for (const t of ["3, 2, 1, go!", "Three, two, one", "drei, zwei, eins – los", "tres, dos, uno", "trois, deux, un", "tre, due, uno", "três, dois, um", "üç iki bir", "5 4 3 2 1"]) assert.ok(isCountdown(t), "Countdown: " + t);
-for (const t of ["one, two, three", "we are one", "two hearts beat as one", "3 2 go", "1 2 3 4", "four three two", "three little birds, one love"]) assert.ok(!isCountdown(t), "kein Countdown: " + t);
+for (const t of ["one, two, three", "we are one", "two hearts beat as one", "3 2 go", "1 2 3 4", "four three two", "three little birds, one love"]) assert.ok(!isCountdown(t), "not a countdown: " + t);
 
 /* ---- Entscheidung: Abklingzeiten, Abstand, Grenzen, Leicht, Ruhig */
 const base = { energy: 0.8, kind: "chorus", level: 3, lite: false, calm: false, noFlash: false, flash: true, beat: 0.5, phase: 0.2 };
@@ -50,22 +50,22 @@ const base = { energy: 0.8, kind: "chorus", level: 3, lite: false, calm: false, 
   const s = createScenarios();
   const a = s.word("fire", { ...base, t: 10 });
   // im Refrain mit Energie: die großen Bilder zuerst (Flammen der Location und Feuerwand)
-  assert.deepStrictEqual(a.map((x) => x.f), ["pyro", "firewall"], "Feuer im Refrain: Flammen und Feuerwand");
-  assert.strictEqual(s.word("rain", { ...base, t: 10.5 }).length, 0, "unter 1,2 s nach dem letzten Wort: nichts");
-  assert.ok(!s.word("fire", { ...base, t: 14 }).some((x) => x.f === "pyro" || x.f === "firewall"), "Flammen erst nach ihrer Abklingzeit wieder");
-  assert.strictEqual(s.word("devil", { ...base, t: 15 }).filter((x) => x.f === "pyro").length, 0, "Pyro auch über einen anderen Begriff erst nach der Abklingzeit");
+  assert.deepStrictEqual(a.map((x) => x.f), ["pyro", "firewall"], "fire in the chorus: flames and fire wall");
+  assert.strictEqual(s.word("rain", { ...base, t: 10.5 }).length, 0, "under 1.2 s after the last word: nothing");
+  assert.ok(!s.word("fire", { ...base, t: 14 }).some((x) => x.f === "pyro" || x.f === "firewall"), "flames again only after their cooldown");
+  assert.strictEqual(s.word("devil", { ...base, t: 15 }).filter((x) => x.f === "pyro").length, 0, "pyro via another term also only after the cooldown");
   // nach der Abklingzeit, aber binnen 30 s: ein anderes Bild statt derselben Flammen
   const s2 = createScenarios();
   s2.word("fire", { ...base, t: 10 });
   const again = s2.word("fire", { ...base, t: 22 });
-  assert.deepStrictEqual(again.map((x) => x.f), ["wash"], "binnen 30 s nicht dieselben Flammen, sondern der Schein: " + again.map((x) => x.f));
+  assert.deepStrictEqual(again.map((x) => x.f), ["wash"], "within 30 s not the same flames but the glow: " + again.map((x) => x.f));
   // läuft alles schon binnen 30 s, kommt (nach der Abklingzeit) trotzdem etwas
-  assert.ok(s2.word("fire", { ...base, t: 33 }).length, "lieber eine Wiederholung als gar nichts");
-  assert.ok(s.word("fire", { ...base, t: 45 }).some((x) => x.f === "pyro"), "nach 30 s wieder Flammen");
+  assert.ok(s2.word("fire", { ...base, t: 33 }).length, "better a repeat than nothing at all");
+  assert.ok(s.word("fire", { ...base, t: 45 }).some((x) => x.f === "pyro"), "flames again after 30 s");
   // zurückgespult: Abklingzeiten neu
   assert.ok(s.word("fire", { ...base, t: 2 }).some((x) => x.f === "pyro"));
   // Strophe, mittlere Energie: erst das ruhige Bild
-  assert.strictEqual(createScenarios().word("fire", { ...base, t: 5, kind: "verse", energy: 0.5 })[0].f, "wash", "Strophe: erst der Schein");
+  assert.strictEqual(createScenarios().word("fire", { ...base, t: 5, kind: "verse", energy: 0.5 })[0].f, "wash", "verse: the glow first");
 }
 {
   // nie mehr als drei gleichzeitig, nie zwei derselben Familie
@@ -73,18 +73,18 @@ const base = { energy: 0.8, kind: "chorus", level: 3, lite: false, calm: false, 
   let t = 0;
   for (const c of ["rain", "star", "money", "ocean", "sun", "heart", "dance", "smoke"]) s.word(c, { ...base, t: (t += 1.3) });
   const act = s.frame(t);
-  assert.ok(act.length <= 3, "höchstens drei laufen gleichzeitig: " + act.length);
-  assert.strictEqual(new Set(act.map((x) => x.f)).size, act.length, "jede Familie höchstens einmal");
+  assert.ok(act.length <= 3, "at most three run at once: " + act.length);
+  assert.strictEqual(new Set(act.map((x) => x.f)).size, act.length, "each family at most once");
 }
 {
   // leise Stelle: keine Flammen, nur der Schein · Leicht: keine teuren Effekte · Ruhig: gar nichts
   const quiet = createScenarios().word("fire", { ...base, t: 5, energy: 0.2, kind: "intro" });
   assert.deepStrictEqual(quiet.map((x) => x.f), ["wash"]);
-  assert.ok(quiet[0].k < 0.6, "im leisen Intro schwächer: " + quiet[0].k);
+  assert.ok(quiet[0].k < 0.6, "weaker in the quiet intro: " + quiet[0].k);
   const lite = createScenarios().word("money", { ...base, t: 5, lite: true });
-  assert.ok(!lite.some((x) => x.f === "gold" || x.f === "coins"), "Gold-Glitzer und Münzregen gibt es bei Leicht nicht (dafür goldene Sterne)");
-  assert.ok(createScenarios().word("star", { ...base, t: 5, lite: true }).length, "Sterne sind billig genug für Leicht");
-  assert.strictEqual(createScenarios().word("fire", { ...base, t: 5, calm: true }).length, 0, "Ruhig: keine Bühnen-Antwort");
+  assert.ok(!lite.some((x) => x.f === "gold" || x.f === "coins"), "no gold glitter or coin rain in light quality (golden stars instead)");
+  assert.ok(createScenarios().word("star", { ...base, t: 5, lite: true }).length, "stars are cheap enough for light quality");
+  assert.strictEqual(createScenarios().word("fire", { ...base, t: 5, calm: true }).length, 0, "calm: no stage response");
   // Blitz ohne Blitze: weich
   assert.strictEqual(createScenarios().word("lightning", { ...base, t: 5, noFlash: true })[0].soft, true);
   assert.strictEqual(createScenarios().word("lightning", { ...base, t: 5 })[0].soft, false);
@@ -93,7 +93,7 @@ const base = { energy: 0.8, kind: "chorus", level: 3, lite: false, calm: false, 
   assert.deepStrictEqual(col[0].col, FX.cyan.col);
   // Countdown: Pulse auf den nächsten Schlägen
   const cd = createScenarios().word("count", { ...base, t: 5, beat: 0.5, phase: 0.2 })[0];
-  assert.ok(Math.abs(cd.off - 0.4) < 1e-9 && cd.dur > 2.4, "Countdown auf die Schläge gelegt");
+  assert.ok(Math.abs(cd.off - 0.4) < 1e-9 && cd.dur > 2.4, "countdown placed on the beats");
 }
 
 /* ---- Blitz-Sicherheit beim Zeichnen: jeder Auslöser in jedem Bild, trotzdem höchstens 3 Blitze je Sekunde */
@@ -127,14 +127,14 @@ for (const noFlash of [false, true]) {
     sfx.draw(ctx, { vw: 1280, vh: 800, dpr: 1, t, pal: [[255, 0, 0], [0, 255, 0], [0, 0, 255]], cx: 640, cy: 400, R: 120, px: { scn: null }, cues, noFlash, flash: true, quality: 2 }, {}, {});
     if (log.some((x) => x.full && /^rgba\(215,225,255/.test(x.fill))) flashes.push(t);
   }
-  if (noFlash) assert.strictEqual(flashes.length, 0, "ohne Blitze: kein Aufhellen des Bilds");
+  if (noFlash) assert.strictEqual(flashes.length, 0, "no flashes: the frame never brightens");
   else {
     // Aufhellungen gehören zu Blitzen, die die Schranke freigegeben hat: Einsätze zählen
     const onsets = flashes.filter((t, i) => i === 0 || t - flashes[i - 1] > 1.5 / 60);
-    assert.ok(onsets.length > 5, "mit Blitzen blitzt es auch");
+    assert.ok(onsets.length > 5, "with flashes it does flash");
     for (let i = 0; i < onsets.length; i++) {
       const n = onsets.filter((x) => x >= onsets[i] && x < onsets[i] + 1).length;
-      assert.ok(n <= 3, `${n} Blitze in einer Sekunde`);
+      assert.ok(n <= 3, `${n} flashes in one second`);
     }
     for (let i = 1; i < onsets.length; i++) assert.ok(onsets[i] - onsets[i - 1] >= FLASH_GAP - 1e-9);
   }
@@ -152,28 +152,28 @@ for (const noFlash of [false, true]) {
   const at = (t) => cue(plan, t, {});
   // Stopp mitten im zweiten Refrain: Licht aus, danach der Wiedereinsatz
   const [s0, s1] = plan.mo.stops[0];
-  assert.strictEqual(plan.mo.stops.length, 1, "genau ein Stopp");
+  assert.strictEqual(plan.mo.stops.length, 1, "exactly one stop");
   const ch2 = truth("chorus", 1), bar = plan.bar;
-  assert.ok(Math.abs(s0 - (ch2.t0 + bar * 4)) < 0.3, "Stopp beginnt mit der Stille: " + s0);
-  assert.ok(at(s0 + 0.5).scn.stop > 0.9 && at(s0 + 0.5).I < at(s0 - 1).I * 0.5, "im Stopp ist das Licht unten");
-  assert.ok(at(s1 + 0.05).scn.back > 0.8, "Wiedereinsatz hebt an");
+  assert.ok(Math.abs(s0 - (ch2.t0 + bar * 4)) < 0.3, "stop begins with the silence: " + s0);
+  assert.ok(at(s0 + 0.5).scn.stop > 0.9 && at(s0 + 0.5).I < at(s0 - 1).I * 0.5, "during the stop the light is down");
+  assert.ok(at(s1 + 0.05).scn.back > 0.8, "re-entry lifts");
   // Solo ohne Gesang
   const solo = truth("solo");
-  assert.ok(at((solo.t0 + solo.t1) / 2).scn.solo > 0.9, "Solo erkannt");
-  assert.strictEqual(at((truth("chorus", 2).t0 + truth("chorus", 2).t1) / 2).scn.solo, 0, "gesungener Refrain ist kein Solo");
+  assert.ok(at((solo.t0 + solo.t1) / 2).scn.solo > 0.9, "solo detected");
+  assert.strictEqual(at((truth("chorus", 2).t0 + truth("chorus", 2).t1) / 2).scn.solo, 0, "sung chorus is not a solo");
   // letzter Refrain: Finale mit Rückung
   const last = truth("chorus", 3);
   const cl = at(last.t0 + 0.05);
-  assert.ok(cl.scn.mod > 0.9, "Rückung im letzten Refrain");
-  assert.ok(at(last.t0 + bar * 2).scn.fin > 0.9, "Finale");
-  assert.strictEqual(at(truth("chorus", 0).t0 + bar * 2).scn.fin, 0, "erster Refrain ist kein Finale");
+  assert.ok(cl.scn.mod > 0.9, "key change in the last chorus");
+  assert.ok(at(last.t0 + bar * 2).scn.fin > 0.9, "finale");
+  assert.strictEqual(at(truth("chorus", 0).t0 + bar * 2).scn.fin, 0, "first chorus is not a finale");
   // Ruf und Antwort, erster Schlag, Outro
   assert.ok(plan.mo.echo.length >= 2);
   const e0 = plan.mo.echo[0];
   assert.ok(at(e0 + 0.2).scn.echo > 0.5 && at(e0 + 2).scn.echo === 0);
   assert.ok(at(plan.mo.first + 0.05).scn.open > 0.8);
   const ot = truth("outro");
-  assert.ok(at(ot.t1 - 0.2).scn.out > 0.6 && at(ot.t1 - 0.2).scn.out > at(ot.t0 + 1).scn.out, "Outro wird ruhiger");
+  assert.ok(at(ot.t1 - 0.2).scn.out > 0.6 && at(ot.t1 - 0.2).scn.out > at(ot.t0 + 1).scn.out, "outro gets calmer");
   // ein Objekt je Plan, jedes Bild nur neu befüllt
   assert.strictEqual(at(10).scn, at(20).scn);
 }
@@ -182,14 +182,14 @@ for (const noFlash of [false, true]) {
   for (const [name, key] of [["edm", "edm"], ["rock", "rock"], ["metal", "metal"], ["ballad", "ballad"], ["trap", "trap"], ["dnb", "dnb"], ["lift", "pop"]]) {
     const p = planSong(shaped(name), key), peaks = p.parts.filter((x) => x.dl >= 0);
     assert.ok(peaks.length >= 2, name);
-    for (let i = 1; i < peaks.length; i++) assert.notStrictEqual(peaks[i].dl, peaks[i - 1].dl, `${name}: dasselbe Drop-Bild zweimal hintereinander`);
+    for (let i = 1; i < peaks.length; i++) assert.notStrictEqual(peaks[i].dl, peaks[i - 1].dl, `${name}: same drop look twice in a row`);
     const pal = DROP_PAL[p.sig.name];
-    for (const x of peaks) assert.ok(pal.includes(DROP_LOOKS[x.dl]), `${name}: ${DROP_LOOKS[x.dl]} nicht in der Palette`);
+    for (const x of peaks) assert.ok(pal.includes(DROP_LOOKS[x.dl]), `${name}: ${DROP_LOOKS[x.dl]} not in the palette`);
     assert.deepStrictEqual(planSong(shaped(name), key).parts.map((x) => x.dl), p.parts.map((x) => x.dl));
     // Drop-Bild setzt auf dem Höhepunkt ein und klingt aus
     // (scn ist je Plan ein Objekt, das jedes Bild neu befüllt: Werte sofort lesen)
     const c0 = cue(p, peaks[0].t0 + 0.01, {}).scn.dx, c1 = cue(p, peaks[0].t0 + p.bar * 2, {}).scn.dx;
-    assert.ok(c0 > 0.9 && c1 < 0.15, `${name}: Drop-Bild ${c0} → ${c1}`);
+    assert.ok(c0 > 0.9 && c1 < 0.15, `${name}: drop look ${c0} → ${c1}`);
   }
 }
 
@@ -199,46 +199,46 @@ for (const noFlash of [false, true]) {
   const { createSceneFx } = load("scenefx.js");
   const sc = createSceneFx(() => ({}), createFlashCap());
   // jedes neue Bild ist gezeichnet; mindestens 60 verschiedene Bilder sind über Begriffe erreichbar
-  for (const f of SCENE_FAMS) assert.ok(sc.has(f), `scenefx.js zeichnet ${f} nicht`);
+  for (const f of SCENE_FAMS) assert.ok(sc.has(f), `scenefx.js does not draw ${f}`);
   const reach = new Set();
   for (const list of Object.values(STAGE)) for (const [f] of list) reach.add(f);
   for (const sw of Object.values(GENRE_SWAP)) for (const [from, to] of Object.entries(sw)) {
-    assert.ok(FAM[from] && FAM[to], `Spielart-Tausch ${from} → ${to}: unbekannte Familie`);
+    assert.ok(FAM[from] && FAM[to], `variant swap ${from} → ${to}: unknown family`);
     if (reach.has(from)) reach.add(to);
   }
   for (const f of [...reach]) if (FAM[f].alt) reach.add(FAM[f].alt);
-  assert.ok(reach.size >= 60, `nur ${reach.size} verschiedene Bilder erreichbar`);
-  for (const f of SCENE_FAMS) assert.ok(reach.has(f), `Bild ${f} wird von keinem Begriff ausgelöst`);
+  assert.ok(reach.size >= 60, `only ${reach.size} different looks reachable`);
+  for (const f of SCENE_FAMS) assert.ok(reach.has(f), `look ${f} is triggered by no term`);
   // jedes Bild hat ein Verhalten bei „Leicht“ (günstig genug oder eine günstige Schwester) …
   for (const f of SCENE_FAMS) {
     const F = FAM[f];
-    assert.ok(F.lite === true || (Array.isArray(F.la) && FAM[F.la[0]]?.lite), `${f}: kein Verhalten bei „Leicht“`);
-    if (F.crowd) assert.ok(FAM[F.alt] && !FAM[F.alt].crowd, `${f}: kein Bühnenbild ohne Publikum`);
+    assert.ok(F.lite === true || (Array.isArray(F.la) && FAM[F.la[0]]?.lite), `${f}: no behavior for light quality`);
+    if (F.crowd) assert.ok(FAM[F.alt] && !FAM[F.alt].crowd, `${f}: no stage look without an audience`);
   }
   // … und bei „Leicht“ kommt nie ein teures Bild
   for (const c of Object.keys(STAGE)) {
     const out = createScenarios().word(c, { ...base, t: 5, lite: true });
-    for (const x of out) assert.ok(FAM[x.f].lite, `${c}: ${x.f} bei „Leicht“`);
+    for (const x of out) assert.ok(FAM[x.f].lite, `${c}: ${x.f} in light quality`);
   }
-  assert.deepStrictEqual(createScenarios().word("fireworks", { ...base, t: 5, lite: true }).map((x) => x.f), ["stars", "fwring"], "Feuerwerk bei „Leicht“: Sterne statt Kugelbombe, dazu der günstige Ring");
+  assert.deepStrictEqual(createScenarios().word("fireworks", { ...base, t: 5, lite: true }).map((x) => x.f), ["stars", "fwring"], "fireworks in light quality: stars instead of shells, plus the cheap ring");
   // Blitz im Gewitter: ohne Blitze weich
   assert.strictEqual(createScenarios().word("storm", { ...base, t: 5, noFlash: true })[0].soft, true);
 
   // Publikum aus: Bilder der Menge werden Bilder der Bühne
   for (const c of ["lighter", "phone", "crowd", "concert", "handsup", "clap", "everybody", "singalong", "praise", "insult", "music"]) {
     const off = responses(c, { ...base, crowd: false }) || [];
-    for (const [f] of off) assert.ok(!FAM[f].crowd, `${c} ohne Publikum: ${f}`);
+    for (const [f] of off) assert.ok(!FAM[f].crowd, `${c} without an audience: ${f}`);
     const cues = createScenarios().word(c, { ...base, t: 5, crowd: false });
-    assert.ok(cues.length, `${c} ohne Publikum: gar nichts`);
+    assert.ok(cues.length, `${c} without an audience: nothing at all`);
   }
   assert.deepStrictEqual(responses("lighter", { ...base, crowd: false }).map((r) => r[0]), ["candles"]);
   assert.deepStrictEqual(responses("lighter", { ...base }).map((r) => r[0]), ["lighters"]);
 
   // Spielart der Musik: Techno bekommt Laser statt Kerzen, Country Lagerfeuer statt Laser, Klassik Kerzen statt Pyro
-  assert.ok(responses("candle", { ...base, genre: "electronic" }).some((r) => r[0] === "lasertunnel"), "Techno: Laser statt Kerzen");
-  assert.ok(responses("rave", { ...base, genre: "country" }).some((r) => r[0] === "headlights"), "Country: Scheinwerfer statt Laser");
-  assert.ok(responses("fire", { ...base, genre: "classical" }).some((r) => r[0] === "candles"), "Klassik: Kerzen statt Pyro");
-  assert.ok(!responses("fire", { ...base, genre: "country" }).some((r) => r[0] === "pyro"), "Country: kein Pyro, sondern Feuerwand");
+  assert.ok(responses("candle", { ...base, genre: "electronic" }).some((r) => r[0] === "lasertunnel"), "techno: lasers instead of candles");
+  assert.ok(responses("rave", { ...base, genre: "country" }).some((r) => r[0] === "headlights"), "country: headlights instead of lasers");
+  assert.ok(responses("fire", { ...base, genre: "classical" }).some((r) => r[0] === "candles"), "classical: candles instead of pyro");
+  assert.ok(!responses("fire", { ...base, genre: "country" }).some((r) => r[0] === "pyro"), "country: no pyro, a fire wall instead");
 
   // Spielarten: fest je Song, bei jeder Wiederholung eine andere, je Song verschieden
   const runSong = (song) => {
@@ -247,11 +247,11 @@ for (const noFlash of [false, true]) {
     return vs;
   };
   const v1 = runSong("spotify:track:a"), v1b = runSong("spotify:track:a");
-  assert.ok(v1.length >= 3, "Konfettikanone mehrmals: " + v1.length);
-  assert.deepStrictEqual(v1, v1b, "gleicher Song, gleiche Spielarten");
-  for (let i = 1; i < v1.length; i++) assert.notStrictEqual(v1[i], v1[i - 1], "Wiederholung: andere Spielart");
+  assert.ok(v1.length >= 3, "confetti cannon several times: " + v1.length);
+  assert.deepStrictEqual(v1, v1b, "same song, same variants");
+  for (let i = 1; i < v1.length; i++) assert.notStrictEqual(v1[i], v1[i - 1], "repeat: different variant");
   const songs = ["a", "b", "c", "d", "e", "f"].map((x) => runSong("spotify:track:" + x)[0] + "," + createScenarios().word("party", { ...base, t: 5, song: "s" + x }).find((c) => c.f === "cannon")?.dir);
-  assert.ok(new Set(songs).size >= 2, "verschiedene Songs, verschiedene Spielarten: " + songs);
+  assert.ok(new Set(songs).size >= 2, "different songs, different variants: " + songs);
 
   // kein Bild zweimal binnen 30 s, solange es Alternativen gibt (ein Song mit vielen Bildwörtern alle 5 s)
   {
@@ -265,21 +265,21 @@ for (const noFlash of [false, true]) {
         n++;
       }
     }
-    assert.ok(n >= 15 && rep <= n * 0.25, `zu viele Wiederholungen binnen 30 s: ${rep}/${n}`);
+    assert.ok(n >= 15 && rep <= n * 0.25, `too many repeats within 30 s: ${rep}/${n}`);
   }
   // ruhiges Lied: keine großen Bilder
   for (const c of ["party", "fireworks", "confetti", "explode", "rave", "excited"]) {
-    for (const [f] of responses(c, { ...base, soft: true, energy: 0.5 }) || []) assert.ok(!FAM[f].big && !FAM[f].venue, `${c} im ruhigen Lied: ${f}`);
+    for (const [f] of responses(c, { ...base, soft: true, energy: 0.5 }) || []) assert.ok(!FAM[f].big && !FAM[f].venue, `${c} in a calm song: ${f}`);
   }
   // Abklingzeiten der neuen Bilder gelten
   {
     const s = createScenarios();
     assert.ok(s.word("confetti", { ...base, t: 5 }).some((x) => x.f === "cannon"));
-    assert.ok(!s.word("party", { ...base, t: 8 }).some((x) => x.f === "cannon"), "Konfettikanone erst nach ihrer Abklingzeit");
+    assert.ok(!s.word("party", { ...base, t: 8 }).some((x) => x.f === "cannon"), "confetti cannon only after its cooldown");
   }
 }
 
 // Umfang (für den Bericht)
 let forms = 0;
 for (const l of Object.values(LEX)) for (const v of Object.values(l.c)) forms += v.split("|").length;
-console.log(`scenarios: ok (${Object.keys(STAGE).length} Begriffe mit Bühnen-Antwort, ${Object.keys(FAM).length} Familien, ${Object.keys(LEX).length} Sprachen, ${forms} Wortformen)`);
+console.log(`scenarios: ok (${Object.keys(STAGE).length} terms with a stage response, ${Object.keys(FAM).length} families, ${Object.keys(LEX).length} languages, ${forms} word forms)`);

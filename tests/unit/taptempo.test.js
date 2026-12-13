@@ -47,10 +47,10 @@ assert.strictEqual(tapBpmOf(cfg, "spotify:local:b"), 0);
 setTapBpm(cfg, "spotify:local:a", 0);
 assert.strictEqual("spotify:local:a" in cfg.tapBpm, false);
 cfg.tapBpm = { x: 9999 };
-assert.strictEqual(tapBpmOf(cfg, "x"), 0, "unsinnige Werte zählen nicht");
+assert.strictEqual(tapBpmOf(cfg, "x"), 0, "nonsense values do not count");
 for (let i = 0; i < TAP_MAX + 20; i++) setTapBpm(cfg, "u" + i, 100);
 assert.strictEqual(Object.keys(cfg.tapBpm).length, TAP_MAX);
-assert.strictEqual(tapBpmOf(cfg, "u0"), 0, "die ältesten fallen heraus");
+assert.strictEqual(tapBpmOf(cfg, "u0"), 0, "the oldest drop out");
 assert.strictEqual(tapBpmOf(cfg, "u" + (TAP_MAX + 19)), 100);
 
 console.log("taptempo: ok");

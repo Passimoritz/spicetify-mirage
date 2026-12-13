@@ -19,20 +19,20 @@ const SRC = path.join(ROOT, "src");
 const LEXDIR = path.join(SRC, "lexicon");
 const cases = fs.readdirSync(LEXDIR).map((f) => [f, fs.readFileSync(path.join(LEXDIR, f))]);
 cases.push(["genre-map.js", fs.readFileSync(path.join(SRC, "genre-map.js"))]);
-cases.push(["leer", Buffer.alloc(0)], ["ein Byte", Buffer.from("a")], ["Wiederholung", Buffer.alloc(100000, 7)]);
-cases.push(["Rauschen", Buffer.from(Array.from({ length: 70000 }, (_, i) => (Math.imul(i, 2654435761) >>> 24) & 255))]);
+cases.push(["empty", Buffer.alloc(0)], ["one byte", Buffer.from("a")], ["repetition", Buffer.alloc(100000, 7)]);
+cases.push(["noise", Buffer.from(Array.from({ length: 70000 }, (_, i) => (Math.imul(i, 2654435761) >>> 24) & 255))]);
 cases.push(["UTF-8", Buffer.from("Grüße – Привет – こんにちは – 안녕 – مرحبا – 🎉 ".repeat(500))]);
 for (const [name, buf] of cases) {
   const z = deflateRaw(buf);
-  assert.ok(Buffer.compare(deflateRaw(buf), z) === 0, `${name}: Packer nicht gleichbleibend`);
-  assert.ok(Buffer.compare(zlib.inflateRawSync(z), buf) === 0, `${name}: zlib liest den Packer nicht`);
-  assert.ok(Buffer.compare(Buffer.from(inflateRaw(new Uint8Array(z), buf.length)), buf) === 0, `${name}: eigener Entpacker`);
+  assert.ok(Buffer.compare(deflateRaw(buf), z) === 0, `${name}: packer output not deterministic`);
+  assert.ok(Buffer.compare(zlib.inflateRawSync(z), buf) === 0, `${name}: zlib cannot read the packer output`);
+  assert.ok(Buffer.compare(Buffer.from(inflateRaw(new Uint8Array(z), buf.length)), buf) === 0, `${name}: own unpacker`);
   // und umgekehrt: zlib-Ausgabe (andere Blockarten, auch ungepackte Blöcke) liest der eigene Entpacker
   for (const level of [0, 1, 9]) {
     const zz = zlib.deflateRawSync(buf, { level });
-    assert.ok(Buffer.compare(Buffer.from(inflateRaw(new Uint8Array(zz))), buf) === 0, `${name}: zlib Stufe ${level}`);
+    assert.ok(Buffer.compare(Buffer.from(inflateRaw(new Uint8Array(zz))), buf) === 0, `${name}: zlib level ${level}`);
   }
-  if (buf.length > 10000 && name !== "Rauschen") assert.ok(z.length < buf.length * 0.6, `${name}: packt kaum (${z.length}/${buf.length})`);
+  if (buf.length > 10000 && name !== "noise") assert.ok(z.length < buf.length * 0.6, `${name}: barely compresses (${z.length}/${buf.length})`);
 }
 const fixed = zlib.deflateRawSync(Buffer.from("abcabcabc hallo hallo"), { strategy: zlib.constants.Z_FIXED });
 assert.equal(Buffer.from(inflateRaw(new Uint8Array(fixed))).toString(), "abcabcabc hallo hallo");
@@ -43,7 +43,7 @@ assert.equal(unpack(deflateRaw(Buffer.from(text)).toString("base64"), Buffer.byt
 let made = 0;
 const plain = { en: { stop: "a|b", c: { fire: "fire|flames" } }, de: { stop: "und", c: {} } };
 const lz = lazy(() => (made++, structuredClone(plain)));
-assert.equal(made, 0, "lazy: zu früh ausgepackt");
+assert.equal(made, 0, "lazy: unpacked too early");
 assert.deepStrictEqual(Object.keys(lz), ["en", "de"]);
 assert.equal(made, 1);
 assert.deepStrictEqual({ ...lz }, plain);
@@ -52,7 +52,7 @@ assert.ok("de" in lz && !("fr" in lz));
 assert.equal(lz.en.c.fire, "fire|flames");
 assert.equal(JSON.stringify(lz), JSON.stringify(plain));
 assert.equal(Object.getPrototypeOf(lz), Object.prototype);
-assert.equal(made, 1, "lazy: mehrfach ausgepackt");
+assert.equal(made, 1, "lazy: unpacked more than once");
 
 // ---- gebündelt wie im Theme: Wörterbuch und Genre-Tabelle gleich wie ungepackt
 async function bundled(name) {
@@ -65,15 +65,15 @@ async function bundled(name) {
 const deep = (o) => JSON.parse(JSON.stringify(o, (_, v) => (v instanceof Set ? [...v] : v)));
 (async () => {
   const L = await bundled("lexicon.js");
-  assert.ok(/lazyJSON\("/.test(L.text), "Wörterbuch nicht gepackt");
+  assert.ok(/lazyJSON\("/.test(L.text), "lexicon not packed");
   const P = load("lexicon.js");
-  assert.deepStrictEqual(deep(L.mod.LEX), deep(P.LEX), "Wörterbuch gepackt ≠ ungepackt");
-  assert.deepStrictEqual(deep(L.mod.NEG), deep(P.NEG), "Verneinungen gepackt ≠ ungepackt");
-  assert.ok(Object.keys(L.mod.LEX).length >= 40, "zu wenige Sprachen");
+  assert.deepStrictEqual(deep(L.mod.LEX), deep(P.LEX), "lexicon packed ≠ unpacked");
+  assert.deepStrictEqual(deep(L.mod.NEG), deep(P.NEG), "negations packed ≠ unpacked");
+  assert.ok(Object.keys(L.mod.LEX).length >= 40, "too few languages");
   assert.ok(L.mod.NEG.de.neg instanceof Set);
 
   const G = await bundled("genres.js");
-  assert.ok(/lazyJSON\("/.test(G.text) && !/\bacholitronix\b/.test(G.text), "Genre-Tabelle nicht gepackt");
+  assert.ok(/lazyJSON\("/.test(G.text) && !/\bacholitronix\b/.test(G.text), "genre table not packed");
   const plainG = load("genres.js");
   const data = JSON.parse(fs.readFileSync(path.join(ROOT, "tools", "data", "genres-all.json"), "utf8"));
   const names = [...Object.keys(data.spotify.names), ...(data.mb || []), ...Object.values(data.apple || {}).flat(), ...Object.values(data.deezer || {}).flat()];
@@ -82,11 +82,11 @@ const deep = (o) => JSON.parse(JSON.stringify(o, (_, v) => (v instanceof Set ? [
   for (const raw of names) {
     const g = norm(raw);
     const a = G.mod.best(g), b = plainG.best(g);
-    assert.equal(a?.[0], b?.[0], `Genre „${g}“: gepackt ${a?.[0]} ≠ ungepackt ${b?.[0]}`);
+    assert.equal(a?.[0], b?.[0], `genre "${g}": packed ${a?.[0]} ≠ unpacked ${b?.[0]}`);
     n++;
   }
   assert.ok(n > 5000);
-  console.log(`lazydata: ${cases.length} Packproben, Wörterbuch (${Object.keys(P.LEX).length} Sprachen) und ${n} Genre-Namen gleich – ok`);
+  console.log(`lazydata: ${cases.length} pack samples, lexicon (${Object.keys(P.LEX).length} languages) and ${n} genre names match – ok`);
 })().catch((e) => {
   console.error(e);
   process.exit(1);

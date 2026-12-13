@@ -23,8 +23,8 @@ const lists = {
   apple: Object.values(data.apple || {}).flat(),
   deezer: Object.values(data.deezer || {}).flat(),
 };
-assert.ok(lists.spotify.length >= 5000, `Spotify-Liste zu kurz: ${lists.spotify.length}`);
-for (const [src, l] of Object.entries(lists)) assert.ok(l.length > 0, `Quelle ${src} fehlt in genres-all.json`);
+assert.ok(lists.spotify.length >= 5000, `Spotify list too short: ${lists.spotify.length}`);
+for (const [src, l] of Object.entries(lists)) assert.ok(l.length > 0, `source ${src} missing from genres-all.json`);
 const miss = [];
 let total = 0;
 for (const [src, l] of Object.entries(lists)) {
@@ -37,10 +37,10 @@ for (const [src, l] of Object.entries(lists)) {
     const m = store || best(n)?.[0] || (kind === "spotify" ? GENRES : APPLE).find(([, re]) => re.test(n))?.[0] || (kind === "spotify" ? APPLE : GENRES).find(([, re]) => re.test(n))?.[0];
     if (!m || !KEYS.has(m)) miss.push(`${n} (${src})`);
     const k = genreKey(n, kind);
-    assert.ok(KEYS.has(k), `${n}: genreKey liefert ${k}`);
+    assert.ok(KEYS.has(k), `${n}: genreKey returns ${k}`);
   }
 }
-assert.ok(!miss.length, `${miss.length} von ${total} Namen ohne Profil:\n  ${miss.slice(0, 80).join("\n  ")}`);
+assert.ok(!miss.length, `${miss.length} of ${total} names without a profile:\n  ${miss.slice(0, 80).join("\n  ")}`);
 
 // ---- Stichproben, von Hand geprüft: Name → Familie (und wo es darauf ankommt, die genaue Spielart)
 const SAMPLES = [
@@ -97,27 +97,27 @@ const SAMPLES = [
 const bad = [];
 for (const [n, fam, key] of SAMPLES) {
   const k = genreKey(n);
-  if (familyOf(k) !== fam || (key && k !== key)) bad.push(`„${n}“: ${key || "Familie " + fam} erwartet, ${k} (${familyOf(k)}) gewählt`);
+  if (familyOf(k) !== fam || (key && k !== key)) bad.push(`"${n}": expected ${key || "family " + fam}, picked ${k} (${familyOf(k)})`);
 }
 assert.ok(!bad.length, bad.join("\n"));
-assert.ok(SAMPLES.length >= 150, `nur ${SAMPLES.length} Stichproben`);
+assert.ok(SAMPLES.length >= 150, `only ${SAMPLES.length} samples`);
 // pickGenre gibt die Familie mit
 const r = pickGenre({ genres: ["midwest emo"] });
 assert.equal(r.key, "emo");
 assert.equal(r.family, "rock");
-assert.equal(pickGenre({ genres: ["breakcore"] }).family, "electronic", "Breakcore ist elektronisch, nicht Rock");
+assert.equal(pickGenre({ genres: ["breakcore"] }).family, "electronic", "breakcore is electronic, not rock");
 
 // ---- eigene Festlegung je Künstler (cfg.genreArtist): gewinnt immer, conf 1, why „manual“
 const manual = { "spotify:artist:abc": "emo", def: "breakcore", ghi: "gibtsnicht" };
 assert.equal(manualFor(manual, "spotify:artist:abc"), "emo");
-assert.equal(manualFor(manual, "spotify:artist:def"), "breakcore", "Festlegung nur mit ID");
-assert.equal(manualFor({ "spotify:artist:xyz": "salsa" }, "xyz"), "salsa", "Nachfrage nur mit ID");
-assert.equal(manualFor(manual, "spotify:artist:ghi"), "", "unbekannte Spielart zählt nicht");
+assert.equal(manualFor(manual, "spotify:artist:def"), "breakcore", "manual pick only with an ID");
+assert.equal(manualFor({ "spotify:artist:xyz": "salsa" }, "xyz"), "salsa", "lookup only with an ID");
+assert.equal(manualFor(manual, "spotify:artist:ghi"), "", "unknown style does not count");
 assert.equal(manualFor(manual, ""), "");
 assert.equal(manualFor(null, "spotify:artist:abc"), "");
 const m = pickGenre({ genres: ["deep house"], apple: "Dance", artistUri: "spotify:artist:abc", manual, bpm: 124 });
 assert.deepEqual(m, { key: "emo", why: "manual", conf: 1, family: "rock" });
-assert.equal(pickGenre({ genres: ["deep house"], artistUri: "spotify:artist:zzz", manual }).key, "deephouse", "anderer Künstler: Erkennung");
+assert.equal(pickGenre({ genres: ["deep house"], artistUri: "spotify:artist:zzz", manual }).key, "deephouse", "other artist: detection");
 
 // ---- Namen für die Anzeige: „Erkannt: Emo (Rock)“
 const I18N = {
@@ -126,10 +126,10 @@ const I18N = {
 };
 const names = namesFrom(I18N, "de");
 assert.equal(names.detectedLabel({ key: "emo", family: "rock" }), "Erkannt: Emo (Rock)");
-assert.equal(names.detectedLabel({ key: "rock" }), "Erkannt: Rock", "ohne doppelte Familie");
+assert.equal(names.detectedLabel({ key: "rock" }), "Erkannt: Rock", "without a repeated family");
 assert.equal(names.detectedLabel({ key: "breakcore", manual: true }, "en"), "Detected: Breakcore (Electronic) · set by you");
 assert.equal(names.genreName("uptempo"), "Uptempo & Terrorcore");
-assert.equal(names.genreName("breakcore"), "Breakcore", "Deutsch fällt auf Englisch zurück");
+assert.equal(names.genreName("breakcore"), "Breakcore", "German falls back to English");
 assert.equal(names.familyName("rock", "en"), "Rock");
 
-console.log(`genres-all: ok (${total} Namen aus ${Object.keys(lists).length} Quellen, alle mit Profil; ${SAMPLES.length} Stichproben)`);
+console.log(`genres-all: ok (${total} names from ${Object.keys(lists).length} sources, all with a profile; ${SAMPLES.length} samples)`);

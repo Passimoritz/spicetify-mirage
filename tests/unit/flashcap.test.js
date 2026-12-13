@@ -5,7 +5,7 @@ const { load } = require("./load.js");
 
 (() => {
   const { createFlashCap, FLASH_GAP } = load("flashcap.js");
-  assert.ok(FLASH_GAP > 1 / 3, "Abstand muss über einer Drittelsekunde liegen");
+  assert.ok(FLASH_GAP > 1 / 3, "gap must exceed a third of a second");
 
   // jede Bildrate, jeder Auslöser in jedem Bild: nie mehr als 3 Blitze in einer Sekunde
   for (const fps of [24, 30, 60, 144, 1000]) {
@@ -14,10 +14,10 @@ const { load } = require("./load.js");
       const t = i / fps;
       if (cap.take(t)) hits.push(t);
     }
-    assert.ok(hits.length > 20, "es blitzt überhaupt");
+    assert.ok(hits.length > 20, "it flashes at all");
     for (let i = 0; i < hits.length; i++) {
       const n = hits.filter((h) => h >= hits[i] && h < hits[i] + 1).length;
-      assert.ok(n <= 3, `${fps} fps: ${n} Blitze in einer Sekunde`);
+      assert.ok(n <= 3, `${fps} fps: ${n} flashes in one second`);
     }
   }
 

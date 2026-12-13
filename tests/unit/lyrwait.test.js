@@ -15,13 +15,13 @@ const instr = { synced: false, instrumental: true, lines: [] };
 // ---- welches Ergebnis wird gezeigt
 {
   assert.ok(hasText(plain) && !hasText(instr) && !hasText(null));
-  assert.equal(takeLyrics(undefined, null), true, "noch nichts gezeigt: auch „nichts“ zeigen");
-  assert.equal(takeLyrics(plain, instr), false, "Instrumental verdrängt keinen Text");
-  assert.equal(takeLyrics(plain, null), false, "nichts verdrängt keinen Text");
-  assert.equal(takeLyrics(plain, synced), true, "besser ersetzt");
-  assert.equal(takeLyrics(synced, synced), false, "dasselbe nicht neu");
-  assert.equal(takeLyrics(null, plain), true, "Text nach „nichts“");
-  assert.equal(takeLyrics(instr, words), true, "Text nach Instrumental");
+  assert.equal(takeLyrics(undefined, null), true, "nothing shown yet: show „nothing“ too");
+  assert.equal(takeLyrics(plain, instr), false, "instrumental does not replace text");
+  assert.equal(takeLyrics(plain, null), false, "nothing does not replace text");
+  assert.equal(takeLyrics(plain, synced), true, "better replaces");
+  assert.equal(takeLyrics(synced, synced), false, "same one not again");
+  assert.equal(takeLyrics(null, plain), true, "text after „nothing“");
+  assert.equal(takeLyrics(instr, words), true, "text after instrumental");
 }
 
 // ---- Layout: je Song höchstens ein Wechsel
@@ -29,13 +29,13 @@ const instr = { synced: false, instrumental: true, lines: [] };
   const g = createLayoutGate();
   // Song 1: Text da (Layout bleibt), dann NetEase-Instrumental (würde früher umschalten) – bleibt
   assert.equal(g.next("s1", plain, false), false);
-  assert.equal(g.next("s1", instr, false), false, "kein Wechsel ohne Not – Text bleibt");
+  assert.equal(g.next("s1", instr, false), false, "no switch without need – text stays");
   // Song 2: nichts gefunden → einmal ins Layout ohne Liedtext
   assert.equal(g.next("s2", null, false), true);
   // ein schlichter Text danach tauscht nur den Text, nicht das Layout
-  assert.equal(g.next("s2", plain, true), true, "zweiter Wechsel nur für zeitgenauen Text");
+  assert.equal(g.next("s2", plain, true), true, "second switch only for synced text");
   // zeitgenauer Text: einmal zurück
-  assert.equal(g.next("s2", synced, true), false, "zeitgenauer Text holt das Layout zurück");
+  assert.equal(g.next("s2", synced, true), false, "synced text brings the layout back");
   // und dabei bleibt es
   assert.equal(g.next("s2", instr, false), false);
   // Song 3 (startet im Layout mit Text): Instrumental → ohne, Wort für Wort → zurück, Instrumental → bleibt
@@ -56,26 +56,26 @@ const instr = { synced: false, instrumental: true, lines: [] };
   const flush = () => queue.splice(0).forEach((f) => f());
   const d1 = { id: 1 }, d2 = { id: 2 }, d3 = { id: 3 };
   let r = sw.get(d1, "pop", "u1", 0);
-  assert.equal(r.d, null, "neuer Song: erst neutral");
-  assert.equal(builds, 0, "nichts im Bild gerechnet");
+  assert.equal(r.d, null, "new song: neutral first");
+  assert.equal(builds, 0, "nothing computed in the frame");
   r = sw.get(d1, "pop", "u1", 0);
-  assert.equal(queue.length, 1, "nur einmal eingeplant");
+  assert.equal(queue.length, 1, "scheduled only once");
   flush();
   r = sw.get(d1, "pop", "u1", 0);
   assert.equal(r.d, d1);
-  assert.equal(r.fade, 0.6, "neuer Song: 0,6 s");
+  assert.equal(r.fade, 0.6, "new song: 0.6 s");
   // genauere Taktdaten zum selben Song: bis fertig der alte Stand, dann 1,5 s
   r = sw.get(d2, "pop", "u1", 0);
-  assert.equal(r.d, d1, "alter Stand bleibt");
+  assert.equal(r.d, d1, "old state stays");
   flush();
   r = sw.get(d2, "pop", "u1", 0);
   assert.equal(r.d, d2);
-  assert.equal(r.fade, 1.5, "bessere Taktdaten: 1,5 s");
+  assert.equal(r.fade, 1.5, "better beat data: 1.5 s");
   // Liedtext, der den Look nicht ändert: kein Überblenden
   r = sw.get(d2, "pop", "u1", 1);
   flush();
   r = sw.get(d2, "pop", "u1", 1);
-  assert.equal(r.fade, 0, "gleicher Look: nicht überblenden");
+  assert.equal(r.fade, 0, "same look: no crossfade");
   // Liedtext, der die Stimmung ändert: weich
   sw.get(d2, "pop", "u1", 2);
   flush();
@@ -84,15 +84,15 @@ const instr = { synced: false, instrumental: true, lines: [] };
   const before = builds;
   sw.get(d1, "pop", "u2", 0);
   sw.get(d3, "pop", "u3", 0);
-  assert.equal(sw.get(d3, "pop", "u3", 0).d, null, "anderer Song: nicht mit alten Daten");
+  assert.equal(sw.get(d3, "pop", "u3", 0).d, null, "other song: not with old data");
   flush();
-  assert.equal(builds, before + 1, "übersprungener Song wird nicht gerechnet");
+  assert.equal(builds, before + 1, "skipped song is not computed");
   assert.equal(sw.get(d3, "pop", "u3", 0).d, d3);
   // ohne Daten: leer
   assert.equal(sw.get(null, "pop", "u3", 0).d, null);
   // Fingerabdruck und Übergänge
   assert.equal(fadeFor(null, { uri: "a" }), 0.6);
-  assert.equal(fadeFor({ uri: "a", key: "x", d: 1 }, { uri: "a", key: "y", d: 1 }), 0.6, "anderer Stil");
+  assert.equal(fadeFor({ uri: "a", key: "x", d: 1 }, { uri: "a", key: "y", d: 1 }), 0.6, "different style");
   assert.equal(lookOf(null), "");
 }
 

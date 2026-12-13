@@ -6,7 +6,7 @@ const assert = require("assert");
 const { load } = require("./load.js");
 const { createTalkGate, vividOf, tempoRatio, djVoice, outroWindow, lerpPal } = load("handover.js");
 
-test("Ausklang: erst in den letzten 16 Schlägen, Beginn auf einem Taktanfang", () => {
+test("outro: only in the last 16 beats, starting on a bar start", () => {
   const bars = Array.from({ length: 100 }, (_, i) => ({ t: i * 2 })); // 120 BPM: ein Takt = 2 s
   assert.strictEqual(outroWindow(150, 200, 120, bars), 0);
   // 16 Schläge à 0,5 s = 8 s → Beginn 192 s, das ist ein Taktanfang
@@ -23,7 +23,7 @@ test("Ausklang: erst in den letzten 16 Schlägen, Beginn auf einem Taktanfang", 
   assert.strictEqual(outroWindow(25, 28, 120, null), 0);
 });
 
-test("Tempo des nächsten Songs: halbes und doppeltes Zeitgefühl zählen als gleich", () => {
+test("next song tempo: half and double time count as equal", () => {
   assert.strictEqual(tempoRatio(128, 128), 1);
   assert.ok(Math.abs(tempoRatio(140, 70) - 1) < 1e-9);
   assert.ok(Math.abs(tempoRatio(87, 174) - 1) < 1e-9);
@@ -36,18 +36,18 @@ test("Tempo des nächsten Songs: halbes und doppeltes Zeitgefühl zählen als gl
   }
 });
 
-test("Farben des nächsten Songs: kräftig, graue Cover bekommen Mirage-Töne", () => {
+test("next song colors: vivid, gray covers get Mirage tones", () => {
   const pal = vividOf([[90, 80, 70], [60, 70, 90], [200, 190, 180]], "cool");
   assert.strictEqual(pal.length, 3);
   for (const c of pal) {
     assert.ok(c.every((v) => Number.isInteger(v) && v >= 0 && v <= 255));
-    assert.ok(Math.max(...c) - Math.min(...c) > 60, "nicht grau: " + c);
+    assert.ok(Math.max(...c) - Math.min(...c) > 60, "not gray: " + c);
   }
   assert.strictEqual(vividOf(null, "cool"), null);
   assert.deepStrictEqual(lerpPal([[0, 0, 0]], [[100, 200, 50]], 0.5), [[50, 100, 25]]);
 });
 
-test("DJ-Ansage: kurze Einwürfe kippen die Bühne nicht, lange werden ruhig, Werbung sofort", () => {
+test("DJ announcement: short interjections do not flip the stage, long ones go calm, ads immediately", () => {
   const run = (kind, sec, g = createTalkGate()) => {
     let v = 0, max = 0;
     for (let t = 0; t < sec; t += 1 / 60) max = Math.max(max, (v = g.step(kind, 1 / 60)));
@@ -72,7 +72,7 @@ test("DJ-Ansage: kurze Einwürfe kippen die Bühne nicht, lange werden ruhig, We
   assert.strictEqual(run("dj", 2, h).max, 0);
 });
 
-test("DJ-Stimme: nur ein echter Name, sonst leer (Spotify 1.3.10 schickt keinen)", () => {
+test("DJ voice: only a real name, otherwise empty (Spotify 1.3.10 sends none)", () => {
   assert.strictEqual(djVoice({ metadata: { is_narration: "true", title: "DJ" } }, { metadata: { lexicon_set_type: "your_dj" } }), "");
   assert.strictEqual(djVoice({ metadata: { "narration.voice.name": "Casey" } }), "Casey");
   assert.strictEqual(djVoice({ metadata: {} }, { metadata: { dj_voice: "Livi" } }), "Livi");

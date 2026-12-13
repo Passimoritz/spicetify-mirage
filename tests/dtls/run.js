@@ -71,10 +71,10 @@ async function attempt(port, identity, psk, timeout = 5000) {
     }
     s.stop();
     if (bin) break;
-    console.log(`dtls: ${b} antwortet nicht auf DTLS (${c.message}) – nächster`);
+    console.log(`dtls: ${b} does not answer DTLS (${c.message}) – trying next`);
   }
   if (!bin) {
-    const msg = "dtls: kein OpenSSL mit funktionierendem DTLS-Server gefunden – Ende-zu-Ende-Test übersprungen";
+    const msg = "dtls: no OpenSSL with a working DTLS server found – end-to-end test skipped";
     if (REQUIRE) {
       console.error(msg);
       process.exit(1);
@@ -98,21 +98,21 @@ async function attempt(port, identity, psk, timeout = 5000) {
     }
     await sleep(400);
     c.close();
-    assert.ok(closed, "close-Ereignis fehlt");
-    assert.strictEqual(c.send(Buffer.from("x")), false, "nach close darf nichts mehr rausgehen");
+    assert.ok(closed, "close event missing");
+    assert.strictEqual(c.send(Buffer.from("x")), false, "nothing may go out after close");
     await sleep(300);
     s.stop();
-    for (const i of [0, 12, 24]) assert.ok(s.out.includes(`frame ${i} mirage`), `Server hat Bild ${i} nicht entschlüsselt:\n${s.out}`);
-    assert.ok(!/not what we expected/i.test(s.out), "Server meldet eine fremde Identität");
-    console.log(`dtls: Handshake + 25 Bilder in ${Date.now() - t0} ms ok`);
+    for (const i of [0, 12, 24]) assert.ok(s.out.includes(`frame ${i} mirage`), `server did not decrypt frame ${i}:\n${s.out}`);
+    assert.ok(!/not what we expected/i.test(s.out), "server reports a foreign identity");
+    console.log(`dtls: handshake + 25 frames in ${Date.now() - t0} ms ok`);
   }
   // 2) falscher Schlüssel: Finished passt nicht, der Server bricht ab (oder schweigt) – nie „verbunden“
   {
     const s = await server(bin);
     const c = await attempt(s.port, ID, "ffffffffffffffffffffffffffffffff", 4000);
     s.stop();
-    assert.ok(c instanceof Error, "falscher Schlüssel wurde angenommen");
-    console.log("dtls: falscher Schlüssel abgelehnt (" + c.message + ")");
+    assert.ok(c instanceof Error, "wrong key was accepted");
+    console.log("dtls: wrong key rejected (" + c.message + ")");
   }
   // 3) andere Identität: s_server nimmt jede an und warnt nur („not what we expected“). Geprüft wird, dass die
   //    Identität genau so ankommt, wie sie gesendet wurde – die richtige oben ohne Warnung, diese mit.
@@ -122,8 +122,8 @@ async function attempt(port, identity, psk, timeout = 5000) {
     if (!(c instanceof Error)) c.close();
     await sleep(300);
     s.stop();
-    assert.ok(/someone-else/.test(s.out) && /not what we expected/i.test(s.out), "Identität kam nicht wie gesendet an:\n" + s.out);
-    console.log("dtls: Identität kommt unverändert an");
+    assert.ok(/someone-else/.test(s.out) && /not what we expected/i.test(s.out), "identity did not arrive as sent:\n" + s.out);
+    console.log("dtls: identity arrives unchanged");
   }
   console.log("dtls run: ok");
 })().catch((e) => {

@@ -122,25 +122,25 @@ function fakeHa() {
     beat();
     await sleep(360); // über 0,34 s: schneller lässt die Blitz-Schranke keine Schläge durch
   }
-  assert.ok(lights.active(), "Party sollte als aktiv gelten");
+  assert.ok(lights.active(), "party should count as active");
 
   // Hue: nur Lampen 1 und 2 (3 ist ausgenommen, 4 gehört zu einem anderen Raum), nie heller als 40 %
   const partyPuts = [...hueDev.puts];
-  assert.ok(partyPuts.length >= 2, "Hue hat keine Befehle bekommen");
+  assert.ok(partyPuts.length >= 2, "Hue received no commands");
   assert.deepStrictEqual([...new Set(partyPuts.map((p) => p.id))].sort(), ["1", "2"]);
-  for (const p of partyPuts) assert.ok(p.body.bri >= 1 && p.body.bri <= Math.round(254 * 0.4), `Hue zu hell: ${p.body.bri}`);
-  assert.strictEqual(hueDev.lights[2].state.on, true, "ausgeschaltete Lampe sollte für die Party an sein");
+  for (const p of partyPuts) assert.ok(p.body.bri >= 1 && p.body.bri <= Math.round(254 * 0.4), `Hue too bright: ${p.body.bri}`);
+  assert.strictEqual(hueDev.lights[2].state.on, true, "lamp that was off should be on for the party");
   assert.deepStrictEqual(hueDev.lights[3].state, before[3].state);
 
   // WLED: war aus → für die Party an; Echtzeitbilder im DRGB-Format, kein Kanal über 40 %
   assert.deepStrictEqual(wledDev.posts[0], { on: true });
   assert.strictEqual(wledDev.state.on, true);
-  assert.ok(frames.length > 3, "keine WLED-Bilder angekommen");
+  assert.ok(frames.length > 3, "no WLED frames arrived");
   for (const f of frames) {
     assert.strictEqual(f.length, 2 + 10 * 3);
     assert.strictEqual(f[0], 2);
     assert.strictEqual(f[1], 2);
-    assert.ok(Math.max(...f.subarray(2)) <= Math.round(255 * 0.4), "WLED zu hell");
+    assert.ok(Math.max(...f.subarray(2)) <= Math.round(255 * 0.4), "WLED too bright");
   }
 
   // Home Assistant: Schnappschuss genau einmal und ohne das ausgenommene Licht, Befehle nur an die übrigen
@@ -148,10 +148,10 @@ function fakeHa() {
   assert.strictEqual(snaps.length, 1);
   assert.deepStrictEqual(snaps[0].body, { scene_id: "mirage_before_party", snapshot_entities: ["light.sofa", "light.desk"] });
   const haOn = haDev.calls.filter((c) => c.svc === "light/turn_on");
-  assert.ok(haOn.length >= 2, "Home Assistant hat keine Befehle bekommen");
+  assert.ok(haOn.length >= 2, "Home Assistant received no commands");
   for (const c of haOn) {
     assert.ok(["light.sofa", "light.desk"].includes(c.body.entity_id));
-    assert.ok(c.body.brightness <= Math.round(255 * 0.4), `HA zu hell: ${c.body.brightness}`);
+    assert.ok(c.body.brightness <= Math.round(255 * 0.4), `HA too bright: ${c.body.brightness}`);
   }
   assert.deepStrictEqual([...haDev.auth], [`Bearer ${HA_TOKEN}`]);
 
@@ -164,8 +164,8 @@ function fakeHa() {
     beat();
     await sleep(360); // über 0,34 s: schneller lässt die Blitz-Schranke keine Schläge durch
   }
-  assert.ok(hueDev.puts.some((p) => p.id === "3"), "Lampe 3 sollte nach dem Wieder-Aufnehmen mitmachen");
-  assert.strictEqual(haDev.calls.filter((c) => c.svc === "scene/create").length, 1, "zweiter Schnappschuss hätte Partyfarben gemerkt");
+  assert.ok(hueDev.puts.some((p) => p.id === "3"), "lamp 3 should join again after being re-added");
+  assert.strictEqual(haDev.calls.filter((c) => c.svc === "scene/create").length, 1, "second snapshot would have stored party colors");
 
   /* ---- Party vorbei (oder App wird beendet): alles zurück */
   const n = hueDev.puts.length;
@@ -173,13 +173,13 @@ function fakeHa() {
   assert.strictEqual(lights.active(), false);
   for (const id of ["1", "2", "3"]) {
     const now = hueDev.lights[id].state, was = before[id].state;
-    assert.strictEqual(now.on, was.on, `Hue ${id}: an/aus`);
-    assert.strictEqual(now.bri, was.bri, `Hue ${id}: Helligkeit`);
-    if (was.colormode === "xy") assert.deepStrictEqual(now.xy, was.xy, `Hue ${id}: Farbe`);
-    else assert.strictEqual(now.ct, was.ct, `Hue ${id}: Farbtemperatur`);
+    assert.strictEqual(now.on, was.on, `Hue ${id}: on/off`);
+    assert.strictEqual(now.bri, was.bri, `Hue ${id}: brightness`);
+    if (was.colormode === "xy") assert.deepStrictEqual(now.xy, was.xy, `Hue ${id}: color`);
+    else assert.strictEqual(now.ct, was.ct, `Hue ${id}: color temperature`);
   }
-  assert.deepStrictEqual(hueDev.lights[4].state, before[4].state, "Lampe im anderen Raum wurde angefasst");
-  assert.strictEqual(hueDev.puts.length - n, 3, "genau ein Wiederherstellen je Lampe");
+  assert.deepStrictEqual(hueDev.lights[4].state, before[4].state, "lamp in the other room was touched");
+  assert.strictEqual(hueDev.puts.length - n, 3, "exactly one restore per lamp");
   assert.deepStrictEqual(wledDev.state, { on: false, bri: 90 });
   assert.deepStrictEqual(haDev.calls.at(-1), { svc: "scene/turn_on", body: { entity_id: "scene.mirage_before_party", transition: 1 } });
 

@@ -15,11 +15,11 @@ const yes = {
 for (const [n, want] of Object.entries(yes)) {
   const got = genreOfName(n);
   // genaue Spielart oder wenigstens dieselbe Familie
-  assert.ok(got === want || (got && familyOf(got) === familyOf(want)), `„${n}“ → ${want}, bekam „${got}“`);
+  assert.ok(got === want || (got && familyOf(got) === familyOf(want)), `"${n}" → ${want}, got "${got}"`);
 }
 // ---- Ordnernamen, die KEIN Genre sind
 for (const n of ["Music", "Musik", "Downloads", "Party", "Party Hits", "Hits 2019", "Favoriten", "Various Artists", "2019", "CD1", "Disc 2", "Pasca", "Daft Punk", "Unsorted", "New Folder", "Summer Vibes", "Best Of", "Rock am Ring 2019 Mitschnitt von der Hauptbühne mit allen Bands"])
-  assert.strictEqual(genreOfName(n), "", `„${n}“ ist kein Genre, bekam „${genreOfName(n)}“`);
+  assert.strictEqual(genreOfName(n), "", `"${n}" is not a genre, got "${genreOfName(n)}"`);
 
 // ---- Pfad: Dateiname und Laufwerk ab, von innen nach außen
 assert.deepStrictEqual(foldersOf("C:\\Users\\Pasca\\Music\\Techno\\Artist\\track.mp3"), ["Artist", "Techno", "Music", "Pasca", "Users"]);
@@ -31,7 +31,7 @@ const bpm = {
   "Track Name [128 BPM]": 128, "Track 128bpm": 128, "BPM: 174": 174, "Song (Extended Mix) 8A 128": 128, "Song - 124 - 11B": 124, "Song Am 126": 126,
   "Song 128,5 BPM": 128.5, "01 Track Name": 0, "Track Name 2019": 0, "Song (Remix) 7": 0, "Song 1A 300": 0, "Number 99": 0, "Opus 128": 0,
 };
-for (const [s, want] of Object.entries(bpm)) assert.strictEqual(bpmOfText(s), want, `Tempo aus „${s}“`);
+for (const [s, want] of Object.entries(bpm)) assert.strictEqual(bpmOfText(s), want, `tempo from "${s}"`);
 
 // ---- alles zusammen
 let h = localHints({ path: "D:\\DJ\\Deep House\\2024\\Artist - Song (Original Mix) 6A 122.mp3", file: "Artist - Song (Original Mix) 6A 122.mp3", title: "Song (Original Mix)", album: "" });

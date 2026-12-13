@@ -9,7 +9,7 @@ const T = (cam, bpm, loud = -8) => ({ cam, bpm, loud });
 assert.equal(camDist("8A", "8A"), 0);
 assert.equal(camDist("8A", "8B"), 1);
 assert.equal(camDist("8A", "9A"), 1);
-assert.equal(camDist("12A", "1A"), 1, "das Rad schließt sich");
+assert.equal(camDist("12A", "1A"), 1, "the wheel wraps around");
 assert.equal(camDist("8A", "10A"), 2);
 assert.equal(camDist("8A", "3B"), 3);
 assert.equal(camDist("", "8A"), 3);
@@ -23,9 +23,9 @@ assert.equal(fit(null, T("8A", 120)), 0);
 const cur = T("8A", 122, -9);
 const queue = [T("3B", 174, -5), T("9A", 124, -8), T("2A", 95, -11), T("8B", 121, -9), null, T("8A", 123, -8.5), T("10A", 126, -6), T("9B", 125, -7)];
 const order = orderQueue(cur, queue);
-assert.deepEqual(order.slice().sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7], "jeder Song genau einmal");
-assert.equal(order[order.length - 1], 4, "Song ohne Daten bleibt hinten");
-assert.ok(chainScore(cur, order.map((i) => queue[i])) > chainScore(cur, queue) + 0.1, "die Übergänge passen deutlich besser");
+assert.deepEqual(order.slice().sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7], "every song exactly once");
+assert.equal(order[order.length - 1], 4, "song without data stays at the end");
+assert.ok(chainScore(cur, order.map((i) => queue[i])) > chainScore(cur, queue) + 0.1, "the transitions fit much better");
 // der erste Song schließt harmonisch und im Tempo an den laufenden an
 assert.ok(camDist(cur.cam, queue[order[0]].cam) <= 1);
 assert.ok(Math.abs(queue[order[0]].bpm - cur.bpm) <= 4);
@@ -51,8 +51,8 @@ assert.ok(chainScore(null, o2.map((i) => queue[i])) >= chainScore(null, queue));
 // Energiekurve: bei gleicher Tonart und gleichem Tempo steht der lauteste Song weder ganz vorn noch ganz hinten
 const flat = [T("8A", 120, -4), T("8A", 120, -12), T("8A", 120, -8), T("8A", 120, -10), T("8A", 120, -6)];
 const o3 = orderQueue(T("8A", 120, -11), flat);
-assert.ok(o3[0] === 1 || o3[0] === 3, "es beginnt ruhig");
-assert.ok(o3.indexOf(0) >= 2 && o3.indexOf(0) < 4, "der Höhepunkt liegt hinten, aber nicht am Ende");
+assert.ok(o3[0] === 1 || o3[0] === 3, "it starts calm");
+assert.ok(o3.indexOf(0) >= 2 && o3.indexOf(0) < 4, "the peak is late, but not at the end");
 // ---- Verschieben: gegen Spotifys eigene Regel geprüft (aus dem Client abgeschrieben: reorderQueue in xpui-modules.js)
 function spotifyReorder(tracks, list, loc) {
   const same = (a, t) => (a.uid && t.uid ? a.uid === t.uid : a.uri === t.uri);
@@ -91,5 +91,5 @@ assert.equal(planMove([R("a")], ["a", "b"].map(R), null), null);
 // derselbe Song zweimal in der Warteschlange: die uid unterscheidet
 const twice = [{ uri: "spotify:track:a", uid: "1" }, R("b"), { uri: "spotify:track:a", uid: "2" }];
 assert.equal(apply(twice, [twice[2], twice[1], twice[0]], null).map((x) => x.uid).join(""), "2ub1");
-assert.ok(sameRef({ uri: "x" }, { uri: "x", uid: "1" }), "ohne uid zählt die Adresse");
+assert.ok(sameRef({ uri: "x" }, { uri: "x", uid: "1" }), "without uid the URI counts");
 console.log("djorder: ok");

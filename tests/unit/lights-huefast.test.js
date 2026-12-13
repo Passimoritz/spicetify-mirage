@@ -120,13 +120,13 @@ async function party(lights, ms, extra = {}) {
     const startAt = bridge.log.find((x) => x.what === "start").t;
     // Lampen des Bereichs (1, 2, 9) bekommen ab dem Einschalten kein REST mehr – nur Lampe 3
     const puts = bridge.log.filter((x) => x.what === "put");
-    assert.ok(puts.length >= 1, "Lampe 3 sollte per REST weiterlaufen");
-    assert.deepStrictEqual([...new Set(puts.map((p) => p.id))], ["3"], "REST hat Lampen des Bereichs angefasst");
+    assert.ok(puts.length >= 1, "lamp 3 should keep running via REST");
+    assert.deepStrictEqual([...new Set(puts.map((p) => p.id))], ["3"], "REST touched lamps of the area");
     // 50 Bilder pro Sekunde (Toleranz für Zeitgeber), Format HueStream mit Bereichs-ID und zwei Kanälen
     const f = dt.frames, span = (f.at(-1).t - f[0].t) / 1000;
     const rate = (f.length - 1) / span;
     // Soll 50/s; mit der virtuellen Uhr (lights-clock.js) exakt, unabhängig von der Last auf dem Rechner
-    assert.ok(rate > 48 && rate < 52, `Bildrate ${rate.toFixed(1)}/s`);
+    assert.ok(rate > 48 && rate < 52, `frame rate ${rate.toFixed(1)}/s`);
     for (const { buf } of f) {
       assert.strictEqual(buf.subarray(0, 9).toString(), "HueStream");
       assert.strictEqual(buf.subarray(16, 52).toString(), AREA);
@@ -138,13 +138,13 @@ async function party(lights, ms, extra = {}) {
     // Party vorbei: erst Stream zu und Streamen aus, dann REST-Wiederherstellen für alle gemerkten Lampen
     await clock.wait(lights.stopAll());
     const stopAt = bridge.log.find((x) => x.what === "stop").t;
-    assert.ok(f.closedAt <= stopAt, "DTLS erst nach dem Ausschalten geschlossen");
+    assert.ok(f.closedAt <= stopAt, "DTLS closed only after switching off");
     const restores = bridge.log.filter((x) => x.what === "put" && x.body.transitiontime === 10);
     assert.deepStrictEqual(restores.map((x) => x.id).sort(), ["1", "2", "3", "9"]);
-    assert.ok(restores.every((x) => x.t >= stopAt), "REST vor dem Ende des Streams");
+    assert.ok(restores.every((x) => x.t >= stopAt), "REST before the end of the stream");
     for (const id of ["1", "2", "3", "9"]) {
-      assert.strictEqual(bridge.lights[id].state.on, before[id].state.on, `Lampe ${id} an/aus`);
-      assert.deepStrictEqual(bridge.lights[id].state.xy, before[id].state.xy, `Lampe ${id} Farbe`);
+      assert.strictEqual(bridge.lights[id].state.on, before[id].state.on, `lamp ${id} on/off`);
+      assert.deepStrictEqual(bridge.lights[id].state.xy, before[id].state.xy, `lamp ${id} color`);
     }
     assert.ok(startAt < stopAt);
     assert.strictEqual(lights.hueFast(), "off");
@@ -152,7 +152,7 @@ async function party(lights, ms, extra = {}) {
     assert.deepStrictEqual(updates, []);
     assert.ok(logs.some((l) => /hue fast: streaming 2 channels/.test(l)));
     const text = logs.join("\n");
-    assert.ok(!text.includes(USER) && !text.toLowerCase().includes(CKEY.toLowerCase()), "Schlüssel im Protokoll");
+    assert.ok(!text.includes(USER) && !text.toLowerCase().includes(CKEY.toLowerCase()), "key in the log");
   }
 
   /* ---- B) DTLS scheitert: zurück auf REST (auch für die Bereichslampen), Streamen wieder aus, kein neuer Versuch
@@ -162,11 +162,11 @@ async function party(lights, ms, extra = {}) {
     const cfg = base(), logs = [], dt = fakeDtls("fail");
     const lights = createLights(() => cfg, (s) => logs.push(String(s)), { hueV2Base: `http://127.0.0.1:${port}`, dtlsConnect: dt.connect });
     await party(lights, 2200);
-    assert.strictEqual(dt.calls.length, 1, "neuer Versuch vor Ablauf einer Minute");
+    assert.strictEqual(dt.calls.length, 1, "retry before one minute passed");
     assert.strictEqual(lights.hueFast(), "off");
     assert.deepStrictEqual(bridge.log.filter((x) => x.what !== "put").map((x) => x.what), ["start", "stop"]);
     const ids = new Set(bridge.log.filter((x) => x.what === "put").map((x) => x.id));
-    assert.ok(ids.has("1") || ids.has("2"), "REST übernimmt die Bereichslampen nicht");
+    assert.ok(ids.has("1") || ids.has("2"), "REST does not take over the area lamps");
     assert.ok(logs.some((l) => /hue fast: back to REST \(dtls timeout\)/.test(l)), logs.join("|"));
     await clock.wait(lights.stopAll());
   }
@@ -183,10 +183,10 @@ async function party(lights, ms, extra = {}) {
     dt.conn().emit("error", new Error("alert 20"));
     await party(lights, 1300);
     assert.strictEqual(lights.hueFast(), "off");
-    assert.strictEqual(dt.frames.length, n, "nach dem Abbruch noch Bilder");
-    assert.ok(bridge.log.some((x) => x.what === "stop"), "Streamen nicht ausgeschaltet");
+    assert.strictEqual(dt.frames.length, n, "frames still sent after the drop");
+    assert.ok(bridge.log.some((x) => x.what === "stop"), "streaming not switched off");
     const after = bridge.log.filter((x) => x.what === "put" && x.t > bridge.log.find((y) => y.what === "stop").t);
-    assert.ok(after.some((x) => x.id === "1" || x.id === "2"), "REST übernimmt nach dem Abbruch nicht");
+    assert.ok(after.some((x) => x.id === "1" || x.id === "2"), "REST does not take over after the drop");
     await clock.wait(lights.stopAll());
   }
 
@@ -213,10 +213,10 @@ async function party(lights, ms, extra = {}) {
     for (const { buf } of dt.frames) {
       for (const o of [53, 60]) {
         const rgb = [buf.readUInt16BE(o), buf.readUInt16BE(o + 2), buf.readUInt16BE(o + 4)];
-        assert.strictEqual(Math.min(...rgb), 0, "nf: Weißanteil im Stream");
+        assert.strictEqual(Math.min(...rgb), 0, "nf: white component in the stream");
       }
       const m = Math.max(buf.readUInt16BE(53), buf.readUInt16BE(55), buf.readUInt16BE(57));
-      if (prev !== null) assert.ok(Math.abs(m - prev) < 65535 * 0.12, "nf: Helligkeit springt");
+      if (prev !== null) assert.ok(Math.abs(m - prev) < 65535 * 0.12, "nf: brightness jumps");
       prev = m;
     }
     await clock.wait(lights.stopAll());
@@ -241,7 +241,7 @@ async function party(lights, ms, extra = {}) {
     const v2 = createHueV2({ base: b, key: USER, bridgeId: "001788FFFE4A5B6C", onPin: (x) => pins.push(x) });
     assert.strictEqual(await clock.wait(v2.appId()), APPID);
     assert.deepStrictEqual(pins, [fp]);
-    assert.strictEqual(await clock.wait(v2.appId()), APPID, "zweite Anfrage mit gemerktem Fingerabdruck");
+    assert.strictEqual(await clock.wait(v2.appId()), APPID, "second request with remembered fingerprint");
     assert.strictEqual(pins.length, 1);
     assert.deepStrictEqual(seen, [USER, USER]);
     // falsche Bridge-ID, falscher Fingerabdruck, gar nichts: der Schlüssel geht nicht raus
@@ -249,7 +249,7 @@ async function party(lights, ms, extra = {}) {
       const bad = createHueV2({ base: b, key: USER, timeout: 1500, ...o });
       assert.strictEqual(await clock.wait(bad.appId()), "", JSON.stringify(o));
     }
-    assert.strictEqual(seen.length, 2, "Schlüssel ging an eine nicht bestätigte Gegenstelle");
+    assert.strictEqual(seen.length, 2, "key was sent to an unverified peer");
     // gemerkter Fingerabdruck passt
     assert.strictEqual(await clock.wait(createHueV2({ base: b, key: USER, pin: fp }).appId()), APPID);
     srv.close();

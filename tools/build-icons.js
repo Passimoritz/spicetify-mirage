@@ -23,7 +23,7 @@ function loadIcons() {
 }
 const inner = (svg, name) => {
   const m = /^<svg[^>]*>([\s\S]*)<\/svg>$/.exec(svg || "");
-  if (!m) throw new Error("Symbol fehlt oder ist kein <svg>: " + name);
+  if (!m) throw new Error("Symbol missing or not an <svg>: " + name);
   return m[1];
 };
 // das Sprite als ein Block (Zeilen mit \n getrennt)
@@ -39,18 +39,18 @@ const toLf = (s) => s.split(CRLF).join("\n");
 function main() {
   const raw = fs.readFileSync(PAGE, "utf8"), crlf = raw.includes(CRLF), html = toLf(raw);
   const a = html.indexOf(START), b = html.indexOf(END);
-  if (a < 0 || b < a) throw new Error("Marken für das Sprite fehlen in docs/live/index.html");
+  if (a < 0 || b < a) throw new Error("Sprite markers missing in docs/live/index.html");
   const next = html.slice(0, a) + sprite() + html.slice(b + END.length);
   if (process.argv.includes("--check")) {
     if (next !== html) {
-      console.error("docs/live/index.html: das Symbol-Sprite passt nicht zu src/icons.js – npm run icons");
+      console.error("docs/live/index.html: the symbol sprite does not match src/icons.js – run npm run icons");
       process.exit(1);
     }
-    console.log("Sprite der Handy-Seite ist aktuell");
+    console.log("Phone page sprite is up to date");
     return;
   }
   if (next !== html) fs.writeFileSync(PAGE, crlf ? next.split("\n").join(CRLF) : next);
-  console.log(next === html ? "Sprite war schon aktuell" : "Sprite geschrieben");
+  console.log(next === html ? "Sprite was already up to date" : "Sprite written");
 }
 if (require.main === module) main();
 module.exports = { sprite, toLf, PHONE_UI };

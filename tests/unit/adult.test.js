@@ -8,8 +8,8 @@ const { load } = require("./load.js");
 
 const { adultHits, adultLangs, adultPlan, ADULT_CATS } = load("adultwords.js");
 const cats = (text, langs = ["en"], main) => adultHits(text, langs, main).map((h) => h.c);
-const one = (text, c, langs, main) => assert.deepStrictEqual(cats(text, langs, main), [c], `„${text}“ → ${c} (war ${cats(text, langs, main).join(",") || "nichts"})`);
-const none = (text, langs, main) => assert.deepStrictEqual(cats(text, langs, main), [], `„${text}“ → nichts (war ${cats(text, langs, main).join(",")})`);
+const one = (text, c, langs, main) => assert.deepStrictEqual(cats(text, langs, main), [c], `"${text}" → ${c} (got ${cats(text, langs, main).join(",") || "nothing"})`);
+const none = (text, langs, main) => assert.deepStrictEqual(cats(text, langs, main), [], `"${text}" → nothing (got ${cats(text, langs, main).join(",")})`);
 
 // ---- Waffen
 for (const t of ["I keep a glock on me", "pull up with the strap", "got the blicky in my coat", "pew", "he fired a shot at me", "bullets in the chamber", "shootin' at the opps", "my nine is a pistol", "revolver spinning"]) assert.ok(cats(t).includes("gun"), t);
@@ -124,14 +124,14 @@ const read = (f) => fs.readFileSync(path.join(SRC, f), "utf8");
 const cfgSrc = read("config.js");
 assert.ok(/^ {2}adultMode: false,/m.test(cfgSrc), "adultMode: false in DEFAULTS");
 const st = read("settings.js");
-assert.ok(/adultRow\(/.test(st), "Erwachsenen-Modus im Einstellungs-Dialog");
+assert.ok(/adultRow\(/.test(st), "adult mode in the settings dialog");
 const im = read("immersive.js");
-assert.ok(!/adultMode\s*=/.test(im), "kein Schalter im Schnellmenü (immersive.js schreibt adultMode nie)");
+assert.ok(!/adultMode\s*=/.test(im), "no toggle in the quick menu (immersive.js never writes adultMode)");
 {
   const ui = read("adultui.js");
   // Einschalten nur über die Bestätigung, Ausschalten sofort
-  assert.ok(/cfg\.adultMode = true/.test(ui) && ui.indexOf("cfg.adultMode = true") > ui.indexOf("adultYes"), "an erst nach „Ich bin 18+“");
-  assert.ok(/cfg\.adultMode = false/.test(ui), "aus sofort");
+  assert.ok(/cfg\.adultMode = true/.test(ui) && ui.indexOf("cfg.adultMode = true") > ui.indexOf("adultYes"), "on only after \"I am 18+\"");
+  assert.ok(/cfg\.adultMode = false/.test(ui), "off immediately");
 }
 
 // ---- Texte in allen Sprachen
@@ -139,8 +139,8 @@ Object.assign(globalThis, { window: { Spicetify: {} }, document: { documentEleme
 if (!globalThis.navigator) globalThis.navigator = { language: "en", languages: ["en"] };
 const { ADULT_TEXT } = load("i18n-adult.js");
 const keys = Object.keys(ADULT_TEXT.en);
-assert.strictEqual(Object.keys(ADULT_TEXT).length, 14, "14 Sprachen");
+assert.strictEqual(Object.keys(ADULT_TEXT).length, 14, "14 languages");
 for (const [l, v] of Object.entries(ADULT_TEXT)) for (const k of keys) assert.ok(v[k] && v[k].length > 1, `${l}.${k}`);
-for (const [l, v] of Object.entries(ADULT_TEXT)) assert.ok(/18/.test(v.adultMode + v.adultModeHint), `${l}: 18+ steht dabei`);
+for (const [l, v] of Object.entries(ADULT_TEXT)) assert.ok(/18/.test(v.adultMode + v.adultModeHint), `${l}: mentions 18+`);
 
-console.log(`adult: ok (${ADULT_CATS.length} Kategorien)`);
+console.log(`adult: ok (${ADULT_CATS.length} categories)`);

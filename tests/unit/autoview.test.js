@@ -20,8 +20,8 @@ const pick = (o, mem) => chooseView(S(o), mem).mode;
   assert.equal(itemKind({ uri: "spotify:track:dj", metadata: { is_narration: "true" } }), "talk");
   assert.equal(itemKind(null), "none");
   const lines = [{ t: 0, text: "a" }];
-  assert.equal(lyricKind({ synced: true, lines }, false), "synced", "zeitgenauer Text zählt sofort");
-  assert.equal(lyricKind({ synced: false, lines }, false), "pending", "einfacher Text: die Suche kann noch Besseres finden");
+  assert.equal(lyricKind({ synced: true, lines }, false), "synced", "synced lyrics count right away");
+  assert.equal(lyricKind({ synced: false, lines }, false), "pending", "plain lyrics: the search may still find something better");
   assert.equal(lyricKind(null, false), "pending");
   assert.equal(lyricKind({ synced: false, lines }, true), "plain");
   assert.equal(lyricKind(null, true), "none");
@@ -30,15 +30,15 @@ const pick = (o, mem) => chooseView(S(o), mem).mode;
 
 // ---- beste Ansicht
 {
-  assert.equal(preferred(S({})), "mix", "zeitgenauer Text, Analyse, breites Fenster: Mix");
+  assert.equal(preferred(S({})), "mix", "synced lyrics, analysis, wide window: mix");
   assert.equal(preferred(S({ analysis: false })), "lyrics");
   assert.equal(preferred(S({ wide: false })), "lyrics");
   assert.equal(preferred(S({ lyrics: "none" })), "viz");
   assert.equal(preferred(S({ lyrics: "plain" })), "viz");
-  assert.equal(preferred(S({ lyrics: "none", canvas: true })), "cover", "ohne Text mit Canvas: Cover mit dem Video");
-  assert.equal(preferred(S({ lyrics: "synced", canvas: true, analysis: false })), "lyrics", "Liedtext geht dem Canvas vor");
-  assert.equal(preferred(S({ kind: "talk", lyrics: "none" })), "cover", "Podcast/Hörbuch: Cover");
-  for (const o of [{}, { lyrics: "none" }, { kind: "talk" }, { canvas: true }, { analysis: false }]) assert.notEqual(preferred(S(o)), "party", "Party wird nie gewählt");
+  assert.equal(preferred(S({ lyrics: "none", canvas: true })), "cover", "no lyrics with Canvas: cover with the video");
+  assert.equal(preferred(S({ lyrics: "synced", canvas: true, analysis: false })), "lyrics", "lyrics take priority over Canvas");
+  assert.equal(preferred(S({ kind: "talk", lyrics: "none" })), "cover", "podcast/audiobook: cover");
+  for (const o of [{}, { lyrics: "none" }, { kind: "talk" }, { canvas: true }, { analysis: false }]) assert.notEqual(preferred(S(o)), "party", "party is never chosen");
 }
 
 // ---- wann gewechselt wird
@@ -89,7 +89,7 @@ const pick = (o, mem) => chooseView(S(o), mem).mode;
     seen.push(cur);
   }
   assert.equal(seen.join(), "lyrics,viz,viz,viz,viz,viz,viz,viz,viz,viz");
-  assert.equal(switches, 2, "zehn Songs im Wechsel: zwei Wechsel (öffnen, erster Song ohne Text)");
+  assert.equal(switches, 2, "ten alternating songs: two switches (open, first song without lyrics)");
   // danach ein Album mit Gesang: nach dem zweiten Song zurück zum Liedtext
   for (let i = 0; i < 3; i++) {
     const r = chooseView(S({ current: cur, lyrics: "synced", analysis: false }), mem);
@@ -138,7 +138,7 @@ const pick = (o, mem) => chooseView(S(o), mem).mode;
   const syl = { synced: true, lang: "en", lines: [line({ syl: [{ t: 0, n: 3 }] }), line({ syl: [{ t: 1, n: 3 }] }), line()] };
   const yrc = { synced: true, wordSynced: true, lang: "", lines: [line({ words: [{ t: 0, d: 100, text: "one" }] })] };
   assert.equal(wordTimed(lineOnly), false);
-  assert.equal(wordTimed(syl), true, "Silbenzeiten von Spotify in den meisten Zeilen");
+  assert.equal(wordTimed(syl), true, "Spotify syllable timings in most lines");
   assert.equal(wordTimed(yrc), true);
   assert.equal(wordTimed({ synced: false, lines: [line()] }), false);
   assert.equal(wordTimed(null), false);
@@ -146,7 +146,7 @@ const pick = (o, mem) => chooseView(S(o), mem).mode;
   assert.equal(wordTimed({ synced: true, lines: [line({ syl: [{ t: 0, n: 3 }] }), { t: 5, text: "♪" }, { t: 9, text: "♪" }] }), true);
   assert.equal(langKnown("en"), true);
   assert.equal(langKnown("pt-BR"), true);
-  assert.equal(langKnown(""), true, "ohne Angabe gilt die Sprache als bekannt");
+  assert.equal(langKnown(""), true, "without a value the language counts as known");
   assert.equal(langKnown("is"), false);
   // drei Zustände: aus · an (jeder Song) · automatisch
   assert.equal(playfulFor(false, "auto", yrc), false);
@@ -156,7 +156,7 @@ const pick = (o, mem) => chooseView(S(o), mem).mode;
   assert.equal(playfulFor(true, "auto", syl), true);
   assert.equal(playfulFor(true, "auto", yrc), true);
   assert.equal(playfulFor(true, "auto", { ...syl, lang: "is" }), false);
-  assert.equal(playfulFor(true, undefined, lineOnly), true, "ohne Angabe wie bisher: jeder Song");
+  assert.equal(playfulFor(true, undefined, lineOnly), true, "without a value as before: every song");
   // die Sprachliste ist die des Wörterbuchs
   const dir = path.join(__dirname, "..", "..", "src", "lexicon");
   const langs = ["a", "b", "c"].flatMap((f) => Object.keys(JSON.parse(fs.readFileSync(path.join(dir, `lex-${f}.json`), "utf8"))));

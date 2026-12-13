@@ -14,7 +14,7 @@ const path = require("path");
 
 const css = fs.readFileSync(path.join(__dirname, "..", "..", "Mirage", "user.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const reg = new Set([...css.matchAll(/@property\s+(--[\w-]+)/g)].map((m) => m[1]));
-assert.ok(reg.size >= 3, "angemeldete Variablen gefunden: " + [...reg]);
+assert.ok(reg.size >= 3, "registered properties found: " + [...reg]);
 
 // Regeln mit Selektor und Block (verschachtelte @media-Blöcke: der innere Selektor zählt)
 const bad = [];
@@ -26,13 +26,13 @@ for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const p of reg) if (new RegExp(`(^|[\\s,])${p}(?![\\w-])`).test(d[1])) bad.push(`${sel.replace(/\s+/g, " ")}: transition ${p}`);
   }
 }
-assert.deepStrictEqual(bad, [], "Übergang auf angemeldeter Variable:\n  " + bad.join("\n  "));
+assert.deepStrictEqual(bad, [], "transition on a registered property:\n  " + bad.join("\n  "));
 
 // die beiden Stellen von damals: die Farbfläche gleitet als background-color, der Schein der Leiste ohne Übergang
 const flash = css.match(/#mirage-immersive \.m-im-flash \{([^}]*)\}/)[1];
-assert.match(flash, /transition:\s*background-color/, "Farbfläche: Farbe gleitet als background-color");
-assert.match(flash, /background-color:\s*var\(--m-fc/, "Farbfläche: Farbe aus --m-fc");
-assert.ok(!reg.has("--m-fc"), "--m-fc ist nicht mehr angemeldet (braucht es ohne Übergang nicht)");
-assert.ok(!/\.m-sparse \.m-im-bar\s*\{[^}]*transition/.test(css), "ruhige Cover-Ansicht: kein Übergang am Schein der Leiste");
+assert.match(flash, /transition:\s*background-color/, "color fill: color glides as background-color");
+assert.match(flash, /background-color:\s*var\(--m-fc/, "color fill: color from --m-fc");
+assert.ok(!reg.has("--m-fc"), "--m-fc is no longer registered (not needed without a transition)");
+assert.ok(!/\.m-sparse \.m-im-bar\s*\{[^}]*transition/.test(css), "calm cover view: no transition on the bar glow");
 
-console.log("regprop: ok –", reg.size, "angemeldete Variablen, keine gleitet");
+console.log("regprop: ok –", reg.size, "registered properties, none transitions");

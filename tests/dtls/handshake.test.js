@@ -45,7 +45,7 @@ function fakeServer({ psk = PSK, cookie = true, hint = "", fragment = false, dro
           mseq = 1;
           return out([rec(22, 0, d.hsMessage(3, 0, Buffer.from([0xfe, 0xff, 4, 9, 8, 7, 6])))]);
         }
-        if (cookie) assert.deepStrictEqual(ck, Buffer.from([9, 8, 7, 6]), "Cookie kam falsch zurück");
+        if (cookie) assert.deepStrictEqual(ck, Buffer.from([9, 8, 7, 6]), "cookie came back wrong");
         transcript = [d.hsMessage(1, seq, msg)];
         const sh = Buffer.concat([Buffer.from([0xfe, 0xfd]), sr, Buffer.from([0, 0x00, 0xa8, 0])]);
         const msgs = [d.hsMessage(2, mseq++, sh)];
@@ -104,8 +104,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < 3; i++) c.send(Buffer.from("bild " + i));
     await sleep(50);
     assert.deepStrictEqual(srv.st.app, ["bild 0", "bild 1", "bild 2"], JSON.stringify(opts));
-    if (opts.dropFirstHello) assert.strictEqual(srv.st.hellos, opts.cookie === false ? 2 : 3, "ClientHello wurde nicht wiederholt");
-    if (opts.dropFirstFinish) assert.ok(Date.now() - t0 >= 100, "Wiederholung zu früh");
+    if (opts.dropFirstHello) assert.strictEqual(srv.st.hellos, opts.cookie === false ? 2 : 3, "ClientHello was not retransmitted");
+    if (opts.dropFirstFinish) assert.ok(Date.now() - t0 >= 100, "retransmission too early");
     c.close();
     await sleep(30);
     // close_notify kam verschlüsselt an (als Alarm-Datensatz) – danach nichts mehr
@@ -121,7 +121,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await assert.rejects(c.connect(), /timeout/);
     assert.ok(closed);
     // in 800 ms bei 100/200/400 ms Wartezeit: erster Versand und höchstens drei Wiederholungen des letzten Flugs
-    assert.ok(srv.st.datagrams <= 6, "zu viele Wiederholungen: " + srv.st.datagrams);
+    assert.ok(srv.st.datagrams <= 6, "too many retransmissions: " + srv.st.datagrams);
     srv.close();
   }
   // Alarm der Gegenseite während des Handshakes: sofort Fehler, nicht erst nach der Zeitüberschreitung

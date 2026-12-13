@@ -20,7 +20,7 @@ assert.deepStrictEqual(d.prf(SECRET, "test label", SEED, 12), OUT.subarray(0, 12
 {
   const r = spawnSync(process.env.OPENSSL || "openssl", ["kdf", "-keylen", "100", "-kdfopt", "digest:SHA256", "-kdfopt", "hexsecret:" + SECRET.toString("hex"), "-kdfopt", "hexseed:" + Buffer.concat([Buffer.from("test label"), SEED]).toString("hex"), "TLS1-PRF"], { encoding: "utf8" });
   if (r.status === 0) assert.strictEqual(r.stdout.trim().replace(/:/g, "").toLowerCase(), OUT.toString("hex"));
-  else console.log("vectors: OpenSSL kdf nicht verfügbar – nur der veröffentlichte Vektor geprüft");
+  else console.log("vectors: OpenSSL kdf not available – only the published vector checked");
 }
 
 /* ---- AES-128-GCM: NIST/McGrew-Viega Testfall 4 (60 Byte Klartext, 20 Byte AAD). Die 12-Byte-Nonce wird wie in

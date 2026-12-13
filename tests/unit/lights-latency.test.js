@@ -54,9 +54,9 @@ const clock = require("./lights-clock.js").install(), sleep = clock.sleep;
   const firstAt = (off, b) => seen[off].findIndex((v, t) => t >= 6 * P && v && v.beat === b);
   // ab dem 8. Schlag ist der Takt sicher erkannt
   for (let b = 8; b <= 11; b++) {
-    assert.strictEqual(firstAt(0, b), hitAt(b), "ohne Vorlauf: genau zum Schlag");
-    assert.strictEqual(firstAt(120, b), hitAt(b) - 120, "120 ms Vorlauf: 120 ms vor dem Schlag");
-    assert.strictEqual(firstAt(-200, b), hitAt(b) + 200, "−200 ms: 200 ms nach dem Schlag");
+    assert.strictEqual(firstAt(0, b), hitAt(b), "no lead: exactly on the beat");
+    assert.strictEqual(firstAt(120, b), hitAt(b) - 120, "120 ms lead: 120 ms before the beat");
+    assert.strictEqual(firstAt(-200, b), hitAt(b) + 200, "−200 ms: 200 ms after the beat");
     // Vorlauf länger als ein Schlagabstand: zwei Schläge voraus gerechnet
     assert.strictEqual(firstAt(620, b), hitAt(b) - 620);
   }
@@ -133,10 +133,10 @@ const clock = require("./lights-clock.js").install(), sleep = clock.sleep;
     lights.feed({ k: 1, a: 1, e: 1, d: 1 });
     await sleep(200 + 12.5 * PERIOD);
     await clock.wait(lights.stopAll());
-    assert.strictEqual(ended, true, "Ende des Einmessens wurde nicht gemeldet");
+    assert.strictEqual(ended, true, "end of calibration was not reported");
     assert.strictEqual(lights.calibrating(), false);
-    assert.ok(beats.length >= 11, `zu wenige Schläge: ${beats.length}`);
-    for (let i = 1; i < beats.length; i++) assert.notStrictEqual(beats[i].bright, beats[i - 1].bright, "hell und dunkel müssen sich abwechseln");
+    assert.ok(beats.length >= 11, `too few beats: ${beats.length}`);
+    for (let i = 1; i < beats.length; i++) assert.notStrictEqual(beats[i].bright, beats[i - 1].bright, "bright and dark must alternate");
     // nur die erste Lampe blinkt; die letzte Meldung ist das Wiederherstellen
     const blink = puts.filter((p) => p.body.transitiontime === 0);
     assert.ok(blink.every((p) => p.id === "5"));
@@ -147,7 +147,7 @@ const clock = require("./lights-clock.js").install(), sleep = clock.sleep;
     for (const b of beats.slice(6, 11)) {
       const want = b.bright ? (p) => p.body.bri === 254 : (p) => p.body.bri < 30;
       const near = blink.filter(want).sort((x, y) => Math.abs(b.at - offset - x.at) - Math.abs(b.at - offset - y.at))[0];
-      assert.ok(near, "kein Befehl zum Schlag gefunden");
+      assert.ok(near, "no command found for the beat");
       leads.push(b.at - near.at);
     }
     return leads;
@@ -156,12 +156,12 @@ const clock = require("./lights-clock.js").install(), sleep = clock.sleep;
   // der mittlere von fünf Schlägen – ein einzelner verspäteter Zeitgeber (Rechner unter Last) zählt nicht.
   const within = (leads, lo, hi, what) => {
     const mid = [...leads].sort((a, b) => a - b)[leads.length >> 1];
-    assert.ok(mid >= lo && mid <= hi, `${what}: Abstand ${mid} ms außerhalb ${lo}…${hi} (${leads})`);
+    assert.ok(mid >= lo && mid <= hi, `${what}: offset ${mid} ms outside ${lo}…${hi} (${leads})`);
   };
-  within(await run(0), -60, 5, "ohne Vorlauf");
-  within(await run(150), 95, 165, "150 ms Vorlauf");
-  within(await run(-100), -175, -95, "100 ms später");
-  assert.strictEqual(wledFrames, 0, "WLED hat beim Einmessen von Hue Daten bekommen");
+  within(await run(0), -60, 5, "no lead");
+  within(await run(150), 95, 165, "150 ms lead");
+  within(await run(-100), -175, -95, "100 ms later");
+  assert.strictEqual(wledFrames, 0, "WLED received data during Hue calibration");
 
   // unbekanntes Gerät: kein Einmessen
   assert.strictEqual(await clock.wait(lights.calibrate("toaster", () => {})), false);
@@ -174,7 +174,7 @@ const clock = require("./lights-clock.js").install(), sleep = clock.sleep;
   await clock.wait(lights.stopAll());
   const mids = new Set(frames.map((f) => (f[2 + 6] > 128 ? "hell" : "dunkel")));
   assert.deepStrictEqual([...mids].sort(), ["dunkel", "hell"]);
-  assert.ok(frames.every((f) => f[2] === f[3] && f[3] === f[4]), "Einmessen sollte weiß blinken");
+  assert.ok(frames.every((f) => f[2] === f[3] && f[3] === f[4]), "calibration should blink white");
 
   srv.close();
   udp.close();

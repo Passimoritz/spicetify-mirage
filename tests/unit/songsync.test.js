@@ -35,7 +35,7 @@ const U = "spotify:track:dogdribble";
   const keys = Object.keys(cfg.syncSongs);
   assert.equal(keys.length, 300);
   assert.equal(keys[keys.length - 1], "spotify:track:0");
-  assert.equal(cfg.syncSongs["spotify:track:0"], 100, "0 war schon herausgefallen und beginnt neu");
+  assert.equal(cfg.syncSongs["spotify:track:0"], 100, "0 had already dropped out and starts fresh");
 }
 // Abgleich je Song aus/an
 {

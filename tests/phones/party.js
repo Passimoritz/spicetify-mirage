@@ -73,7 +73,7 @@ async function party(browser, env, { url, device, lang, channel, key, initScript
     const fps = ((await page.eval("__bild.n")) - n0) / ((Date.now() - t0) / 1000);
     if (fps >= MIN_FPS) return "";
     await page.eval(`(() => { __bild.uhr = true; W = H = cv.width = cv.height = 1; frame(performance.now()); return 1; })()`);
-    return ` (Engine malt nur ${fps.toFixed(1)} Bilder/s – Bildtakt per Zeitgeber)`;
+    return ` (engine paints only ${fps.toFixed(1)} fps – frames driven by a timer)`;
   };
   return { page, send, hold, steady, topic, open: openWith(key) };
 }
@@ -95,27 +95,27 @@ async function noFlashCheck(browser, env, o, check) {
   const problems = [];
   let note = "";
   try {
-    if (!(await p.page.eval(`document.body.classList.contains("on")`))) problems.push("Seite leuchtet nicht (keine Party angekommen)");
+    if (!(await p.page.eval(`document.body.classList.contains("on")`))) problems.push("page does not light up (no party arrived)");
     note = await p.steady();
     await p.page.eval(WATCH);
     // Wortbilder werden erst mit der Party nachgeladen
     for (let i = 0; i < 40 && !(await p.page.eval("!!wfx")); i++) await sleep(100);
-    if (!(await p.page.eval("!!wfx"))) problems.push("fx.js wurde mit der Party nicht nachgeladen");
+    if (!(await p.page.eval("!!wfx"))) problems.push("fx.js was not loaded with the party");
     // „Keine Blitze“ am PC: Drop kommt an (gedeckelt wie vom Theme, und ungedeckelt), aber nichts blitzt
     await p.hold({ d: 0, nf: 1 }, 400);
     await p.hold({ d: 1, nf: 1 }, 600);
     let w = await p.page.eval("__w");
-    if (w.flash > 0.01 || w.white || w.long) problems.push(`nf=1: trotzdem Blitz ${w.flash.toFixed(2)}, weißer Ring ${w.white}, lange Vibration ${w.long}`);
+    if (w.flash > 0.01 || w.white || w.long) problems.push(`nf=1: flash anyway ${w.flash.toFixed(2)}, white ring ${w.white}, long vibration ${w.long}`);
     // älteres Theme ohne „nf“: wie bisher Blitz, Ring und Vibration
     await p.hold({ d: 0 }, 400);
     await p.hold({ d: 1 }, 400);
     w = await p.page.eval("__w");
-    if (w.flash < 0.5 || !w.white || !w.long) problems.push(`ohne nf: Drop fehlt (Blitz ${w.flash.toFixed(2)}, weißer Ring ${w.white}, lange Vibration ${w.long})${note}`);
-    if (p.page.errors.length) problems.push(...p.page.errors.map((e) => "Fehler in der Konsole: " + e));
+    if (w.flash < 0.5 || !w.white || !w.long) problems.push(`without nf: drop missing (flash ${w.flash.toFixed(2)}, white ring ${w.white}, long vibration ${w.long})${note}`);
+    if (p.page.errors.length) problems.push(...p.page.errors.map((e) => "console error: " + e));
   } finally {
     await p.page.close();
   }
-  check(`${o.device.name} · „Keine Blitze“ (nf): kein Blitz, kein Schockring, keine Drop-Vibration`, problems);
+  check(`${o.device.name} · "No flashes" (nf): no flash, no shock ring, no drop vibration`, problems);
 }
 
 // Takt-Klick fürs iPhone: geprüft wird nur der Zeitplan, nie der Ton – clickAt wird durch einen Zähler ersetzt
@@ -127,9 +127,9 @@ async function tickCheck(browser, env, o, check) {
   try {
     const b = await ios.page.eval(`({ ac: !!(window.AudioContext || window.webkitAudioContext), tick: !document.getElementById("bTick").hidden, vib: !document.getElementById("bVib").hidden, on: tickOn, pressed: document.getElementById("bTick").getAttribute("aria-pressed"), label: document.querySelector("#bTick span").textContent })`);
     // ohne Web Audio (Playwrights WebKit unter Windows; das iPhone hat es) bleibt der Klick-Knopf zu Recht weg
-    if (b.ac ? !b.tick || b.vib : b.tick || b.vib) problems.push(`ohne Vibration: Klick-Knopf ${b.tick ? "da" : "fehlt"}, Vibrationsknopf ${b.vib ? "da" : "weg"}, Web Audio ${b.ac ? "da" : "fehlt"}`);
-    if (b.on || b.pressed !== "false") problems.push("der Klick ist von selbst an");
-    if (!b.label) problems.push("Klick-Knopf ohne Text");
+    if (b.ac ? !b.tick || b.vib : b.tick || b.vib) problems.push(`without vibration: click button ${b.tick ? "present" : "missing"}, vibration button ${b.vib ? "present" : "gone"}, Web Audio ${b.ac ? "present" : "missing"}`);
+    if (b.on || b.pressed !== "false") problems.push("the click is on by itself");
+    if (!b.label) problems.push("click button without text");
     const note = await ios.steady();
     await ios.page.eval(`(() => { window.__t = []; clickAt = (beat, inSec) => __t.push([beat, performance.now() / 1000 + inSec]); tickOn = true; return 1; })()`);
     // wie das Theme: Schlagnummer und Phase laufen mit der Zeit weiter
@@ -139,23 +139,23 @@ async function tickCheck(browser, env, o, check) {
     }
     const t = await ios.page.eval("__t");
     const beats = t.map((x) => x[0]), gaps = t.slice(1).map((x, i) => x[1] - t[i][1]);
-    if (t.length < 4) problems.push(`nur ${t.length} Klicks in 2,6 s bei 120 BPM${note}`);
-    if (beats.some((x, i) => i && x !== beats[i - 1] + 1)) problems.push("Schläge doppelt oder ausgelassen: " + beats.join(","));
-    if (gaps.some((g) => Math.abs(g - 0.5) > 0.04)) problems.push("Abstand weicht vom Takt ab: " + gaps.map((g) => g.toFixed(3)).join(", "));
+    if (t.length < 4) problems.push(`only ${t.length} clicks in 2.6 s at 120 BPM${note}`);
+    if (beats.some((x, i) => i && x !== beats[i - 1] + 1)) problems.push("beats doubled or skipped: " + beats.join(","));
+    if (gaps.some((g) => Math.abs(g - 0.5) > 0.04)) problems.push("spacing deviates from the beat: " + gaps.map((g) => g.toFixed(3)).join(", "));
     const plan = await ios.page.eval(`[tickPlan(3.95, 120), tickPlan(3.5, 120), tickPlan(7.99, 60)]`);
-    if (plan[0]?.beat !== 4 || Math.abs(plan[0].inSec - 0.025) > 1e-6 || plan[1] !== null || plan[2]?.beat !== 8) problems.push("tickPlan rechnet falsch: " + JSON.stringify(plan));
-    if (ios.page.errors.length) problems.push(...ios.page.errors.map((e) => "Fehler in der Konsole: " + e));
+    if (plan[0]?.beat !== 4 || Math.abs(plan[0].inSec - 0.025) > 1e-6 || plan[1] !== null || plan[2]?.beat !== 8) problems.push("tickPlan computes wrongly: " + JSON.stringify(plan));
+    if (ios.page.errors.length) problems.push(...ios.page.errors.map((e) => "console error: " + e));
   } finally {
     await ios.page.close();
   }
   // mit Vibration (Android) bleibt der Knopf weg. WebKit kennt navigator.vibrate nie – dort wird Android nachgebildet
   const and = await party(browser, env, { ...o, initScript: o.initScript + `\nif (!("vibrate" in Navigator.prototype)) Navigator.prototype.vibrate = () => true;` });
   try {
-    if (!(await and.page.eval(`document.getElementById("bTick").hidden`))) problems.push("mit Vibration steht trotzdem der Klick-Knopf da");
+    if (!(await and.page.eval(`document.getElementById("bTick").hidden`))) problems.push("with vibration the click button still shows");
   } finally {
     await and.page.close();
   }
-  check(`${o.device.name} · Takt-Klick: aus bis zum Antippen, ein Klick je Schlag im Takt (lautlos geprüft)`, problems);
+  check(`${o.device.name} · beat click: off until tapped, one click per beat in time (checked silently)`, problems);
 }
 
 // Schläge wie das Theme senden: Schlagnummer und Phase laufen mit der Zeit weiter
@@ -175,8 +175,8 @@ async function waveCheck(browser, env, o, check) {
     return [med(s.filter(([b]) => mine(b)).map((x) => x[1])), med(s.filter(([b]) => !mine(b)).map((x) => x[1]))];
   };
   for (const [label, init, extra, mine] of [
-    ["der Reihe nach, Platz 3 von 4", `localStorage.setItem("mlSlot", "2");`, { wv: 1, wn: 4 }, (b) => b % 4 === 2],
-    ["Farbgruppen, Farbe 5 (Gruppe 2)", `localStorage.setItem("mlCol", "4");`, { wv: 2, wn: 8 }, (b) => b % 3 === 1],
+    ["in sequence, slot 3 of 4", `localStorage.setItem("mlSlot", "2");`, { wv: 1, wn: 4 }, (b) => b % 4 === 2],
+    ["color groups, color 5 (group 2)", `localStorage.setItem("mlCol", "4");`, { wv: 2, wn: 8 }, (b) => b % 3 === 1],
   ]) {
     const p = await party(browser, env, { ...o, initScript: o.initScript + "\n" + init });
     try {
@@ -186,8 +186,8 @@ async function waveCheck(browser, env, o, check) {
       const [on, off] = split(await p.page.eval("__s"), mine);
       // feste Grenzen, oder bei langsam zeichnenden Engines (WebKit unter Windows, ~10 Bilder/s) ein klarer Abstand
       const clear = (on > 0.45 && off < 0.3) || (on > off + 0.12 && on > off * 1.4);
-      if (!clear) problems.push(`${label}: dran ${on?.toFixed(2)}, nicht dran ${off?.toFixed(2)} (erwartet hell / gedämpft)${note}`);
-      if (p.page.errors.length) problems.push(...p.page.errors.map((e) => "Fehler in der Konsole: " + e));
+      if (!clear) problems.push(`${label}: on turn ${on?.toFixed(2)}, off turn ${off?.toFixed(2)} (expected bright / dimmed)${note}`);
+      if (p.page.errors.length) problems.push(...p.page.errors.map((e) => "console error: " + e));
     } finally {
       await p.page.close();
     }
@@ -198,11 +198,11 @@ async function waveCheck(browser, env, o, check) {
     await p.page.eval(SAMPLE);
     await beats(p, 1500);
     const s = await p.page.eval("__s");
-    if (s.some((x) => x[1] < 0.95)) problems.push("ohne Welle ist das Licht gedämpft");
+    if (s.some((x) => x[1] < 0.95)) problems.push("without a wave the light is dimmed");
   } finally {
     await p.page.close();
   }
-  check(`${o.device.name} · Lichtwelle: der Reihe nach und in Farbgruppen, ohne Welle wie bisher`, problems);
+  check(`${o.device.name} · light wave: in sequence and in color groups, without a wave as before`, problems);
 }
 
 // Akku sparen: halbe Bildrate, Canvas in einfacher Auflösung – auf Wunsch und von selbst bei schwachem Akku;
@@ -218,30 +218,30 @@ async function ecoCheck(browser, env, o, check) {
       await beats(p, 2000);
       const r = await p.page.eval(`({ d: __d, w: document.getElementById("c").width, iw: innerWidth, dpr: devicePixelRatio, eq: document.querySelector(".eq i").style.transform, h: document.querySelector(".eq i").style.height, saving, gpu: !!navigator.userAgentData })`);
       r.fps = r.d / ((Date.now() - t0) / 1000);
-      if (p.page.errors.length) problems.push(...p.page.errors.map((e) => label + ": Fehler in der Konsole: " + e));
+      if (p.page.errors.length) problems.push(...p.page.errors.map((e) => label + ": console error: " + e));
       return r;
     } finally {
       await p.page.close();
     }
   };
   const normal = await run("normal", "");
-  if (normal.saving || normal.w !== Math.round(normal.iw * Math.min(2, normal.dpr))) problems.push(`normal: Canvas ${normal.w} px bei ${normal.iw} px Breite, sparen=${normal.saving}`);
-  if (!/^scaleY\(/.test(normal.eq) || normal.h) problems.push(`Equalizer: transform „${normal.eq}“, height „${normal.h}“`);
-  const asked = await run("auf Wunsch", `localStorage.setItem("mlEco", "1");`);
-  const low = await run("schwacher Akku", `navigator.getBattery = () => Promise.resolve({ level: 0.12, charging: false, addEventListener() {} });`);
-  for (const [label, r] of [["auf Wunsch", asked], ["schwacher Akku", low]]) {
-    if (!r.saving || r.w !== r.iw) problems.push(`${label}: Canvas ${r.w} px statt ${r.iw} px, sparen=${r.saving}`);
-    if (r.fps > 34) problems.push(`${label}: ${r.fps.toFixed(0)} Bilder/s gemalt (höchstens ~30)`);
+  if (normal.saving || normal.w !== Math.round(normal.iw * Math.min(2, normal.dpr))) problems.push(`normal: canvas ${normal.w} px at ${normal.iw} px width, saving=${normal.saving}`);
+  if (!/^scaleY\(/.test(normal.eq) || normal.h) problems.push(`equalizer: transform "${normal.eq}", height "${normal.h}"`);
+  const asked = await run("on request", `localStorage.setItem("mlEco", "1");`);
+  const low = await run("low battery", `navigator.getBattery = () => Promise.resolve({ level: 0.12, charging: false, addEventListener() {} });`);
+  for (const [label, r] of [["on request", asked], ["low battery", low]]) {
+    if (!r.saving || r.w !== r.iw) problems.push(`${label}: canvas ${r.w} px instead of ${r.iw} px, saving=${r.saving}`);
+    if (r.fps > 34) problems.push(`${label}: ${r.fps.toFixed(0)} fps painted (at most ~30)`);
   }
   // die volle Bildrate nur dort verlangen, wo eine Grafikkarte zeichnet: WebKit unter Windows rechnet hier in Software
   // Normal muss deutlich mehr Bilder malen als Sparen – das gilt auf jedem Rechner. Die feste Grenze von 40/s nur
   // lokal mit Grafikkarte: auf GitHub zeichnet Chrome ohne GPU höchstens etwa 30/s
   const saverFps = Math.max(asked.fps, low.fps);
-  if (normal.fps < MIN_FPS) console.log(`      Hinweis: diese Engine malt nur ${normal.fps.toFixed(1)} Bilder/s – der Vergleich der Bildraten entfällt`);
+  if (normal.fps < MIN_FPS) console.log(`      note: this engine paints only ${normal.fps.toFixed(1)} fps – the frame rate comparison is skipped`);
   // nur vergleichen, wo Normal klar über den ~30/s des Sparens malen kann (GitHub-Rechner schaffen teils nur ~35/s)
-  if (normal.fps >= 45 && normal.fps < saverFps * 1.4) problems.push(`normal ${normal.fps.toFixed(0)} Bilder/s, Sparen ${saverFps.toFixed(0)}: kaum Unterschied`);
-  if (normal.fps < 40 && normal.gpu && !process.env.CI) problems.push(`normal nur ${normal.fps.toFixed(0)} Bilder/s gemalt`);
-  check(`${o.device.name} · Akku sparen: ~30 Bilder/s und einfache Auflösung (gewählt oder bei schwachem Akku), Equalizer ohne Layout`, problems);
+  if (normal.fps >= 45 && normal.fps < saverFps * 1.4) problems.push(`normal ${normal.fps.toFixed(0)} fps, saving ${saverFps.toFixed(0)}: hardly any difference`);
+  if (normal.fps < 40 && normal.gpu && !process.env.CI) problems.push(`normal only ${normal.fps.toFixed(0)} fps painted`);
+  check(`${o.device.name} · battery saver: ~30 fps and 1x resolution (chosen or on low battery), equalizer without layout`, problems);
 }
 
 // Ein Testfoto wie vom Handy: 1200×900 mit Rauschen (großes JPEG, die Qualität muss sinken), dazu ein
@@ -281,16 +281,16 @@ async function photoCheck(browser, env, o, check) {
   const problems = [];
   const btn = () => p.page.eval(`({ btn: !document.getElementById("bPhoto").hidden, dlg: !document.getElementById("pho").hidden })`);
   try {
-    if ((await btn()).btn) problems.push("ohne „pw“ (älteres Theme) ist der Foto-Knopf da");
+    if ((await btn()).btn) problems.push("without \"pw\" (older theme) the photo button shows");
     await p.hold({ pw: 0 }, 400);
-    if ((await btn()).btn) problems.push("mit pw: 0 ist der Foto-Knopf da");
+    if ((await btn()).btn) problems.push("with pw: 0 the photo button shows");
     await p.hold({ pw: 1 }, 400);
-    if (!(await btn()).btn) problems.push("mit pw: 1 fehlt der Foto-Knopf");
+    if (!(await btn()).btn) problems.push("with pw: 1 the photo button is missing");
     await p.page.eval(`document.getElementById("bPhoto").click(); 1`);
     const dlg = await p.page.eval(`({ open: !document.getElementById("pho").hidden, hint: document.getElementById("phHint").textContent, cam: document.getElementById("phCam").getAttribute("capture"), acc: [...document.querySelectorAll("#pho input[type=file]")].map((i) => i.accept).join() })`);
-    if (!dlg.open) problems.push("das Foto-Fenster geht nicht auf");
-    if (!/erst nach der Freigabe/.test(dlg.hint) || !/nicht gespeichert/.test(dlg.hint)) problems.push("Datenschutz-Hinweis fehlt: " + dlg.hint);
-    if (dlg.cam !== "environment" || dlg.acc !== "image/*,image/*") problems.push(`Dateiauswahl: capture=${dlg.cam}, accept=${dlg.acc}`);
+    if (!dlg.open) problems.push("the photo dialog does not open");
+    if (!/erst nach der Freigabe/.test(dlg.hint) || !/nicht gespeichert/.test(dlg.hint)) problems.push("privacy note missing: " + dlg.hint);
+    if (dlg.cam !== "environment" || dlg.acc !== "image/*,image/*") problems.push(`file picker: capture=${dlg.cam}, accept=${dlg.acc}`);
     // Vorbereiten: gedreht nach EXIF, höchstens 640 px, unter 60 KB, keine Metadaten
     const size = await p.page.eval(MAKE_PHOTO());
     const r = await p.page.eval(`(async () => {
@@ -303,12 +303,12 @@ async function photoCheck(browser, env, o, check) {
       URL.revokeObjectURL(url);
       return { n: b.length, soi: b[0] === 0xff && b[1] === 0xd8, exif: s.includes("Exif"), secret: s.includes("GPS-SECRET"), w: im.naturalWidth, h: im.naturalHeight };
     })()`);
-    if (!r) problems.push(`photoPrep lieferte nichts (Testfoto ${size} Bytes)`);
+    if (!r) problems.push(`photoPrep returned nothing (test photo ${size} bytes)`);
     else {
-      if (!(size > 100000)) problems.push(`das Testfoto ist zu klein für die Prüfung: ${size} Bytes`);
-      if (r.n > 60000 || !r.soi) problems.push(`Ergebnis ${r.n} Bytes, JPEG ${r.soi}`);
-      if (r.exif || r.secret) problems.push("Metadaten sind noch drin");
-      if (r.w !== 480 || r.h !== 640) problems.push(`nicht nach EXIF gedreht oder falsch verkleinert: ${r.w}×${r.h} statt 480×640`);
+      if (!(size > 100000)) problems.push(`the test photo is too small for the check: ${size} bytes`);
+      if (r.n > 60000 || !r.soi) problems.push(`result ${r.n} bytes, JPEG ${r.soi}`);
+      if (r.exif || r.secret) problems.push("metadata is still present");
+      if (r.w !== 480 || r.h !== 640) problems.push(`not rotated per EXIF or wrongly scaled: ${r.w}×${r.h} instead of 480×640`);
     }
     // Senden: Stücke mit Kennung, Nummer, Anzahl und Prüfsumme – abgefangen statt über den Relay
     await p.page.eval(`(() => { window.__sent = []; sendSure = (o) => (__sent.push(o), true); return 1; })()`);
@@ -322,33 +322,33 @@ async function photoCheck(browser, env, o, check) {
       const wire = l.map((m) => JSON.stringify({ v: 1, id: myId, s: Date.now(), ...m }).length + 28);
       return { n: l.length, count: l[0]?.n, idx: l.map((m) => m.i).join(), same: l.every((m) => m.p === l[0].p && m.h === l[0].h), p: l[0]?.p, ok: b.length === __bytes.length && b.every((v, i) => v === __bytes[i]), hash: h === l[0]?.h, max: Math.max(...wire), bar: document.getElementById("phMsg").textContent };
     })()`);
-    if (!sent.n || sent.n !== sent.count || sent.idx !== [...Array(sent.count).keys()].join() || !sent.same) problems.push("Stücke unvollständig: " + JSON.stringify(sent));
-    if (!sent.ok || !sent.hash) problems.push("zusammengesetzt nicht dieselben Bytes oder falsche Prüfsumme");
-    if (sent.max > 31 * 1024) problems.push(`eine Nachricht hat ${sent.max} Bytes (Grenze 32 KB)`);
-    if (!/100 %/.test(sent.bar)) problems.push("kein Fortschritt: " + sent.bar);
+    if (!sent.n || sent.n !== sent.count || sent.idx !== [...Array(sent.count).keys()].join() || !sent.same) problems.push("chunks incomplete: " + JSON.stringify(sent));
+    if (!sent.ok || !sent.hash) problems.push("reassembled bytes differ or wrong checksum");
+    if (sent.max > 31 * 1024) problems.push(`a message has ${sent.max} bytes (limit 32 KB)`);
+    if (!/100 %/.test(sent.bar)) problems.push("no progress: " + sent.bar);
     // Antwort des Themes an dieses Handy: wartet auf Freigabe, dann freigegeben
     const me = await p.page.eval("myId");
     const ack = (st) => env.broker.publish(`${p.topic}/r/${me}`, sealWith(o.key)({ v: 1, s: Date.now(), r: -1, res: [], pho: { p: sent.p, st } }));
     const phMsg = () => p.page.eval(`document.getElementById("phMsg").textContent`);
     ack("wait");
     let msg = await settle(phMsg, (m) => m === "Gesendet – wartet auf Freigabe.", 3000);
-    if (msg !== "Gesendet – wartet auf Freigabe.") problems.push("nach dem Senden: " + msg);
+    if (msg !== "Gesendet – wartet auf Freigabe.") problems.push("after sending: " + msg);
     ack("ok");
     msg = await settle(phMsg, (m) => /^Freigegeben/.test(m), 3000);
-    if (!/^Freigegeben/.test(msg)) problems.push("nach der Freigabe: " + msg);
+    if (!/^Freigegeben/.test(msg)) problems.push("after approval: " + msg);
     // gleich noch eins: das Handy bremst selbst (30 s)
     await p.page.eval(`photoGo(window.__photo).then(() => 1)`);
     msg = await p.page.eval(`document.getElementById("phMsg").textContent`);
-    if (!/30 Sekunden/.test(msg)) problems.push("zweites Foto sofort: " + msg);
+    if (!/30 Sekunden/.test(msg)) problems.push("second photo right away: " + msg);
     // Foto-Wand wieder aus: Knopf weg, Fenster zu
     await p.hold({ pw: 0 }, 400);
     const off = await btn();
-    if (off.btn || off.dlg) problems.push(`aus: Knopf ${off.btn ? "noch da" : "weg"}, Fenster ${off.dlg ? "offen" : "zu"}`);
-    if (p.page.errors.length) problems.push(...p.page.errors.map((e) => "Fehler in der Konsole: " + e));
+    if (off.btn || off.dlg) problems.push(`off: button ${off.btn ? "still there" : "gone"}, dialog ${off.dlg ? "open" : "closed"}`);
+    if (p.page.errors.length) problems.push(...p.page.errors.map((e) => "console error: " + e));
   } finally {
     await p.page.close();
   }
-  check(`${o.device.name} · Foto-Wand: Knopf nur mit Freigabe am PC, Foto gedreht, klein, ohne Metadaten, in Stücken`, problems);
+  check(`${o.device.name} · photo wall: button only when allowed on the PC, photo rotated, small, without metadata, in chunks`, problems);
 }
 
 // Schlüsselpaar wie im Theme (ECDSA P-256): der öffentliche Teil gepackt für den Link (33 Bytes), dazu ein
@@ -387,55 +387,55 @@ async function signCheck(browser, env, o, check) {
       await sleep(125);
     }
     let s = await look(page);
-    if (s.on || s.title === "Gefälscht") problems.push("ein Lichtzustand ohne Unterschrift wurde angenommen");
+    if (s.on || s.title === "Gefälscht") problems.push("an unsigned light state was accepted");
     // mit der Unterschrift des PCs: die Party läuft
     const live = async (extra, ms = 1000) => {
       for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(125)) pub(topic, host.sign(topic, state({ t: "Echt", ...extra })));
     };
     for (let i = 0; i < 40 && !(await look(page)).on; i++) await live({}, 250);
     s = await look(page);
-    if (!s.on || s.title !== "Echt") problems.push(`der unterschriebene Lichtzustand kam nicht an (an: ${s.on}, Titel „${s.title}“)`);
-    if (s.last !== `#c=${o.channel}&k=${o.key.toString("base64url")}&p=${host.pub}`) problems.push("„Party von eben“ merkt sich den Schlüssel des PCs nicht: " + s.last);
+    if (!s.on || s.title !== "Echt") problems.push(`the signed light state did not arrive (on: ${s.on}, title "${s.title}")`);
+    if (s.last !== `#c=${o.channel}&k=${o.key.toString("base64url")}&p=${host.pub}`) problems.push("\"last party\" does not remember the PC key: " + s.last);
     const me = await page.eval("myId");
     // gefälscht, jeweils mit Sendezeit „jetzt“: ohne Unterschrift, mit fremder Unterschrift, mit einer echten für ein
     // anderes Thema (Antwort an dieses Handy als Stand für alle und umgekehrt, Stand für alle eines anderen Kanals)
     const off = () => ({ v: 1, on: 0, s: Date.now() + 50 });
     const fakes = [
-      ["ohne Unterschrift", topic, () => JSON.stringify(off())],
-      ["Unterschrift eines fremden Schlüssels", topic, () => stranger.sign(topic, off())],
-      ["Unterschrift für die Antwort an ein Handy", topic, () => host.sign(`${topic}/r/${me}`, off())],
-      ["Unterschrift für alle, gesendet als Antwort", `${topic}/r/${me}`, () => host.sign(topic, off())],
-      ["echte Antwort ohne „res“ auf dem Antwort-Thema", `${topic}/r/${me}`, () => host.sign(`${topic}/r/${me}`, off())],
-      ["Unterschrift für einen anderen Kanal", topic, () => host.sign(topic + "x", off())],
-      ["veränderter Inhalt", topic, () => host.sign(topic, { ...off(), on: 1 }).replace('"on":1', '"on":0')],
+      ["unsigned", topic, () => JSON.stringify(off())],
+      ["signed with a foreign key", topic, () => stranger.sign(topic, off())],
+      ["signature meant for a reply to one phone", topic, () => host.sign(`${topic}/r/${me}`, off())],
+      ["signature meant for everyone, sent as a reply", `${topic}/r/${me}`, () => host.sign(topic, off())],
+      ["real reply without \"res\" on the reply topic", `${topic}/r/${me}`, () => host.sign(`${topic}/r/${me}`, off())],
+      ["signature for a different channel", topic, () => host.sign(topic + "x", off())],
+      ["tampered content", topic, () => host.sign(topic, { ...off(), on: 1 }).replace('"on":1', '"on":0')],
     ];
     for (const [label, t, make] of fakes) {
       pub(t, make());
       await sleep(350);
       s = await look(page);
-      if (s.ended || !s.on || s.head === s.over) problems.push(`gefälschtes „Party beendet“ wirkt (${label})`);
+      if (s.ended || !s.on || s.head === s.over) problems.push(`forged "party ended" takes effect (${label})`);
       await live({}, 250);
     }
     // gefälschte Antwort an dieses Handy („Wunsch abgelehnt“) ohne Unterschrift: nichts erscheint; die echte schon
     pub(`${topic}/r/${me}`, JSON.stringify({ v: 1, s: Date.now(), res: [], r: -1, wr: "block" }));
     await sleep(350);
-    if ((await look(page)).wmsg) problems.push("eine Antwort ohne Unterschrift wurde angenommen");
+    if ((await look(page)).wmsg) problems.push("an unsigned reply was accepted");
     pub(`${topic}/r/${me}`, host.sign(`${topic}/r/${me}`, { v: 1, s: Date.now(), res: [], r: -1, wr: "block" }));
     await sleep(350);
-    if (!(await look(page)).wmsg) problems.push("die unterschriebene Antwort des PCs kam nicht an");
+    if (!(await look(page)).wmsg) problems.push("the signed reply from the PC did not arrive");
     // ein mitgeschnittener, echter Stand von vorhin (hier: „Party beendet“ mit älterer Sendezeit) gilt nicht mehr
     const stale = host.sign(topic, { v: 1, on: 0, s: Date.now() - 8000 });
     await sleep(4300);
     pub(topic, stale);
     await sleep(350);
     s = await look(page);
-    if (s.ended) problems.push("ein älterer, echter Stand ließ sich noch einmal einspielen");
+    if (s.ended) problems.push("an older genuine state could be replayed");
     // das echte Ende vom PC gilt
     pub(topic, host.sign(topic, { v: 1, on: 0, s: Date.now() }));
     await sleep(400);
     s = await look(page);
-    if (!s.ended || s.on || s.head !== s.over) problems.push(`das unterschriebene „Party beendet“ kam nicht an (Titel „${s.head}“)`);
-    if (page.errors.length) problems.push(...page.errors.map((e) => "Fehler in der Konsole: " + e));
+    if (!s.ended || s.on || s.head !== s.over) problems.push(`the signed "party ended" did not arrive (title "${s.head}")`);
+    if (page.errors.length) problems.push(...page.errors.map((e) => "console error: " + e));
   } finally {
     await page.close();
   }
@@ -451,8 +451,8 @@ async function signCheck(browser, env, o, check) {
       await sleep(100);
     }
     await sleep(400);
-    if (!s || s.head !== s.bad) problems.push(`kaputtes „p“: Titel „${s?.head}“ statt „${s?.bad}“`);
-    if (env.broker.stats.subs.length !== subs0) problems.push("kaputtes „p“: die Seite hat sich trotzdem verbunden");
+    if (!s || s.head !== s.bad) problems.push(`broken "p": title "${s?.head}" instead of "${s?.bad}"`);
+    if (env.broker.stats.subs.length !== subs0) problems.push("broken \"p\": the page connected anyway");
   } finally {
     await broken.close();
   }
@@ -460,22 +460,22 @@ async function signCheck(browser, env, o, check) {
   const p = await party(browser, env, o);
   try {
     let s = await look(p.page);
-    if (!s.on) problems.push("ohne „p“: Seite leuchtet nicht");
-    if (s.last !== `#c=${o.channel}&k=${o.key.toString("base64url")}`) problems.push("ohne „p“: gemerkter Link " + s.last);
+    if (!s.on) problems.push("without \"p\": page does not light up");
+    if (s.last !== `#c=${o.channel}&k=${o.key.toString("base64url")}`) problems.push("without \"p\": remembered link " + s.last);
     // ein neues Theme unterschreibt immer: ohne „p“ im Link (weitergegebener, gekürzter Link) bleibt es lesbar
     pub(topic, host.sign(topic, state({ t: "Mit sg" })));
     await sleep(350);
     s = await look(p.page);
-    if (!s.on || s.title !== "Mit sg") problems.push(`ohne „p“: unterschriebene Nachricht nicht gelesen (Titel „${s.title}“)`);
+    if (!s.on || s.title !== "Mit sg") problems.push(`without "p": signed message not read (title "${s.title}")`);
     pub(topic, JSON.stringify({ v: 1, on: 0, s: Date.now() }));
     await sleep(400);
     s = await look(p.page);
-    if (!s.ended || s.on || s.head !== s.over) problems.push(`ohne „p“: „Party beendet“ ohne Unterschrift kam nicht an (Titel „${s.head}“)`);
-    if (p.page.errors.length) problems.push(...p.page.errors.map((e) => "Fehler in der Konsole: " + e));
+    if (!s.ended || s.on || s.head !== s.over) problems.push(`without "p": unsigned "party ended" did not arrive (title "${s.head}")`);
+    if (p.page.errors.length) problems.push(...p.page.errors.map((e) => "console error: " + e));
   } finally {
     await p.page.close();
   }
-  check(`${o.device.name} · Unterschrift des PCs: mit „p“ im Link wirkt nichts Gefälschtes, ohne „p“ alles wie bisher`, problems);
+  check(`${o.device.name} · PC signature: with "p" in the link nothing forged takes effect, without "p" everything as before`, problems);
 }
 
 module.exports = { party, state, sleep, noFlashCheck, tickCheck, waveCheck, ecoCheck, photoCheck, signCheck, MAKE_PHOTO };

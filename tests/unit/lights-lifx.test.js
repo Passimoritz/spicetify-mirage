@@ -33,7 +33,7 @@ const hex = (b) => Buffer.from(b).toString("hex");
   assert.strictEqual(z.readUInt16LE(0), 700);
   assert.strictEqual(z.readUInt16LE(32), 510);
   assert.strictEqual(hex(z.subarray(36, 60)), "3c000000" + "01" + "0000" + "02" + "010002000300ac0d" + "ffff0000ffff2823");
-  assert.ok(z.subarray(60).every((x) => x === 0), "freie Zonen bleiben leer");
+  assert.ok(z.subarray(60).every((x) => x === 0), "unused zones stay empty");
   // Werte außerhalb des Bereichs: Farbton läuft im Kreis weiter, der Rest wird begrenzt
   assert.strictEqual(hex(setColor({ h: 70000, s: -5, b: 1e6, k: 100 }, -1, {})).slice(72), "00" + "7011" + "0000" + "ffff" + "dc05" + "00000000");
   // Lesen: fremde oder kaputte Pakete → null
@@ -96,7 +96,7 @@ async function fakeLamp({ n, label, color, power = 0, zones = 0, silent = false 
 function perSecond(times, max, what) {
   for (let i = 0; i < times.length; i++) {
     const k = times.filter((t) => t >= times[i] && t < times[i] + 1000).length;
-    assert.ok(k <= max, `${what}: ${k} in einer Sekunde`);
+    assert.ok(k <= max, `${what}: ${k} in one second`);
   }
 }
 const PAL = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
@@ -113,7 +113,7 @@ const PAL = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
     const r = await lights.lifxScan(300);
     assert.deepStrictEqual(r, { list: [{ ip: bulb.addr }] });
     const q = bulb.got.find((g) => g.type === T.GetService);
-    assert.ok(q && q.tagged, "Suche muss an alle gehen (tagged)");
+    assert.ok(q && q.tagged, "discovery must go to all (tagged)");
     bulb.got.length = 0;
   }
 
@@ -138,12 +138,12 @@ const PAL = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
   for (const L of [bulb, strip, late]) {
     // zuerst gefragt, erst danach Farben – nie eine Farbe, bevor der alte Zustand gemerkt ist
     const first = L.got.findIndex((g) => [T.SetColor, T.SetExtendedColorZones].includes(g.type));
-    assert.ok(first > 0, `${L.label}: keine Farben`);
-    assert.ok(L.got.slice(0, first).some((g) => g.type === T.Get), `${L.label}: Farbe vor dem Merken`);
+    assert.ok(first > 0, `${L.label}: no colors`);
+    assert.ok(L.got.slice(0, first).some((g) => g.type === T.Get), `${L.label}: color before snapshot`);
     // höchstens 20 Nachrichten pro Sekunde je Lampe (LIFX-Empfehlung)
     perSecond(L.got.map((g) => g.at), 20, L.label);
     // nach der ersten Antwort geht alles an die Seriennummer der Lampe
-    assert.ok(L.got.slice(first).every((g) => !g.tagged), `${L.label}: Ziel fehlt`);
+    assert.ok(L.got.slice(first).every((g) => !g.tagged), `${L.label}: target missing`);
   }
   // wer Antworten bekommt, nimmt die Seriennummer
   assert.strictEqual(bulb.got.at(-1).target, hex(SERIAL(1)));
@@ -152,17 +152,17 @@ const PAL = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
   // eine Farbe: SetColor, nie heller als lightMax (50 %)
   const colors = bulb.got.filter((g) => g.type === T.SetColor);
   assert.ok(colors.length > 5);
-  for (const c of colors) assert.ok(c.payload.readUInt16LE(5) <= Math.round((Math.round(255 * 0.5) / 255) * 65535), "LIFX zu hell");
+  for (const c of colors) assert.ok(c.payload.readUInt16LE(5) <= Math.round((Math.round(255 * 0.5) / 255) * 65535), "LIFX too bright");
   // Streifen: alle 16 Zonen in einer Nachricht, keine SetColor (die würde die Zonen überschreiben)
   const zmsgs = strip.got.filter((g) => g.type === T.SetExtendedColorZones);
-  assert.ok(zmsgs.length > 5, "keine Zonen");
-  assert.ok(!strip.got.some((g) => g.type === T.SetColor), "Streifen bekam SetColor");
+  assert.ok(zmsgs.length > 5, "no zones");
+  assert.ok(!strip.got.some((g) => g.type === T.SetColor), "strip received SetColor");
   for (const z of zmsgs) {
     assert.strictEqual(z.payload[7], 16);
     const hs = Array.from({ length: 16 }, (_, i) => z.payload.readUInt16LE(8 + i * 8));
-    assert.ok(new Set(hs).size > 1, "Zonen sollen einen Verlauf zeigen");
+    assert.ok(new Set(hs).size > 1, "zones should show a gradient");
   }
-  assert.ok(late.got.some((g) => g.type === T.SetColor), "spät antwortende Lampe macht nicht mit");
+  assert.ok(late.got.some((g) => g.type === T.SetColor), "late-responding lamp does not join");
   // nichts an Adressen außerhalb des Heimnetzes – dafür gibt es keinen Socket, aber auch keinen Eintrag
   assert.ok(!logs.some((l) => /8\.8\.8\.8/.test(l)));
 
@@ -173,10 +173,10 @@ const PAL = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
     await sleep(33);
   }
   const calm = bulb.got.filter((g) => g.type === T.SetColor);
-  assert.ok(calm.length >= 1, "nf: keine Farben");
+  assert.ok(calm.length >= 1, "nf: no colors");
   for (const c of calm) {
     assert.strictEqual(c.payload.readUInt32LE(9), 600);
-    assert.ok(c.payload.readUInt16LE(3) > 30000, "nf: Lampe wird weiß");
+    assert.ok(c.payload.readUInt16LE(3) > 30000, "nf: lamp turns white");
   }
 
   /* ---- 5) Party vorbei: alles zurück, je Nachricht zweimal (UDP) */
@@ -184,8 +184,8 @@ const PAL = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
   await lights.stopAll();
   // Wiederherstellen = Übergang 800 ms (ein Partybild kann noch unterwegs gewesen sein, als die Liste geleert wurde)
   const back = (L, type) => L.got.filter((g) => g.type === type && (type === T.SetColor ? g.payload.readUInt32LE(9) : g.payload.readUInt32LE(0)) === 800);
-  assert.deepStrictEqual(bulb.color, { h: 1000, s: 2000, b: 3000, k: 4000 }, "Farbe zurück");
-  assert.strictEqual(bulb.power, 0, "war aus – wieder aus");
+  assert.deepStrictEqual(bulb.color, { h: 1000, s: 2000, b: 3000, k: 4000 }, "color restored");
+  assert.strictEqual(bulb.power, 0, "was off – off again");
   assert.strictEqual(back(bulb, T.SetColor).length, 2);
   assert.strictEqual(back(bulb, T.SetColor)[0].payload.readUInt32LE(9), 800);
   const rz = back(strip, T.SetExtendedColorZones);
@@ -207,7 +207,7 @@ const PAL = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
   cfg.lifxIps = strip.addr;
   lights.sync();
   await sleep(300);
-  assert.strictEqual(bulb.color.h, 1000, "herausgenommene Lampe nicht zurück");
+  assert.strictEqual(bulb.color.h, 1000, "removed lamp not restored");
   strip.got.length = 0;
   // neue Schläge (über 0,34 s auseinander, sonst hält die Blitz-Schranke sie zurück) → neue Farben
   for (let i = 0; i < 3; i++) {
@@ -216,10 +216,10 @@ const PAL = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
     lights.feed({ k: 0, a: 0, e: 1, d: 0, pal: PAL });
     await sleep(340);
   }
-  assert.ok(strip.got.some((g) => g.type === T.SetExtendedColorZones), "verbleibende Lampe macht nicht weiter");
+  assert.ok(strip.got.some((g) => g.type === T.SetExtendedColorZones), "remaining lamp does not continue");
   const b2 = bulb.got.length;
   await sleep(150);
-  assert.strictEqual(bulb.got.length, b2, "herausgenommene Lampe bekommt noch Farben");
+  assert.strictEqual(bulb.got.length, b2, "removed lamp still receives colors");
   await lights.stopAll();
 
   // Zustandsantworten lesen

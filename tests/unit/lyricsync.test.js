@@ -45,61 +45,61 @@ const err = (a, b) => a.reduce((n, l, i) => n + Math.abs(l.t - b[i].t), 0) / a.l
 {
   const s = song({ seed: 3 });
   const r = estimateSync(lineOnly(s.lines), s.segs);
-  assert.equal(r.apply, false, "richtiger Text: " + JSON.stringify(r));
+  assert.equal(r.apply, false, "correct text: " + JSON.stringify(r));
 }
 // 2. 400 ms zu spät → um 400 ms nach vorn
 for (const seed of [1, 2, 5]) {
   const s = song({ seed });
   const late = lineOnly(shift(s.lines, (t) => t + 400));
   const r = estimateSync(late, s.segs);
-  assert.equal(r.apply, true, "400 ms zu spät: " + JSON.stringify(r));
+  assert.equal(r.apply, true, "400 ms too late: " + JSON.stringify(r));
   assert.equal(r.scale, 1);
-  assert.ok(Math.abs(r.off + 400) <= 20, "Versatz " + r.off);
+  assert.ok(Math.abs(r.off + 400) <= 20, "offset " + r.off);
   applySync(late, r);
-  assert.ok(err(late, s.lines) < 30, "danach im Takt: " + err(late, s.lines));
+  assert.ok(err(late, s.lines) < 30, "in time afterwards: " + err(late, s.lines));
 }
 // 3. 250 ms zu früh, mit Wortzeiten (NetEase/AMLL): Wörter wandern mit
 {
   const s = song({ seed: 7 });
   const early = shift(s.lines, (t) => t - 250);
   const r = estimateSync(early, s.segs);
-  assert.equal(r.apply, true, "250 ms zu früh: " + JSON.stringify(r));
-  assert.ok(Math.abs(r.off - 250) <= 20, "Versatz " + r.off);
+  assert.equal(r.apply, true, "250 ms too early: " + JSON.stringify(r));
+  assert.ok(Math.abs(r.off - 250) <= 20, "offset " + r.off);
   applySync(early, r);
-  assert.ok(Math.abs(early[3].words[2].t - s.lines[3].words[2].t) < 30, "Wortzeit mitgezogen");
+  assert.ok(Math.abs(early[3].words[2].t - s.lines[3].words[2].t) < 30, "word time moved along");
 }
 // 4. gestreckt: der Text läuft 2 % zu schnell (andere Abspielgeschwindigkeit)
 for (const seed of [4, 9]) {
   const s = song({ seed });
   const fast = lineOnly(shift(s.lines, (t) => Math.round(t / 1.02)));
   const r = estimateSync(fast, s.segs);
-  assert.equal(r.apply, true, "gestreckt: " + JSON.stringify(r));
-  assert.ok(Math.abs(r.scale - 1.02) <= 0.002, "Streckung " + r.scale);
+  assert.equal(r.apply, true, "stretched: " + JSON.stringify(r));
+  assert.ok(Math.abs(r.scale - 1.02) <= 0.002, "stretch " + r.scale);
   applySync(fast, r);
-  assert.ok(err(fast, s.lines) < 40, "danach im Takt: " + err(fast, s.lines));
+  assert.ok(err(fast, s.lines) < 40, "in time afterwards: " + err(fast, s.lines));
 }
 // 5. gestreckt und versetzt (Radio-Edit mit anderem Intro, leicht anderes Tempo)
 {
   const s = song({ seed: 11 });
   const both = lineOnly(shift(s.lines, (t) => Math.round(t / 1.015 + 300)));
   const r = estimateSync(both, s.segs);
-  assert.equal(r.apply, true, "versetzt + gestreckt: " + JSON.stringify(r));
+  assert.equal(r.apply, true, "shifted + stretched: " + JSON.stringify(r));
   applySync(both, r);
-  assert.ok(err(both, s.lines) < 40, "danach im Takt: " + err(both, s.lines));
+  assert.ok(err(both, s.lines) < 40, "in time afterwards: " + err(both, s.lines));
 }
 // 6. nur die Hälfte der Wörter hat einen erkennbaren Einsatz: reicht trotzdem
 {
   const s = song({ seed: 12, vocals: 0.5 });
   const r = estimateSync(lineOnly(shift(s.lines, (t) => t + 400)), s.segs);
-  assert.equal(r.apply, true, "halber Gesang: " + JSON.stringify(r));
+  assert.equal(r.apply, true, "half vocals: " + JSON.stringify(r));
   assert.ok(Math.abs(r.off + 400) <= 30);
 }
 // 7. unsicher → nichts tun: Gesang passt zu keinem Text, nur Schlagzeug, zu wenig Zeilen, keine Analyse
 {
   const s = song({ seed: 13 }), other = song({ seed: 14, randomVocals: true });
-  assert.equal(estimateSync(lineOnly(shift(s.lines, (t) => t + 400)), other.segs).apply, false, "zufälliger Gesang");
+  assert.equal(estimateSync(lineOnly(shift(s.lines, (t) => t + 400)), other.segs).apply, false, "random vocals");
   const dr = song({ seed: 15, vocals: 0 });
-  assert.equal(estimateSync(lineOnly(shift(s.lines, (t) => t + 400)), dr.segs).apply, false, "nur Schlagzeug");
+  assert.equal(estimateSync(lineOnly(shift(s.lines, (t) => t + 400)), dr.segs).apply, false, "drums only");
   assert.equal(estimateSync(lineOnly(s.lines.slice(0, 5)), s.segs).why, "few-lines");
   assert.equal(estimateSync(lineOnly(s.lines), []).why, "few-onsets");
 }
@@ -158,30 +158,30 @@ const moved = (lines, d) => lines.map((l) => ({ ...l, t: l.t + d }));
 for (const acc of [11, 12, 13]) {
   const s = accentSong(1, acc);
   const blind = estimateSync(s.lines, s.segs);
-  assert.ok(blind.apply && Math.abs(blind.off - P) <= 20, "ohne Schlagabstand: ein Schlag daneben (Ausgangslage) " + JSON.stringify(blind));
+  assert.ok(blind.apply && Math.abs(blind.off - P) <= 20, "without beat spacing: one beat off (baseline) " + JSON.stringify(blind));
   const r = estimateSync(s.lines, s.segs, { beat: P });
-  assert.equal(r.apply, false, "mit Schlagabstand: " + JSON.stringify(r));
+  assert.equal(r.apply, false, "with beat spacing: " + JSON.stringify(r));
   assert.equal(r.why, "beat");
 }
 // 10. Takt-Raster blockiert keine echten Verschiebungen (Schlagzeug auf jedem Schlag, 400 ms bzw. 250 ms)
 {
   const s = song({ seed: 2 });
   const r = estimateSync(lineOnly(shift(s.lines, (t) => t + 400)), s.segs, { beat: P });
-  assert.equal(r.apply, true, "400 ms mit Schlagabstand: " + JSON.stringify(r));
+  assert.equal(r.apply, true, "400 ms with beat spacing: " + JSON.stringify(r));
   assert.ok(Math.abs(r.off + 400) <= 20);
   const s7 = song({ seed: 7 });
   const r7 = estimateSync(lineOnly(shift(s7.lines, (t) => t - 250)), s7.segs, { beat: P });
-  assert.equal(r7.apply, true, "halber Schlag, aber eindeutig: " + JSON.stringify(r7));
+  assert.equal(r7.apply, true, "half a beat, but unambiguous: " + JSON.stringify(r7));
   assert.ok(Math.abs(r7.off - 250) <= 20);
 }
 // 11. Sprechgesang über verzerrten Gitarren: richtige Zeilen bleiben, verschobene werden richtig zurückgeholt
 for (const seed of [1, 2, 3]) {
   const s = spokenSong(seed);
-  assert.equal(estimateSync(s.lines, s.segs, { beat: P }).apply, false, "Sprechgesang, richtig");
+  assert.equal(estimateSync(s.lines, s.segs, { beat: P }).apply, false, "spoken vocals, correct");
   for (const d of [400, -300]) {
     const r = estimateSync(moved(s.lines, d), s.segs, { beat: P });
-    assert.equal(r.apply, true, `Sprechgesang ${d} ms: ` + JSON.stringify(r));
-    assert.ok(Math.abs(r.off + d) <= 30, `Sprechgesang ${d} ms → ${r.off}`);
+    assert.equal(r.apply, true, `spoken vocals ${d} ms: ` + JSON.stringify(r));
+    assert.ok(Math.abs(r.off + d) <= 30, `spoken vocals ${d} ms → ${r.off}`);
   }
 }
 // 12. Sprechgesang über sauberen, tonalen Gitarren: die Gitarren ziehen aufs Raster – dann lieber gar nichts als
@@ -190,7 +190,7 @@ for (const seed of [1, 2, 3]) {
   const s = spokenSong(seed, 10);
   for (const d of [0, 400, -300]) {
     const r = estimateSync(moved(s.lines, d), s.segs, { beat: P });
-    assert.ok(!r.apply || Math.abs(r.off + d) <= 30, `saubere Gitarren ${seed}/${d}: ` + JSON.stringify(r));
+    assert.ok(!r.apply || Math.abs(r.off + d) <= 30, `clean guitars ${seed}/${d}: ` + JSON.stringify(r));
   }
 }
 // 13. Reichweite: bis ±1 s normal, bis ±2 s nur bei sehr klarem Gipfel, weiter nie – und nie ein Fund am Rand
@@ -198,9 +198,9 @@ for (const seed of [1, 2, 3]) {
   for (const seed of [1, 2, 3]) {
     const s = song({ seed });
     const r = estimateSync(lineOnly(shift(s.lines, (t) => t + 1500)), s.segs, { beat: P });
-    assert.ok(!r.apply || Math.abs(r.off + 1500) <= 20, "1,5 s: " + JSON.stringify(r));
+    assert.ok(!r.apply || Math.abs(r.off + 1500) <= 20, "1.5 s: " + JSON.stringify(r));
     const far = estimateSync(lineOnly(shift(s.lines, (t) => t + 2500)), s.segs, { beat: P });
-    assert.equal(far.apply, false, "2,5 s: " + JSON.stringify(far));
+    assert.equal(far.apply, false, "2.5 s: " + JSON.stringify(far));
     // halber Gesang: für mehr als 1 s nicht sicher genug
     const half = song({ seed, vocals: 0.5 });
     assert.equal(estimateSync(lineOnly(shift(half.lines, (t) => t + 1500)), half.segs, { beat: P }).why, "too-far");
@@ -222,8 +222,8 @@ for (const seed of [1, 2, 3]) {
   segs.push({ t: 51.0, l: -20, p: flatC(), f: 60, b: 120, k: 80 });
   segs.sort((a, b) => a.t - b.t);
   const ts = speechOnsets(segs).map((x) => x.t);
-  assert.ok(ts.includes(50000), "Sprache erkannt");
-  assert.ok(!ts.includes(51000), "Becken/Snare nicht");
+  assert.ok(ts.includes(50000), "speech detected");
+  assert.ok(!ts.includes(51000), "not cymbals/snare");
 }
 // 16. undoSync macht applySync rückgängig (auch gestreckt, mit Wortzeiten)
 {
@@ -231,7 +231,7 @@ for (const seed of [1, 2, 3]) {
   const a = clone(s.lines), b = clone(s.lines);
   applySync(b, { off: 330, scale: 1.015 });
   undoSync(b, { off: 330, scale: 1.015 });
-  assert.ok(err(a, b) <= 1, "Zeilen zurück: " + err(a, b));
-  assert.ok(Math.abs(a[4].words[2].t - b[4].words[2].t) <= 1, "Wörter zurück");
+  assert.ok(err(a, b) <= 1, "lines restored: " + err(a, b));
+  assert.ok(Math.abs(a[4].words[2].t - b[4].words[2].t) <= 1, "words restored");
 }
 console.log("lyricsync: ok");

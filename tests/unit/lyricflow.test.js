@@ -48,7 +48,7 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
     assert.deepEqual(seen, ["spotify", "netease"]);
     assert.equal(r.wordSynced, true);
     const other = await runLyrics({ own: later(5, synced("spotify")), online: true, karaoke: true, words: [later(10, worded("netease", ES))] });
-    assert.equal(other.source, "spotify", "anderer Text mit Wortzeiten zählt nicht");
+    assert.equal(other.source, "spotify", "other text with word timings does not count");
   }
   // 5. Nichts bei Spotify: alle gleichzeitig; das schnellste zeitgenaue erscheint sofort, das langsamere gleich gute
   //    tauscht nicht (kein Flackern), Wortzeiten (Karaoke) ersetzen später
@@ -60,7 +60,7 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
       emit: (v) => seen.push([v.source, Date.now() - t0]),
     });
     assert.deepEqual(seen.map((x) => x[0]), ["kugou", "netease"]);
-    assert.ok(seen[0][1] < 60 * K, "erstes Ergebnis wartet nicht auf die anderen: " + seen[0][1]);
+    assert.ok(seen[0][1] < 60 * K, "first result does not wait for the others: " + seen[0][1]);
     assert.equal(r.source, "netease");
   }
   // 6. Eine hängende Quelle hält nicht auf: nach `wait` ist Schluss
@@ -68,7 +68,7 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
     const t0 = Date.now();
     const r = await runLyrics({ own: null, online: true, wait: 80 * K, sources: [() => new Promise(() => {}), later(10, synced("kugou"))] });
     assert.equal(r.source, "kugou");
-    assert.ok(Date.now() - t0 < 200 * K, "Wartezeit begrenzt");
+    assert.ok(Date.now() - t0 < 200 * K, "wait time is capped");
   }
   // 7. lyrics.ovh (nur Text) nur, wenn sonst nichts kam
   {
@@ -118,9 +118,9 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
       sources: [() => ((startedAt = Date.now() - t0), later(5, synced("lrclib"))())],
       emit: (v) => seen.push([v.source, Date.now() - t0]),
     });
-    assert.ok(startedAt < 20 * K, "LRCLIB gleich zu Beginn gefragt: " + startedAt);
+    assert.ok(startedAt < 20 * K, "LRCLIB queried right at the start: " + startedAt);
     assert.deepEqual(seen.map((x) => x[0]), ["spotify", "lrclib"]);
-    assert.ok(seen[0][1] >= 35 * K, "Spotify hatte Vorrang");
+    assert.ok(seen[0][1] >= 35 * K, "Spotify took precedence");
     assert.equal(r.source, "lrclib");
   }
   // 13. Spotify zu langsam (nach der Vorrangzeit): die Sammlung erscheint schon nach der Vorrangzeit, Spotifys
@@ -133,7 +133,7 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
       emit: (v) => seen.push([v.source, Date.now() - t0]),
     });
     assert.deepEqual(seen.map((x) => x[0]), ["lrclib"]);
-    assert.ok(seen[0][1] < 100 * K, "nicht auf Spotify gewartet: " + seen[0][1]);
+    assert.ok(seen[0][1] < 100 * K, "did not wait for Spotify: " + seen[0][1]);
     assert.equal(r.source, "lrclib");
   }
   // 14. Obergrenze: hängende Quellen und „kein Liedtext“ – spätestens nach cap steht das Ergebnis fest,
@@ -148,8 +148,8 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
     });
     const took = Date.now() - t0;
     assert.equal(r, null);
-    assert.ok(took >= 95 * K && took < 160 * K, "Obergrenze: " + took);
-    assert.ok(ovhAt > 0 && ovhAt < 75 * K, "lyrics.ovh zur Hälfte: " + ovhAt);
+    assert.ok(took >= 95 * K && took < 160 * K, "upper bound: " + took);
+    assert.ok(ovhAt > 0 && ovhAt < 75 * K, "lyrics.ovh at half time: " + ovhAt);
   }
   // 15. Abstimmung (Dog Dribble): Spotifys Text liegt 1,75 s früher als vier einige LRCLIB-Fassungen → die Mehrheit
   //     gewinnt, die Diagnose sagt warum
@@ -162,8 +162,8 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
     assert.deepEqual(seen, [["spotify", false], ["lrclib", true]]);
     assert.equal(r.lrcId, 20150209);
     assert.equal(r.lines[0].t, OK);
-    assert.equal(r.lang, "en", "Sprache von Spotify");
-    assert.equal(r.alts, undefined, "weitere Fassungen nicht im Ergebnis");
+    assert.equal(r.lang, "en", "language from Spotify");
+    assert.equal(r.alts, undefined, "other versions not in the result");
     assert.deepEqual({ ...r.diag }, { source: "lrclib", id: 20150209, candidates: 6, cluster: 4, spotifyOverruled: true, shifted: 0, auto: null });
   }
   // 16. Ohne Spotify: LRCLIBs erste Wahl ist der Ausreißer, die mitgelieferten Fassungen sind sich einig →
@@ -210,10 +210,10 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
       sources: [counted(lr, later(5, { ...vs[0], alts: vs.slice(1, 4) })), counted(ne, later(5, null)), counted(kg, later(5, null))],
     });
     assert.equal(r.source, "spotify");
-    assert.equal(lr.c + ne.c + kg.c, 0, "keine Sammlung vor dem Ergebnis");
-    assert.equal(idle.q.length, 1, "eine Abstimmung im Hintergrund");
+    assert.equal(lr.c + ne.c + kg.c, 0, "no collection before the result");
+    assert.equal(idle.q.length, 1, "one vote in the background");
     await idle.run();
-    assert.deepEqual([lr.c, ne.c, kg.c], [1, 0, 0], "nach LRCLIB steht die Mehrheit fest");
+    assert.deepEqual([lr.c, ne.c, kg.c], [1, 0, 0], "after LRCLIB the majority is settled");
     assert.deepEqual(verdicts, [true]);
   }
   // 19. Gemerktes Urteil „Spotify stimmt“: gar keine Sammlung, keine Abstimmung
@@ -238,7 +238,7 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
     await idle.run();
     assert.deepEqual(seen, [["spotify", false], ["lrclib", true]]);
     assert.deepEqual(verdicts, [[false, 20150209]]);
-    assert.equal(n.c, 1, "nach dem Wechsel nicht weiter gefragt");
+    assert.equal(n.c, 1, "no further queries after the switch");
   }
   // 21. Nichts bei Spotify: alle Sammlungen je einmal, sobald Spotify „nichts“ sagt (nicht erst nach der Vorrangzeit);
   //     keine Abstimmung im Hintergrund
@@ -248,7 +248,7 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
     const r = await runLyrics({ own: later(10, null), online: true, lazy: true, idle, grace: 100 * K, sources: [src("lrclib", synced("lrclib")), src("netease", null), src("kugou", null)] });
     assert.equal(r.source, "lrclib");
     assert.deepEqual(at.map((x) => x[0]), ["lrclib", "netease", "kugou"]);
-    assert.ok(at.every((x) => x[1] < 60 * K), "gleich nach Spotifys Antwort gefragt: " + JSON.stringify(at));
+    assert.ok(at.every((x) => x[1] < 60 * K), "queried right after Spotify's answer: " + JSON.stringify(at));
     assert.equal(idle.q.length, 0);
   }
   // 22. Spotify antwortet nicht innerhalb von head: die Sammlungen starten dann (wie früher, nur etwas später);
@@ -260,14 +260,14 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
       sources: [() => (at.push(Date.now() - t0), later(5, synced("lrclib"))())],
     });
     assert.equal(r.source, "spotify");
-    assert.ok(at[0] >= 15 * K && at[0] < 55 * K, "nach head gefragt: " + at[0]);
+    assert.ok(at[0] >= 15 * K && at[0] < 55 * K, "queried after head: " + at[0]);
     assert.deepEqual(verdicts, [true]);
   }
   // 23. Gemerktes Urteil „ersetzt“: wieder alle gleichzeitig ab Beginn (wie ohne lazy)
   {
     const t0 = Date.now(), at = [];
     await runLyrics({ own: later(30, synced("spotify")), online: true, lazy: true, verdict: false, sources: [() => (at.push(Date.now() - t0), null)] });
-    assert.ok(at[0] < 15 * K, "sofort gefragt: " + at[0]);
+    assert.ok(at[0] < 15 * K, "queried immediately: " + at[0]);
   }
   // 24. Abgebrochen, bevor die Abstimmung im Hintergrund läuft: keine Anfrage, kein Urteil
   {
@@ -289,9 +289,9 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
       await idle.run();
       return req.n;
     };
-    assert.equal(await run({}), 7, "früher: alle Quellen, LRCLIB doppelt");
-    assert.equal(await run({ lazy: true }), 2, "jetzt: Spotify und einmal LRCLIB");
-    assert.equal(await run({ lazy: true, verdict: true }), 1, "mit gemerktem Urteil: nur Spotify");
+    assert.equal(await run({}), 7, "before: all sources, LRCLIB twice");
+    assert.equal(await run({ lazy: true }), 2, "now: Spotify and LRCLIB once");
+    assert.equal(await run({ lazy: true, verdict: true }), 1, "with a stored verdict: Spotify only");
   }
   // 26. LRCLIB mit einer Anfrage: der genaue Treffer kommt aus der Suche; nur wenn die Suche nichts bringt, folgt „get“
   {
@@ -304,7 +304,7 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
     let r = await askLrclib(meta, ask([entry(1, { albumName: "Live", duration: 280 }), entry(2, { duration: 270 }), entry(3, { duration: 268 })]));
     assert.deepEqual(asks.splice(0), ["search"]);
     assert.equal(r.lrcId, 2);
-    assert.ok(r.alts.some((x) => x.lrcId === 3), "andere Fassungen zum Abstimmen");
+    assert.ok(r.alts.some((x) => x.lrcId === 3), "other versions for the vote");
     // Suche leer oder gescheitert → genauer Abruf
     r = await askLrclib(meta, ask([], entry(9)));
     assert.deepEqual(asks.splice(0), ["search", "get"]);
@@ -332,8 +332,8 @@ const ES = ["Mira las estrellas", "Mira cómo brillan para ti", "Y todo lo que h
     const slowStore = (v) => new Promise((ok) => setTimeout(() => ok(v), 10 * K));
     const r = await runLyrics({ own: () => ((ownAt = Date.now() - t0), later(40, synced("spotify"))()), online: true, lazy: true, verdict: slowStore(false), sources: [() => ((srcAt = Date.now() - t0), null)] });
     assert.equal(r.source, "spotify");
-    assert.ok(ownAt < 5 * K, "Spotify sofort gefragt: " + ownAt);
-    assert.ok(srcAt >= 5 * K && srcAt < 30 * K, "Sammlungen gleich nach dem Urteil, nicht erst nach Spotify: " + srcAt);
+    assert.ok(ownAt < 5 * K, "Spotify queried immediately: " + ownAt);
+    assert.ok(srcAt >= 5 * K && srcAt < 30 * K, "collections right after the verdict, not only after Spotify: " + srcAt);
     const idle = idleQueue(), n = { c: 0 };
     await runLyrics({ own: later(20, synced("spotify")), online: true, lazy: true, idle, verdict: slowStore(true), sources: [counted(n, later(5, null))] });
     assert.equal(idle.q.length, 0);

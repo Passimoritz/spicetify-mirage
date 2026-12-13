@@ -26,14 +26,14 @@ const map = path.join(dir, "css-map.json");
 fs.writeFileSync(map, JSON.stringify({ AbCdEfGhIjKlMnOpQrSt: "main-trackList-trackListRow", Zz9Zz9Zz9Zz9Zz9Zz9Zz: "Root__main-view", NichtInDieserVersion1: "main-gone-gone" }));
 {
   const xp = loadXpui(dir, map);
-  assert.deepStrictEqual(xp.files, ["xpui-snapshot.css", "xpui-routes-search.css"], "Spicetifys eigene Dateien und andere Fenster bleiben draußen, der Schnappschuss zuerst");
+  assert.deepStrictEqual(xp.files, ["xpui-snapshot.css", "xpui-routes-search.css"], "Spicetify's own files and other windows stay out, the snapshot first");
   assert.strictEqual(xp.mapped, 2);
   assert.strictEqual(xp.mapTotal, 3);
   const css = xp.css("xpui-snapshot.css");
   assert.ok(css.startsWith(".main-trackList-trackListRow{color:var(--spice-text);background:var(--spice-main);border:1px solid rgba(var(--spice-rgb-text),0.102)}"), css);
-  assert.ok(css.includes(".Root__main-view{color:var(--spice-subtext);box-shadow:0 2px #0000004d;fill:#abcdef}"), "Schwarz mit Deckkraft und unbekannte Farben bleiben");
+  assert.ok(css.includes(".Root__main-view{color:var(--spice-subtext);box-shadow:0 2px #0000004d;fill:#abcdef}"), "black with opacity and unknown colours stay");
   assert.ok(css.includes(".e-101234-button-primary__inner{color:var(--spice-sidebar)}"));
-  assert.ok(xp.css("xpui-routes-search.css").includes(".main-trackList-trackListRow .x{color:rgba(var(--spice-rgb-text),0.4)}"), "kurze Schreibweise mit Deckkraft");
+  assert.ok(xp.css("xpui-routes-search.css").includes(".main-trackList-trackListRow .x{color:rgba(var(--spice-rgb-text),0.4)}"), "short notation with opacity");
   assert.strictEqual(xp.css("user.css"), null);
   assert.strictEqual(xp.encore, "e-101234");
   assert.deepStrictEqual(xp.dropdown(), { box: "QqQqQqQqQqQqQqQqQqQq", open: "WwWwWwWwWwWwWwWwWwWw", list: "LlLlLlLlLlLlLlLlLlLl" });
@@ -52,18 +52,18 @@ fs.writeFileSync(map, JSON.stringify({ AbCdEfGhIjKlMnOpQrSt: "main-trackList-tra
   const P = build("e-101234", { box: "BOX", open: "OPEN", list: "LIST" }, (n) => n === "encore-text-body-medium");
   assert.deepStrictEqual(Object.keys(P.PAGES), ["home", "playlist", "album", "artist", "search"]);
   const SEL = vm.runInNewContext("(" + /const SEL = (\{[\s\S]*?\n\});/.exec(fs.readFileSync(path.join(ROOT, "src", "selectors.js"), "utf8"))[1] + ")");
-  for (const k of Object.keys(P.EXPECT)) assert.ok(k in SEL, `EXPECT.${k} gibt es in src/selectors.js`);
+  for (const k of Object.keys(P.EXPECT)) assert.ok(k in SEL, `EXPECT.${k} exists in src/selectors.js`);
   for (const id of Object.keys(P.PAGES)) {
     const html = P.shell(id);
     for (const cls of ["Root__top-container", "Root__globalNav", "Root__nav-bar", "Root__main-view", "Root__right-sidebar", "Root__right-sidebar-peekContent", "Root__now-playing-bar", "LayoutResizer__inline-start"]) assert.ok(html.includes(cls), `${id}: ${cls}`);
-    assert.ok(!P.shell(id, { side: false }).includes('class="Root__right-sidebar"'), "schmales Fenster: ohne rechte Leiste");
+    assert.ok(!P.shell(id, { side: false }).includes('class="Root__right-sidebar"'), "narrow window: no right sidebar");
     // neue und alte Schreibweise der Textstile nebeneinander, wenn die Version die neue kennt
     assert.ok(html.includes("e-101234-text-body-medium encore-text-body-medium") && !html.includes("encore-text-body-small"));
     // jedes Element geschlossen: gleich viele öffnende wie schließende div
-    assert.strictEqual((html.match(/<div[\s>]/g) || []).length, (html.match(/<\/div>/g) || []).length, `${id}: div-Paare`);
+    assert.strictEqual((html.match(/<div[\s>]/g) || []).length, (html.match(/<\/div>/g) || []).length, `${id}: div pairs`);
   }
   const search = P.shell("search");
-  assert.ok(/class="BOX OPEN" id="recent-searches-dropdown-traits" role="listbox" data-h-dropdown><div class="LIST"/.test(search), "Suchvorschläge mit Spotifys Klassen");
+  assert.ok(/class="BOX OPEN" id="recent-searches-dropdown-traits" role="listbox" data-h-dropdown><div class="LIST"/.test(search), "search suggestions with Spotify's classes");
   assert.ok(!P.shell("home").includes("data-h-dropdown"));
   // ohne gefundene Klassen: trotzdem ein Kasten, den Mirages Regeln über id und role treffen
   assert.ok(/class="" id="recent-searches-dropdown-traits" role="listbox"/.test(build("e-1", null).shell("search")));
@@ -73,26 +73,26 @@ fs.writeFileSync(map, JSON.stringify({ AbCdEfGhIjKlMnOpQrSt: "main-trackList-tra
 {
   const src = fs.readFileSync(path.join(ROOT, "tools", "ui-harness", "watch.js"), "utf8");
   assert.ok(/if \(arg\("xpui", ""\)\) \{[\s\S]{0,160}process\.exit\(2\)/.test(src) && /--cssmap not found[\s\S]{0,60}process\.exit\(2\)/.test(src));
-  assert.ok(/xp\.mapped < 250[\s\S]{0,260}process\.exit\(3\)/.test(src), "unpassende Namensliste: Code 3, keine Aussage");
-  assert.ok(/fresh\.length\) \{[\s\S]{0,260}app\.exit\(1\)/.test(src), "neue Befunde: Code 1");
+  assert.ok(/xp\.mapped < 250[\s\S]{0,260}process\.exit\(3\)/.test(src), "mismatched name list: code 3, no verdict");
+  assert.ok(/fresh\.length\) \{[\s\S]{0,260}app\.exit\(1\)/.test(src), "new findings: code 1");
   const known = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "visual", "known.json"), "utf8"));
   assert.ok(Array.isArray(known.known));
-  for (const k of known.known) assert.ok(k.check && k.key && k.note, "jeder bekannte Befund hat check, key und note");
+  for (const k of known.known) assert.ok(k.check && k.key && k.note, "every known finding has check, key and note");
   // der nächtliche Lauf reicht Werte anderer Schritte nur über env: weiter, nie in den Text von run:
   const yml = fs.readFileSync(path.join(ROOT, ".github", "workflows", "spotify-watch.yml"), "utf8");
   for (const block of yml.split(/\n {6}- /).filter((b) => /\n {8}run: /.test(b))) {
     const run = block.slice(block.indexOf("\n        run: "));
-    assert.ok(!/\$\{\{/.test(run.split(/\n {6}\S/)[0]), "kein ${{ … }} im Text eines run-Schritts: " + block.slice(0, 60));
+    assert.ok(!/\$\{\{/.test(run.split(/\n {6}\S/)[0]), "no ${{ … }} in the text of a run step: " + block.slice(0, 60));
   }
-  assert.ok(/check:visual/.test(yml) && /xvfb-run/.test(yml), "Sichtprüfung läuft im nächtlichen Lauf unter xvfb");
+  assert.ok(/check:visual/.test(yml) && /xvfb-run/.test(yml), "visual check runs in the nightly run under xvfb");
   assert.ok(/"check:visual": "electron tools\/ui-harness\/watch\.js"/.test(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")));
   // Electron ist nicht nötig, um den fehlenden Ordner zu melden – aber der Aufruf läuft über Electron: nur wenn es da ist
   const electron = path.join(ROOT, "node_modules", "electron", "cli.js");
   if (fs.existsSync(electron) && !process.env.CI) {
     const r = spawnSync(process.execPath, [electron, "tools/ui-harness/watch.js", "--xpui", "./gibt-es-nicht"], { cwd: ROOT, encoding: "utf8", timeout: 60000 });
-    assert.strictEqual(r.status, 2, "fehlender --xpui-Ordner: " + r.stderr);
+    assert.strictEqual(r.status, 2, "missing --xpui folder: " + r.stderr);
   }
 }
 
 fs.rmSync(dir, { recursive: true, force: true });
-console.log("visualcheck: ok (Namensliste und Farben, Suchvorschlag-Klassen, Seiten-Nachbau, Endcodes, Workflow)");
+console.log("visualcheck: ok (name list and colours, search suggestion classes, page mock-up, exit codes, workflow)");

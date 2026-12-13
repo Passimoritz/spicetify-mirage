@@ -10,9 +10,9 @@ const { explicitTrack } = load("adultfx.js");
 
 // Arten einer Zeile im Song (i: Zeile, Standard die letzte)
 const catsIn = (lines, i = lines.length - 1, hint) => adultPlan(lines, hint).hits[i].map((h) => h.c);
-const sameAs = (lines, want, i, hint) => assert.deepStrictEqual(catsIn(lines, i, hint), want, `${JSON.stringify(lines)}[${i ?? lines.length - 1}] → ${want.join(",") || "nichts"} (war ${catsIn(lines, i, hint).join(",") || "nichts"})`);
-const has = (lines, c, i, hint) => assert.ok(catsIn(lines, i, hint).includes(c), `${JSON.stringify(lines)} → ${c} (war ${catsIn(lines, i, hint).join(",") || "nichts"})`);
-const lacks = (lines, c, i, hint) => assert.ok(!catsIn(lines, i, hint).includes(c), `${JSON.stringify(lines)} → kein ${c} (war ${catsIn(lines, i, hint).join(",")})`);
+const sameAs = (lines, want, i, hint) => assert.deepStrictEqual(catsIn(lines, i, hint), want, `${JSON.stringify(lines)}[${i ?? lines.length - 1}] → ${want.join(",") || "nothing"} (got ${catsIn(lines, i, hint).join(",") || "nothing"})`);
+const has = (lines, c, i, hint) => assert.ok(catsIn(lines, i, hint).includes(c), `${JSON.stringify(lines)} → ${c} (got ${catsIn(lines, i, hint).join(",") || "nothing"})`);
+const lacks = (lines, c, i, hint) => assert.ok(!catsIn(lines, i, hint).includes(c), `${JSON.stringify(lines)} → no ${c} (got ${catsIn(lines, i, hint).join(",")})`);
 let n = 0;
 const fails = [];
 const T = (fn) => {
@@ -129,9 +129,9 @@ T(() => sameAs(["Coke on the line, plug on the phone"], ["smoke"]));
 // ---- Stärke: ein Wort fein, dichte Stelle stark
 {
   const p = adultPlan(["Glock in my hand", "Na na na", "Na na na", "Na na na", "Na na na", "Na na na"]);
-  assert.strictEqual(p.hits[0][0].k, 0, "einzelnes Wort: Stärke 0");
+  assert.strictEqual(p.hits[0][0].k, 0, "single word: strength 0");
   const q = adultPlan(["Glock in my hand", "Shots at the opps, bullets", "Strap on me, pistol too", "Trigger and the gun"]);
-  assert.ok(q.hits[1][0].k >= 0.9, "dichte Stelle: Stärke hoch " + q.hits[1][0].k);
+  assert.ok(q.hits[1][0].k >= 0.9, "dense passage: high strength " + q.hits[1][0].k);
   for (const hs of q.hits) for (const h of hs) assert.ok(h.k >= 0 && h.k <= 1);
   n += 2;
 }
@@ -161,13 +161,13 @@ assert.deepStrictEqual(adultHits("we gon' smoke 'em").map((h) => h.c), ["smoke"]
   const t0 = process.hrtime.bigint();
   for (let k = 0; k < 10; k++) adultPlan(song);
   const ms = Number(process.hrtime.bigint() - t0) / 1e7;
-  console.log(`adultctx: Plan für 120 Zeilen ${ms.toFixed(1)} ms`);
-  assert.ok(ms < 60, "Plan zu langsam: " + ms);
+  console.log(`adultctx: plan for 120 lines ${ms.toFixed(1)} ms`);
+  assert.ok(ms < 60, "plan too slow: " + ms);
 }
 
 // =================================================================== Zensur auflösen
 const U = (text, want, ctx) => T(() => {
-  assert.strictEqual(uncensor(text, ctx).text, want, `„${text}“ → „${want}“ (war „${uncensor(text, ctx).text}“)`);
+  assert.strictEqual(uncensor(text, ctx).text, want, `"${text}" → "${want}" (got "${uncensor(text, ctx).text}")`);
 });
 // eindeutig
 U("what the f**k", "what the fuck");
@@ -247,5 +247,5 @@ assert.ok(adultMaskWords(["en"]).every((x) => x.c === "curse" || x.c === "sex"))
   assert.deepStrictEqual(r.swaps.map((s) => [s.at, s.from, s.to]), [[5, "f**k", "fuck"], [14, "sh*t", "shit"]]);
   n++;
 }
-assert.ok(!fails.length, fails.length + " Fehler:\n" + fails.join("\n"));
-console.log(`adultctx: ok (${n} Fälle)`);
+assert.ok(!fails.length, fails.length + " failures:\n" + fails.join("\n"));
+console.log(`adultctx: ok (${n} cases)`);

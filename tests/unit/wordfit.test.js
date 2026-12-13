@@ -21,21 +21,21 @@ const ROOT = path.join(__dirname, "..", "..");
 {
   assert.equal(joinAfter("Iri", "des"), "⁠");
   assert.equal(joinAfter("(Iri", "descent)"), "⁠");
-  assert.equal(joinAfter("君", "の"), "", "Japanisch in Silben bricht weiter zwischen den Silben um");
+  assert.equal(joinAfter("君", "の"), "", "Japanese in syllables still breaks between syllables");
   assert.equal(joinAfter("love", "君"), "");
-  assert.equal(joinAfter("word ", "next"), "", "Leerzeichen am Ende: dort darf umbrochen werden");
+  assert.equal(joinAfter("word ", "next"), "", "trailing space: a break is allowed there");
   assert.equal(joinAfter("", "x"), "");
 }
 
 /* ---- Faktor */
 {
-  assert.equal(fitFactor(400, 300), 1, "passt");
-  assert.equal(fitFactor(400, 400), 1, "passt genau");
+  assert.equal(fitFactor(400, 300), 1, "fits");
+  assert.equal(fitFactor(400, 400), 1, "fits exactly");
   const f = fitFactor(400, 500);
-  assert.ok(f < 0.8 && f >= 0.78, "knapp unter dem Verhältnis (2 % Luft): " + f);
-  assert.ok(500 * f <= 400, "danach passt es");
-  assert.equal(fitFactor(100, 1000), FLOOR, "nie unter FLOOR");
-  assert.equal(fitFactor(0, 100), 1, "ohne Platz (nicht gelayoutet): nichts tun");
+  assert.ok(f < 0.8 && f >= 0.78, "just below the ratio (2 % slack): " + f);
+  assert.ok(500 * f <= 400, "then it fits");
+  assert.equal(fitFactor(100, 1000), FLOOR, "never below FLOOR");
+  assert.equal(fitFactor(0, 100), 1, "no space (not laid out): do nothing");
   assert.ok(FLOOR >= 0.4 && FLOOR <= 0.5 && ATOM_MIN >= 5 && ATOM_MIN <= 9);
 }
 
@@ -57,20 +57,20 @@ const ROOT = path.join(__dirname, "..", "..");
   s2.classList.s.add("m-w");
   const L1 = line([a, b, c, d, s1, s2]);
   assert.equal(fitWords([L1], "k1"), true);
-  assert.equal(a.props["--pwfit"], undefined, "passendes Wort bleibt");
-  assert.ok(Number(b.props["--pwfit"]) < 300 / 450 && Number(b.props["--pwfit"]) > 0.6, "zu breites Wort: " + b.props["--pwfit"]);
-  assert.equal(Number(c.props["--pwfit"]), FLOOR, "viel zu breit: FLOOR");
-  assert.ok(c.classList.contains("is-wsq") && !b.classList.contains("is-wsq"), "unter FLOOR: enger gesetzt");
-  assert.equal(d.props["--pwfit"], undefined, "umbrechbare Schrift wird nicht eingepasst");
-  assert.ok(s1.props["--pwfit"] && s1.props["--pwfit"] === s2.props["--pwfit"], "Silben eines Worts: gemeinsam (320 px > 300 px)");
+  assert.equal(a.props["--pwfit"], undefined, "fitting word stays");
+  assert.ok(Number(b.props["--pwfit"]) < 300 / 450 && Number(b.props["--pwfit"]) > 0.6, "word too wide: " + b.props["--pwfit"]);
+  assert.equal(Number(c.props["--pwfit"]), FLOOR, "far too wide: FLOOR");
+  assert.ok(c.classList.contains("is-wsq") && !b.classList.contains("is-wsq"), "below FLOOR: set tighter");
+  assert.equal(d.props["--pwfit"], undefined, "breakable script is not fitted");
+  assert.ok(s1.props["--pwfit"] && s1.props["--pwfit"] === s2.props["--pwfit"], "syllables of one word: together (320 px > 300 px)");
   // gleicher Zustand: nichts gelesen, nichts geschrieben
   reads = writes = 0;
   assert.equal(fitWords([L1], "k1"), false);
-  assert.equal(reads + writes, 0, "eingepasste Zeile bleibt unberührt");
+  assert.equal(reads + writes, 0, "fitted line stays untouched");
   // breiteres Fenster: frei und neu gemessen – b passt jetzt
   L1.clientWidth = 520;
   fitWords([L1], "k2");
-  assert.equal(b.props["--pwfit"], undefined, "mehr Platz: Verkleinerung fällt weg");
+  assert.equal(b.props["--pwfit"], undefined, "more space: shrinking is dropped");
   assert.ok(!c.classList.contains("is-wsq") || Number(c.props["--pwfit"]) === FLOOR);
   // nicht verbundene Zeile wird übersprungen
   assert.equal(fitWords([{ isConnected: false }], "k3"), false);
@@ -80,7 +80,7 @@ const ROOT = path.join(__dirname, "..", "..");
 {
   const css = fs.readFileSync(path.join(ROOT, "Mirage", "user.css"), "utf8").replace(/\r/g, "");
   const block = css.slice(css.indexOf("/* === 1.35 ganze Wörter === */"), css.indexOf("/* === end ganze Wörter === */"));
-  assert.ok(block.length > 100, "Block „1.35 ganze Wörter“ fehlt");
+  assert.ok(block.length > 100, "block \"1.35 ganze Wörter\" missing");
   assert.match(block, /\.m-im-line \.m-w,\n#mirage-immersive \.m-im-line \.m-wl \{[^}]*white-space: nowrap;[^}]*overflow-wrap: normal;[^}]*font-size: calc\(1em \* var\(--pwfit, 1\)\)/);
   assert.match(block, /\.m-w\.is-wb \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
   assert.match(block, /is-wsq[^{]*\{[^}]*letter-spacing: -0\.0\d+em/);
@@ -92,13 +92,13 @@ const ROOT = path.join(__dirname, "..", "..");
     const fsz = /(?:^|[;\n])\s*font-size:\s*([^;]+);/.exec(body);
     if (!fsz) continue;
     n++;
-    assert.ok(/var\(--pwfit, 1\)/.test(fsz[1]), "Schriftgröße eines Worts ohne --pwfit: " + sel.trim().split("\n").pop() + " → " + fsz[1]);
+    assert.ok(/var\(--pwfit, 1\)/.test(fsz[1]), "word font size without --pwfit: " + sel.trim().split("\n").pop() + " → " + fsz[1]);
   }
-  assert.ok(n >= 7, "Wort-Schriftgrößen gefunden: " + n);
+  assert.ok(n >= 7, "word font sizes found: " + n);
   // im verspielten Stil keine Kappung der Wörter auf die Zeilenbreite (sie ließ zu breite Wörter in sich umbrechen)
   const pw = /#mirage-immersive \.m-im-lyrics\.is-playful \.m-w \{([^}]*)\}/.exec(css);
-  assert.ok(pw && !/max-width:\s*100%/.test(pw[1]), "verspielte Wörter ohne max-width: 100 %");
-  assert.ok(/#mirage-immersive \.m-im-line \{[^}]*overflow-wrap: anywhere;/.test(css), "Zeilen behalten den Not-Umbruch (Übersetzung, CJK, Text ohne Wörter)");
+  assert.ok(pw && !/max-width:\s*100%/.test(pw[1]), "playful words without max-width: 100 %");
+  assert.ok(/#mirage-immersive \.m-im-line \{[^}]*overflow-wrap: anywhere;/.test(css), "lines keep the emergency wrap (translation, CJK, text without words)");
 }
 
 /* ---- immersive.js: Klassen, Verbinder und Einfassen beim Aufbau, Einpassen nach dem Zeilenwechsel */
@@ -109,7 +109,7 @@ const ROOT = path.join(__dirname, "..", "..");
   assert.match(src, /joinAfter\(w\.text, wt\[k \+ 1\]\.text\)/);
   assert.match(src, /atomize\(d\);/);
   assert.match(src, /const fitted = wfit\.now\(\);/);
-  assert.ok((src.match(/wfit\.soon\(\)/g) || []).length >= 2, "nach dem Aufbau einpassen");
+  assert.ok((src.match(/wfit\.soon\(\)/g) || []).length >= 2, "fit after building");
 }
 
 console.log("wordfit: ok");

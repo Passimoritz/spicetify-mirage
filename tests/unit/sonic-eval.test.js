@@ -50,20 +50,20 @@ if (process.env.SONIC_EVAL_PRINT) {
   }
 }
 
-assert.ok(fx.songs.length >= 200, "Fixture vollständig");
+assert.ok(fx.songs.length >= 200, "fixture complete");
 for (const k of ALL) {
   const a = stat(k);
-  if (S.THR[k] <= 1 && a.tp + a.fp > 0) assert.ok(a.prec >= 0.9, `${k}: Präzision ${a.prec.toFixed(2)} < 0,9`);
+  if (S.THR[k] <= 1 && a.tp + a.fp > 0) assert.ok(a.prec >= 0.9, `${k}: precision ${a.prec.toFixed(2)} < 0.9`);
   const fz = FROZEN[k];
   if (fz) {
-    assert.ok(a.fp <= fz.fp, `${k}: mehr Fehlalarme als eingefroren (${a.fp} > ${fz.fp})`);
-    assert.ok(a.tp >= fz.tp, `${k}: weniger Treffer als eingefroren (${a.tp} < ${fz.tp})`);
-  } else if (!OFF.includes(k)) assert.strictEqual(a.fp, 0, `${k}: Fehlalarm, eingefroren waren keine`);
+    assert.ok(a.fp <= fz.fp, `${k}: more false alarms than frozen (${a.fp} > ${fz.fp})`);
+    assert.ok(a.tp >= fz.tp, `${k}: fewer hits than frozen (${a.tp} < ${fz.tp})`);
+  } else if (!OFF.includes(k)) assert.strictEqual(a.fp, 0, `${k}: false alarm, frozen had none`);
 }
-for (const k of OFF) assert.ok(S.THR[k] > 1, `${k} ist im Testlabor nicht sicher – Schwelle muss über 1 bleiben`);
+for (const k of OFF) assert.ok(S.THR[k] > 1, `${k} is not reliable in the test lab – threshold must stay above 1`);
 // Effekte gesamt: auf Songs, in denen sie sicher fehlen, kein einziger Fehlalarm
 const fxFalse = S.FX.filter((k) => stat(k).fp > 0);
-assert.deepStrictEqual(fxFalse, [], "Effekte: Fehlalarme auf sicheren Negativen");
+assert.deepStrictEqual(fxFalse, [], "effects: false alarms on safe negatives");
 // gesperrte Arten zeigen die Laufzeit nie, sichere zart bis voll
-for (const k of OFF) assert.strictEqual(S.strength(k, 1), 0, "aus: " + k);
-console.log("sonic-eval: ok (" + fx.songs.length + " Hörproben)");
+for (const k of OFF) assert.strictEqual(S.strength(k, 1), 0, "off: " + k);
+console.log("sonic-eval: ok (" + fx.songs.length + " audio samples)");

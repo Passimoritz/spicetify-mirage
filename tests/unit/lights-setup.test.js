@@ -34,7 +34,7 @@ function fakeBonjour(log) {
   let lights = createLights(() => cfg, () => {}, { bonjour: fakeBonjour(log) });
   const list = await clock.wait(lights.wledFind(150));
   assert.deepStrictEqual(list, [{ ip: "192.168.1.41", name: "Regal" }, { ip: "192.168.1.42", name: "Bett" }]);
-  assert.deepStrictEqual(log, ["wled", "stop", "destroy"], "Suche muss aufgeräumt werden");
+  assert.deepStrictEqual(log, ["wled", "stop", "destroy"], "discovery must be cleaned up");
   // bonjour-service fehlt oder wirft: leere Liste statt Absturz
   lights = createLights(() => cfg, () => {}, { bonjour: { Bonjour: class { constructor() { throw new Error("no mdns"); } } } });
   assert.deepStrictEqual(await clock.wait(lights.wledFind(10)), []);
@@ -64,14 +64,14 @@ function fakeBonjour(log) {
   cfg.wledIp = `127.0.0.1:${udp.address().port}`;
   assert.deepStrictEqual(await clock.wait(lights.test("wled")), { ok: true });
   await sleep(4600);
-  assert.ok(frames.length > 5, "keine Bilder beim Test");
+  assert.ok(frames.length > 5, "no frames during the test");
   const maxes = frames.map((f) => Math.max(...f.subarray(2)));
-  assert.ok(Math.max(...maxes) > 200 && Math.min(...maxes) < 40, "Test soll hell/dunkel wechseln");
-  assert.strictEqual(lights.calibrating(), false, "Test muss von selbst enden");
-  assert.deepStrictEqual(posts, [{ on: true }, { on: false, bri: 50 }], "Streifen danach wie vorher");
+  assert.ok(Math.max(...maxes) > 200 && Math.min(...maxes) < 40, "test should alternate bright/dark");
+  assert.strictEqual(lights.calibrating(), false, "test must end by itself");
+  assert.deepStrictEqual(posts, [{ on: true }, { on: false, bri: 50 }], "strip afterwards as before");
   const n = frames.length;
   await sleep(300);
-  assert.strictEqual(frames.length, n, "nach dem Test kommen noch Bilder");
+  assert.strictEqual(frames.length, n, "frames still arrive after the test");
 
   wledHttp.close();
   udp.close();

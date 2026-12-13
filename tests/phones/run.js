@@ -107,21 +107,21 @@ async function stateCheck(browser, env, o, label) {
   const want = TEXT[o.expect || o.lang];
   const { page, snap } = await visit(browser, env, o, (s) => s.title === want[o.state]);
   const problems = [];
-  if (!snap) problems.push("Seite hat nicht geantwortet");
+  if (!snap) problems.push("page did not respond");
   else {
-    if (snap.title !== want[o.state]) problems.push(`Titel „${snap.title}“ statt „${want[o.state]}“ (Text: „${snap.text}“)`);
-    if (snap.lang !== (o.expect || o.lang)) problems.push(`<html lang> ist „${snap.lang}“ statt „${o.expect || o.lang}“ (navigator.language: ${snap.navLang})`);
-    if (!snap.text) problems.push("zweite Zeile ist leer");
+    if (snap.title !== want[o.state]) problems.push(`title "${snap.title}" instead of "${want[o.state]}" (text: "${snap.text}")`);
+    if (snap.lang !== (o.expect || o.lang)) problems.push(`<html lang> is "${snap.lang}" instead of "${o.expect || o.lang}" (navigator.language: ${snap.navLang})`);
+    if (!snap.text) problems.push("second line is empty");
     // Start und kaputter Link führen zum Scanner; beim toten Link erscheint er erst nach 12 s
-    if (o.state !== "wait" && (!snap.scan || !snap.btn)) problems.push("Scan-Knopf fehlt");
-    if (o.state !== "wait" && snap.btnH < 40) problems.push(`Scan-Knopf nur ${snap.btnH} px hoch (zu klein für Finger)`);
-    if (snap.w !== o.device.width) problems.push(`Seitenbreite ${snap.w} statt ${o.device.width} px`);
-    if (snap.scrollW > snap.w) problems.push(`Seite läuft seitlich über: ${snap.scrollW} px Inhalt bei ${snap.w} px Breite`);
-    if (snap.over.length) problems.push("ragt seitlich hinaus: " + snap.over.join(", "));
-    if (!snap.touch) problems.push("Touch ist nicht aktiv");
+    if (o.state !== "wait" && (!snap.scan || !snap.btn)) problems.push("scan button missing");
+    if (o.state !== "wait" && snap.btnH < 40) problems.push(`scan button only ${snap.btnH} px tall (too small for fingers)`);
+    if (snap.w !== o.device.width) problems.push(`page width ${snap.w} instead of ${o.device.width} px`);
+    if (snap.scrollW > snap.w) problems.push(`page overflows sideways: ${snap.scrollW} px content at ${snap.w} px width`);
+    if (snap.over.length) problems.push("sticks out sideways: " + snap.over.join(", "));
+    if (!snap.touch) problems.push("touch is not active");
   }
-  if (page.errors.length) problems.push(...page.errors.map((e) => "Fehler in der Konsole: " + e));
-  if (o.state === "wait" && !env.broker.stats.subs.includes("mirage-live/" + channel)) problems.push("Seite hat den Kanal nicht abonniert");
+  if (page.errors.length) problems.push(...page.errors.map((e) => "console error: " + e));
+  if (o.state === "wait" && !env.broker.stats.subs.includes("mirage-live/" + channel)) problems.push("page did not subscribe to the channel");
   await page.close();
   check(label, problems);
 }
@@ -145,18 +145,18 @@ async function scanCheck(browser, env, device) {
   let v = await visit(browser, env, o, (s) => s.title === TEXT.de.start);
   await v.page.eval(setLink("https://example.com/#c=" + channel + "&k=AAAA"));
   let s = await poll(v.page, (x) => x.msg);
-  check(`${device.name} · fremder Link im Feld wird abgelehnt`, [
-    ...(s.msg === TEXT.de.scanBad ? [] : [`Meldung „${s.msg}“ statt „${TEXT.de.scanBad}“`]),
-    ...v.page.errors.map((e) => "Fehler in der Konsole: " + e),
+  check(`${device.name} · foreign link in the field is rejected`, [
+    ...(s.msg === TEXT.de.scanBad ? [] : [`message "${s.msg}" instead of "${TEXT.de.scanBad}"`]),
+    ...v.page.errors.map((e) => "console error: " + e),
   ]);
   await v.page.close();
 
   v = await visit(browser, env, o, (x) => x.title === TEXT.de.start);
   await v.page.eval(setLink(`http://127.0.0.1:${env.web.port}/${goodHash}`));
   s = await poll(v.page, (x) => x.title === TEXT.de.wait);
-  check(`${device.name} · eingefügter Party-Link verbindet`, [
-    ...(s.title === TEXT.de.wait ? [] : [`Titel „${s.title}“ statt „${TEXT.de.wait}“`]),
-    ...v.page.errors.map((e) => "Fehler in der Konsole: " + e),
+  check(`${device.name} · pasted party link connects`, [
+    ...(s.title === TEXT.de.wait ? [] : [`title "${s.title}" instead of "${TEXT.de.wait}"`]),
+    ...v.page.errors.map((e) => "console error: " + e),
   ]);
   await v.page.close();
 
@@ -164,9 +164,9 @@ async function scanCheck(browser, env, device) {
   const denied = await v.page.eval("T.scanDenied");
   await v.page.eval(`document.getElementById("scanBtn").click()`);
   s = await poll(v.page, (x) => x.msg);
-  check(`${device.name} · Kamera verweigert: Hinweis statt leerem Bild`, [
-    ...(s.msg && s.msg === denied ? [] : [`Meldung „${s.msg}“ statt „${denied}“`]),
-    ...v.page.errors.map((e) => "Fehler in der Konsole: " + e),
+  check(`${device.name} · camera denied: hint instead of a blank screen`, [
+    ...(s.msg && s.msg === denied ? [] : [`message "${s.msg}" instead of "${denied}"`]),
+    ...v.page.errors.map((e) => "console error: " + e),
   ]);
   await v.page.close();
 }
@@ -177,14 +177,14 @@ async function langCheck(browser, env, device) {
   for (const [lang, tag] of Object.entries(ALL_LANGS)) {
     const { page, snap } = await visit(browser, env, { device, lang: tag, state: "start" }, (s) => s.lang === lang && s.title);
     const problems = [];
-    if (!snap || snap.lang !== lang) problems.push(`<html lang> ist „${snap?.lang}“ statt „${lang}“`);
-    const miss = await page.eval(`Object.keys(L.en).filter((k) => !(k in L[${JSON.stringify(lang)}]))`).catch((e) => ["(Fehler: " + e.message + ")"]);
-    if (miss.length) problems.push("fehlende Texte: " + miss.join(", "));
-    if (snap && snap.title !== (await page.eval(`L[${JSON.stringify(lang)}].scanStart[0]`))) problems.push(`Titel „${snap.title}“ ist nicht in ${lang}`);
-    if (snap?.scrollW > snap?.w || snap?.over.length) problems.push("ragt seitlich hinaus: " + snap.over.join(", "));
-    if (page.errors.length) problems.push(...page.errors.map((e) => "Fehler in der Konsole: " + e));
+    if (!snap || snap.lang !== lang) problems.push(`<html lang> is "${snap?.lang}" instead of "${lang}"`);
+    const miss = await page.eval(`Object.keys(L.en).filter((k) => !(k in L[${JSON.stringify(lang)}]))`).catch((e) => ["(error: " + e.message + ")"]);
+    if (miss.length) problems.push("missing texts: " + miss.join(", "));
+    if (snap && snap.title !== (await page.eval(`L[${JSON.stringify(lang)}].scanStart[0]`))) problems.push(`title "${snap.title}" is not in ${lang}`);
+    if (snap?.scrollW > snap?.w || snap?.over.length) problems.push("sticks out sideways: " + snap.over.join(", "));
+    if (page.errors.length) problems.push(...page.errors.map((e) => "console error: " + e));
     await page.close();
-    check(`${device.name} · ${tag}: Seite auf ${lang}, kein Text fehlt`, problems);
+    check(`${device.name} · ${tag}: page in ${lang}, no text missing`, problems);
   }
 }
 
@@ -207,15 +207,15 @@ async function appCheck(browser, env, device) {
   if (m.err) problems.push("Manifest: " + m.err);
   else {
     if (m.name !== "Mirage Live" || m.display !== "fullscreen" || m.start !== "./") problems.push(`Manifest: ${m.name} / ${m.display} / ${m.start}`);
-    for (const i of m.icons) if (!i.ok || i.size !== i.want) problems.push(`Icon ${i.src}: ${i.size} statt ${i.want}`);
-    if (!m.apple) problems.push("apple-touch-icon fehlt");
-    if (m.last !== goodHash) problems.push("die Party wird nicht gemerkt: " + m.last);
-    if (m.sw) problems.push("ein Service Worker steuert die Seite");
-    if (m.fx) problems.push("fx.js wird schon ohne Party geladen");
+    for (const i of m.icons) if (!i.ok || i.size !== i.want) problems.push(`icon ${i.src}: ${i.size} instead of ${i.want}`);
+    if (!m.apple) problems.push("apple-touch-icon missing");
+    if (m.last !== goodHash) problems.push("the party is not remembered: " + m.last);
+    if (m.sw) problems.push("a service worker controls the page");
+    if (m.fx) problems.push("fx.js is loaded even without a party");
   }
   await page.close();
   // vom Startbildschirm ohne Link: zurück in die Party von eben; ist sie älter als 12 Stunden, der Scanner
-  for (const [age, want, label] of [[60e3, TEXT.de.wait, "frisch"], [13 * 3600e3, TEXT.de.start, "zu alt"]]) {
+  for (const [age, want, label] of [[60e3, TEXT.de.wait, "fresh"], [13 * 3600e3, TEXT.de.start, "too old"]]) {
     const init = initScript(env.broker.port, false) + `\nObject.defineProperty(Navigator.prototype, "standalone", { get: () => true });\ntry { localStorage.setItem("mlLast", JSON.stringify({ h: ${JSON.stringify(goodHash)}, at: Date.now() - ${age} })); } catch {}`;
     const pg = await browser.open({ url: `http://127.0.0.1:${env.web.port}/`, width: device.width, height: device.height, dpr: device.dpr, ua: device.ua, lang: "de-DE", initScript: init });
     let snap = null;
@@ -224,11 +224,11 @@ async function appCheck(browser, env, device) {
       if (snap?.title === want) break;
       await sleep(100);
     }
-    if (snap?.title !== want) problems.push(`App-Start (${label}): Titel „${snap?.title}“ statt „${want}“`);
-    if (pg.errors.length) problems.push(...pg.errors.map((e) => "Fehler in der Konsole: " + e));
+    if (snap?.title !== want) problems.push(`app start (${label}): title "${snap?.title}" instead of "${want}"`);
+    if (pg.errors.length) problems.push(...pg.errors.map((e) => "console error: " + e));
     await pg.close();
   }
-  check(`${device.name} · als App: Manifest, Icons, Party von eben, kein Service Worker`, problems);
+  check(`${device.name} · as an app: manifest, icons, last party, no service worker`, problems);
 }
 
 // Mit gespielter Party: was die Seite aus den Nachrichten des Themes macht
@@ -249,24 +249,24 @@ async function suite(browser, env, devices) {
   for (const device of devices) {
     for (const lang of ["de", "en"]) {
       for (const state of ["start", "wait", "bad"]) {
-        await stateCheck(browser, env, { device, lang, state }, `${device.name} · ${lang} · ${state === "start" ? "Start-/Scan-Bild" : state === "wait" ? "toter Link wartet" : "kaputter Link"}`);
+        await stateCheck(browser, env, { device, lang, state }, `${device.name} · ${lang} · ${state === "start" ? "start/scan screen" : state === "wait" ? "dead link waits" : "broken link"}`);
       }
     }
   }
   // unbekannte Sprache: englisch
-  await stateCheck(browser, env, { device: devices[0], lang: "eo", expect: "en", state: "start" }, `${devices[0].name} · unbekannte Sprache fällt auf Englisch zurück`);
+  await stateCheck(browser, env, { device: devices[0], lang: "eo", expect: "en", state: "start" }, `${devices[0].name} · unknown language falls back to English`);
   // Breiten: der längere deutsche Text und der englische dürfen nirgends überstehen
   for (const width of WIDTHS) {
     for (const lang of ["de", "en"]) {
       for (const state of ["start", "wait", "bad"]) {
-        await stateCheck(browser, env, { device: { ...devices[0], name: `${width} px`, width, height: 640 }, lang, state }, `${width} px breit · ${lang} · ${state}: nichts steht über`);
+        await stateCheck(browser, env, { device: { ...devices[0], name: `${width} px`, width, height: 640 }, lang, state }, `${width} px wide · ${lang} · ${state}: nothing overflows`);
       }
     }
   }
   // gesperrter Speicher
   for (const device of devices) {
     for (const state of ["start", "wait"]) {
-      await stateCheck(browser, env, { device, lang: "de", state, blockStorage: true }, `${device.name} · localStorage gesperrt · ${state === "start" ? "Start-Bild" : "toter Link wartet"}`);
+      await stateCheck(browser, env, { device, lang: "de", state, blockStorage: true }, `${device.name} · localStorage blocked · ${state === "start" ? "start screen" : "dead link waits"}`);
     }
   }
   await scanCheck(browser, env, devices[0]);
@@ -278,8 +278,8 @@ async function suite(browser, env, devices) {
 async function main() {
   fs.mkdirSync(TMP, { recursive: true });
   const env = { web: await startServer(path.join(ROOT, "docs", "live")), broker: await startBroker() };
-  console.log("Mirage · Handy-Seite in Handy-Browsern");
-  console.log(`  Seite: http://127.0.0.1:${env.web.port}/   Relay: ws://127.0.0.1:${env.broker.port} (lokal, ohne Party)`);
+  console.log("Mirage · phone page in phone browsers");
+  console.log(`  page: http://127.0.0.1:${env.web.port}/   relay: ws://127.0.0.1:${env.broker.port} (local, no party)`);
   let chrome = null, webkit = null;
   try {
     const exe = findBrowser();
@@ -290,24 +290,24 @@ async function main() {
           chrome = await launchChrome(exe, TMP);
         } catch (e) {
           if (tries >= 3) throw e;
-          console.log(`  Chrome-Start ${tries} fehlgeschlagen (${e.message}), neuer Versuch`);
+          console.log(`  Chrome start ${tries} failed (${e.message}), retrying`);
         }
       }
       // iPhone-Maße in Chromium zeigen nur das Layout – Safaris eigene Eigenheiten prüft erst der WebKit-Teil
       await suite(chrome, env, [PIXEL, IPHONE]);
     } else {
-      results.skipped.push("Chromium: kein Chrome oder Edge gefunden (Pfad in CHROME_PATH angeben)");
+      results.skipped.push("Chromium: no Chrome or Edge found (set the path in CHROME_PATH)");
     }
     const pw = loadPlaywright();
     if (pw) {
       try {
         webkit = await launchWebkit(pw);
       } catch (e) {
-        results.skipped.push("WebKit: Playwright ist da, aber WebKit startet nicht – „npx playwright install webkit“ (" + String(e.message).split("\n")[0] + ")");
+        results.skipped.push("WebKit: Playwright is present, but WebKit does not start – \"npx playwright install webkit\" (" + String(e.message).split("\n")[0] + ")");
       }
       if (webkit) await suite(webkit, env, [IPHONE]);
     } else {
-      results.skipped.push("WebKit (Safari): Paket „playwright“ fehlt – npm i -D playwright && npx playwright install webkit");
+      results.skipped.push("WebKit (Safari): package \"playwright\" missing – npm i -D playwright && npx playwright install webkit");
     }
   } finally {
     await chrome?.close().catch(() => {});
@@ -319,11 +319,11 @@ async function main() {
     } catch {}
   }
   console.log("");
-  for (const s of results.skipped) console.log(`  – übersprungen: ${s}`);
-  console.log(`\n${results.bad.length ? "✗" : "✓"} ${results.ok} bestanden, ${results.bad.length} fehlgeschlagen, ${results.skipped.length} Teil(e) übersprungen`);
+  for (const s of results.skipped) console.log(`  – skipped: ${s}`);
+  console.log(`\n${results.bad.length ? "✗" : "✓"} ${results.ok} passed, ${results.bad.length} failed, ${results.skipped.length} part(s) skipped`);
   const missing = NEED_WEBKIT && !webkit;
-  if (missing) console.log("✗ --need-webkit: der WebKit-Teil ist nicht gelaufen");
-  if (!chrome && !webkit) console.log("✗ Kein Browser gefunden – nichts geprüft");
+  if (missing) console.log("✗ --need-webkit: the WebKit part did not run");
+  if (!chrome && !webkit) console.log("✗ No browser found – nothing checked");
   process.exit(results.bad.length || missing || (!chrome && !webkit) ? 1 : 0);
 }
 

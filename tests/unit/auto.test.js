@@ -30,8 +30,8 @@ const PRESETS = {
   assert.equal(scoreOf(good), 100);
   assert.equal(scoreOf(bad), 0);
   const m = scoreOf(mid);
-  assert.ok(m >= CUT.balanced && m < CUT.full, "Glas fällt aus, sonst flott: Ausgewogen (" + m + ")");
-  assert.ok(scoreOf({ ...good, software: true }) < CUT.balanced, "ohne Grafikkarte: Leicht");
+  assert.ok(m >= CUT.balanced && m < CUT.full, "glass drops out, otherwise fast: Balanced (" + m + ")");
+  assert.ok(scoreOf({ ...good, software: true }) < CUT.balanced, "no GPU: Light");
   // fehlende Einzelwerte (Canvas ließ sich nicht messen) zählen neutral, nicht als 0
   assert.ok(scoreOf({ ...good, canvasMs: NaN }) >= 85);
   assert.equal(scoreOf(null), 50);
@@ -66,7 +66,7 @@ const PRESETS = {
     if (n !== t) flips++;
     t = n;
   }
-  assert.equal(flips, 0, "Punktzahlen 68–76 um die Grenze 72: keine Wechsel");
+  assert.equal(flips, 0, "scores 68–76 around the 72 cutoff: no switches");
   assert.equal(tierFor(60, "unbekannt"), "balanced");
 }
 
@@ -74,9 +74,9 @@ const PRESETS = {
 {
   const scr = { sw: 1920, dpr: 1 };
   assert.equal(sizeClass({ ...scr, w: 1920, h: 1080, full: true }), "tv");
-  assert.equal(sizeClass({ ...scr, w: 1920, h: 1040, full: false }), "normal", "maximiert ist kein Vollbild");
-  assert.equal(sizeClass({ sw: 1536, dpr: 1.25, w: 1536, h: 864, full: true }), "normal", "Laptop mit 125 %: kein Fernseher");
-  assert.equal(sizeClass({ sw: 2560, dpr: 2, w: 2560, h: 1440, full: true }), "normal", "hohe Skalierung: das System vergrößert schon");
+  assert.equal(sizeClass({ ...scr, w: 1920, h: 1040, full: false }), "normal", "maximized is not fullscreen");
+  assert.equal(sizeClass({ sw: 1536, dpr: 1.25, w: 1536, h: 864, full: true }), "normal", "laptop at 125 %: not a TV");
+  assert.equal(sizeClass({ sw: 2560, dpr: 2, w: 2560, h: 1440, full: true }), "normal", "high scaling: the OS already enlarges");
   assert.equal(sizeClass({ ...scr, w: 820, h: 620, full: false }), "compact");
   assert.equal(sizeClass({ ...scr, w: 1280, h: 560, full: false }), "compact");
   // Hysterese am Rand
@@ -137,7 +137,7 @@ const PRESETS = {
     const [, min, max, step] = st.match(new RegExp(`range\\("${k}", (\\d+), (\\d+), (\\d+)`)).map(Number);
     for (const tier of TIERS) for (const size of ["tv", "normal", "compact"]) {
       const v = deriveExtras(tier, size)[k];
-      assert.ok(v >= min && v <= max && (v - min) % step === 0, `${k} = ${v} passt zum Regler ${min}–${max}/${step}`);
+      assert.ok(v >= min && v <= max && (v - min) % step === 0, `${k} = ${v} fits the slider ${min}–${max}/${step}`);
     }
   }
 }
@@ -156,7 +156,7 @@ const PRESETS = {
   cfg.lyrSize = 85;
   r = applyExtras(cfg, deriveExtras("full", "normal"), { touched: { lyrSize: true }, autoSet: r.autoSet, defaults });
   assert.equal(cfg.lyrSize, 85);
-  assert.equal(cfg.lyrGap, 100, "die anderen folgen weiter dem Plan");
+  assert.equal(cfg.lyrGap, 100, "the others keep following the plan");
   // von woanders geändert (Fernbedienung stellt die Party-Stufe): gilt ab da als angefasst
   cfg.partyLevel = 5;
   r = applyExtras(cfg, tv, { touched: r.touched, autoSet: r.autoSet, defaults });
@@ -207,16 +207,16 @@ const MIN = 60e3;
   clock = { t: 1000 };
   g = createGovernor();
   let ch = run(g, clock, 90e3, 0.5);
-  assert.equal(ch.length, 1, "90 s Ruckeln: ein Schritt");
+  assert.equal(ch.length, 1, "90 s of stutter: one step");
   assert.equal(ch[0].c, -1);
-  assert.ok(ch[0].at - 1000 >= GOV.badSpanMs && ch[0].at - 1000 < GOV.badSpanMs + 3 * GOV.windowMs, "nach gut 30 s: " + ch[0].at);
+  assert.ok(ch[0].at - 1000 >= GOV.badSpanMs && ch[0].at - 1000 < GOV.badSpanMs + 3 * GOV.windowMs, "after just over 30 s: " + ch[0].at);
   assert.equal(g.drop, 1);
 
   // eine einzelne Spitze (2 s Ruckeln, auch ein ganzes schlechtes Fenster von 5 s): kein Schritt
   clock = { t: 1000 };
   g = createGovernor();
   ch = [...run(g, clock, 60e3), ...run(g, clock, 2000, 0.9), ...run(g, clock, 60e3), ...run(g, clock, 6000, 0.9), ...run(g, clock, 60e3)];
-  assert.deepEqual(ch, [], "Spitzen stufen nicht herunter");
+  assert.deepEqual(ch, [], "spikes do not step down");
   // 20 s Ruckeln reichen nicht (unter badSpanMs)
   ch = [...run(g, clock, 20e3, 0.6), ...run(g, clock, 60e3)];
   assert.deepEqual(ch, []);
@@ -228,11 +228,11 @@ const MIN = 60e3;
   assert.equal(g.drop, 1);
   const calmFrom = clock.t;
   ch = run(g, clock, GOV.calmMs - 30e3);
-  assert.deepEqual(ch, [], "vor Ablauf der Ruhezeit kein Schritt hoch");
+  assert.deepEqual(ch, [], "no step up before the calm period ends");
   ch = run(g, clock, 2 * MIN);
   assert.equal(ch.length, 1);
   assert.equal(ch[0].c, 1);
-  assert.ok(ch[0].at - calmFrom >= GOV.calmMs - 15e3, "hoch nach rund 10 min Ruhe");
+  assert.ok(ch[0].at - calmFrom >= GOV.calmMs - 15e3, "up after about 10 min of calm");
   assert.equal(g.drop, 0);
 
   // höchstens eine Änderung je gapMs: Dauer-Ruckeln stuft frühestens nach 3 min ein zweites Mal
@@ -240,10 +240,10 @@ const MIN = 60e3;
   g = createGovernor();
   ch = run(g, clock, 5 * MIN, 0.5);
   assert.equal(ch.length, 2);
-  assert.ok(ch[1].at - ch[0].at >= GOV.gapMs, "Abstand der Schritte: " + (ch[1].at - ch[0].at));
+  assert.ok(ch[1].at - ch[0].at >= GOV.gapMs, "gap between steps: " + (ch[1].at - ch[0].at));
   assert.equal(g.drop, 2);
   ch = run(g, clock, 10 * MIN, 0.5);
-  assert.deepEqual(ch, [], "nie unter die letzte Stufe");
+  assert.deepEqual(ch, [], "never below the last tier");
 
   // 30 Minuten, in denen nur die höhere Stufe ruckelt (das Glas selbst ist der Grund): kein Pendeln
   clock = { t: 1000 };
@@ -251,13 +251,13 @@ const MIN = 60e3;
   const trace = [];
   while (clock.t < 30 * MIN) trace.push(...run(g, clock, 5000, g.drop === 0 ? 0.5 : 0, trace.length + 7));
   const dirs = trace.map((x) => x.c).join();
-  assert.equal(dirs, "-1,1,-1", "runter, einmal hoch versucht, wieder runter – dann Ruhe: " + dirs);
+  assert.equal(dirs, "-1,1,-1", "down, one try up, down again – then calm: " + dirs);
   for (let i = 1; i < trace.length; i++) assert.ok(trace[i].at - trace[i - 1].at >= GOV.gapMs);
-  assert.ok(g.calmNeed >= GOV.calmMs * GOV.backoff, "nach dem Fehlversuch dauert die Ruhezeit deutlich länger");
+  assert.ok(g.calmNeed >= GOV.calmMs * GOV.backoff, "after the failed try the calm period is much longer");
   // … und auch in der folgenden Stunde höchstens ein weiterer Versuch
   const more = [];
   while (clock.t < 90 * MIN) more.push(...run(g, clock, 5000, g.drop === 0 ? 0.5 : 0, more.length + 3));
-  assert.ok(more.length <= 2, "nächste Stunde: " + more.map((x) => x.c).join());
+  assert.ok(more.length <= 2, "next hour: " + more.map((x) => x.c).join());
 
   // Lücken (Fenster verdeckt, Schleife ruhte) sind kein Ruckeln
   clock = { t: 1000 };

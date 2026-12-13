@@ -189,7 +189,7 @@ for (const k of SFX) {
     const p = Math.min(1.6, age / dur), e = Math.min(1, age / 0.15) * Math.max(0, Math.min(1, 1 - (age - dur) / 0.6));
     fx.draw(ctx, base(t, { px: pxAt(t), inst: { sfx: [{ k, p, e, s: 1 }] } }));
   });
-  assert.ok(r.worst <= 3, `Keine Blitze: Effekt ${k} wechselt ${r.worst}× pro Sekunde bei ${r.where}`);
+  assert.ok(r.worst <= 3, `no flashes: effect ${k} changes ${r.worst}× per second at ${r.where}`);
 }
 
 // ---- Instrumente (instfx.js) alle zusammen
@@ -197,7 +197,7 @@ for (const k of SFX) {
   const fx = createInstFx((c) => c.join(","));
   const inst = { kick: 1, sub808: 1, hats: 1, crash: 1, acguitar: 1, pad: 1, bells: 1, organ: 1, piano: 1, sfx: [] };
   const r = run((ctx, t) => fx.draw(ctx, base(t, { px: pxAt(t), inst })));
-  assert.ok(r.worst <= 3, `Keine Blitze: Instrumente wechseln ${r.worst}× pro Sekunde bei ${r.where}`);
+  assert.ok(r.worst <= 3, `no flashes: instruments change ${r.worst}× per second at ${r.where}`);
 }
 
 // ---- Drop-Bilder und Momente der Regie (stagefx.js)
@@ -207,7 +207,7 @@ for (let dl = 0; dl < DROP_LOOKS.length; dl++) {
     const x = age % 2, dx = Math.exp(-x / (BEAT * 4 * 0.75));
     sfx.draw(ctx, base(t, { px: { ...pxAt(t), scn: { dl, dx, da: x, fin: 0, mod: 0, back: 0, open: 0, solo: 0, acap: 0, echo: 0 } }, cues: null }), {}, {});
   });
-  assert.ok(r.worst <= 3, `Keine Blitze: Drop-Bild ${DROP_LOOKS[dl]} wechselt ${r.worst}× pro Sekunde bei ${r.where}`);
+  assert.ok(r.worst <= 3, `no flashes: drop look ${DROP_LOOKS[dl]} changes ${r.worst}× per second at ${r.where}`);
 }
 
 // ---- Lichtwisch, Pumpen, 808-Boden (show.js), mit „Keine Blitze“
@@ -217,7 +217,7 @@ for (let dl = 0; dl < DROP_LOOKS.length; dl++) {
     const w = age % 2 < 1.2 ? (age % 2) / 1.2 : -1;
     show.drawRig(ctx, base(t, { rig: true, flash: false, flashGo: false }), { decor: "club" }, { ...pxAt(t), key: "house", low: 0, I: 1, build: 0, drop: 0, wipe: w, wdir: 1, pump: 1, boom: 0.7, mb: t / BEAT, spread: 1 }, pal, 1);
   });
-  assert.ok(r.worst <= 3, `Keine Blitze: Lichtrig wechselt ${r.worst}× pro Sekunde bei ${r.where}`);
+  assert.ok(r.worst <= 3, `no flashes: light rig changes ${r.worst}× per second at ${r.where}`);
 }
 
 // ---- Lichtprogramme der Regie (director.js → show.js): jedes Muster mit jedem Farbprogramm (House: ohne die Laserfläche,
@@ -230,7 +230,7 @@ for (const rigP of PROGS) {
     const r = run((ctx, t) => {
       show.drawRig(ctx, base(t, { rig: true, flash: false, flashGo: false }), { decor: "club" }, { ...pxAt(t), key: "house", low: 0, I: 1, build: 0, drop: 0, wipe: -1, wdir: 1, mb: t / BEAT, spread: 1, rigP, colP }, pal, 1);
     }, 3);
-    assert.ok(r.worst <= 3, `Keine Blitze: Programm ${rigP}/${colP} wechselt ${r.worst}× pro Sekunde bei ${r.where}`);
+    assert.ok(r.worst <= 3, `no flashes: program ${rigP}/${colP} changes ${r.worst}× per second at ${r.where}`);
   }
 }
 // ---- Aufbau → dunkler Schlag → Drop mit Leitbild, so wie die Regie es für einen echten Song plant (EDM-Form): die
@@ -250,7 +250,7 @@ const { shaped } = require("./songshapes.js");
           rigP: C.rigP, colP: C.colP, conv: C.conv, lead: C.lead, ramp: C.ramp, pulse: C.pulse, lift: C.lift, dropHit: Math.abs(sec - drop.t0) < 0.5 / FPS,
         }, pal, 1);
       }, 6);
-      assert.ok(r.worst <= 3, `Keine Blitze: Aufbau und Drop bei ${drop.t0.toFixed(1)} s (Qualität ${quality}) wechseln ${r.worst}× pro Sekunde bei ${r.where}`);
+      assert.ok(r.worst <= 3, `no flashes: build and drop at ${drop.t0.toFixed(1)} s (quality ${quality}) change ${r.worst}× per second at ${r.where}`);
     }
   }
 }
@@ -261,7 +261,7 @@ const { shaped } = require("./songshapes.js");
     const hand = age < 3 ? Math.min(1, age / 2) : 0, land = age >= 3 && age < 3 + 1 / FPS;
     show.drawRig(ctx, base(t, { rig: true, flash: false, flashGo: false }), { decor: "club" }, { ...pxAt(t), key: "house", low: 0, I: 1, build: 0, drop: 0, wipe: age > 3 && age < 4 ? age - 3 : -1, wdir: 1, mb: t / BEAT, spread: 1, rigP: "wave", colP: "mono", hand, land }, pal, 1);
   }, 5);
-  assert.ok(r.worst <= 3, `Keine Blitze: Übergabe und Landung wechseln ${r.worst}× pro Sekunde bei ${r.where}`);
+  assert.ok(r.worst <= 3, `no flashes: handover and landing change ${r.worst}× per second at ${r.where}`);
 }
 
 // ---- 1.35 Bühne mit Tiefe: die Köpfe als Strahl-Bilder (weicher Rand, Lichthof im Dunst) samt Lichtflecken am Boden –
@@ -274,7 +274,7 @@ for (const rigP of PROGS) {
       const r = run((ctx, t) => {
         show.drawRig(ctx, base(t, { rig: true, flash: false, flashGo: false, quality, med: 1 }), { decor }, { ...pxAt(t), key: "house", low: 0, I: 1, build: 0, drop: 0, wipe: -1, wdir: 1, mb: t / BEAT, spread: 1, rigP, colP }, pal, 1);
       }, 3);
-      assert.ok(r.worst <= 3, `Keine Blitze: Strahl-Bilder ${rigP}/${colP} (${decor}, Qualität ${quality}) wechseln ${r.worst}× pro Sekunde bei ${r.where}`);
+      assert.ok(r.worst <= 3, `no flashes: beam looks ${rigP}/${colP} (${decor}, quality ${quality}) change ${r.worst}× per second at ${r.where}`);
     }
   }
 }
@@ -294,7 +294,7 @@ for (const rigP of PROGS) {
         px: { ...pxAt(t), key: "house", low: 0, I: 1, build: 0, drop: 0.8, wipe: -1, wdir: 1, mb: t / BEAT, spread: 1, level: 3, accent: 0, spin: 0, scene: 0, haze: 1, P: { spot: "pan" } },
       }));
     }, 4);
-    assert.ok(r.worst <= 3, `Keine Blitze: Location ${venue} wechselt ${r.worst}× pro Sekunde bei ${r.where}`);
+    assert.ok(r.worst <= 3, `no flashes: venue ${venue} changes ${r.worst}× per second at ${r.where}`);
   }
 }
 
@@ -305,7 +305,7 @@ for (const [hz, over] of [[5, true], [2, false]]) {
     ctx.fillStyle = `rgba(255,255,255,${(t * hz) % 1 < 0.5 ? 0.3 : 0})`;
     ctx.fillRect(0, 0, VW / 2, VH / 2);
   }, 2);
-  assert.equal(r.worst > 3, over, `Gegenprobe ${hz} Hz: ${r.worst} Wechsel pro Sekunde`);
+  assert.equal(r.worst > 3, over, `counter-check ${hz} Hz: ${r.worst} changes per second`);
 }
 // … und der Lichtwisch mit Blitzen bleibt ohnehin langsam (gleitet über ≥ 0,8 s)
 {
@@ -313,7 +313,7 @@ for (const [hz, over] of [[5, true], [2, false]]) {
   const r = run((ctx, t, age) => {
     show.drawRig(ctx, base(t, { noFlash: false, rig: true, flash: false, flashGo: false }), { decor: "" }, { ...pxAt(t), key: "ambient", low: 0, I: 1, build: 0, drop: 0, wipe: (age % 1) / 1, wdir: 1, mb: t / BEAT }, pal, 1);
   }, 3);
-  assert.ok(r.worst <= 2, `Lichtwisch (ein Durchgang je Sekunde): ${r.worst} Wechsel pro Sekunde`);
+  assert.ok(r.worst <= 2, `light wipe (one pass per second): ${r.worst} changes per second`);
 }
 
 console.log("noflash: ok");

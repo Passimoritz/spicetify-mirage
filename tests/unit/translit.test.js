@@ -9,7 +9,7 @@ assert.equal(cyrLang("Я тебя люблю, объявление"), "ru");
 assert.equal(cyrLang("Ти моя єдина, і я тебе кохаю"), "uk");
 assert.equal(cyrLang("Аз съм тук, къде си"), "bg");
 assert.equal(cyrLang("Волим те, љубави моја"), "sr");
-assert.equal(cyrLang("Я тебя люблю", "uk"), "uk", "Angabe der Quelle gewinnt");
+assert.equal(cyrLang("Я тебя люблю", "uk"), "uk", "the source's hint wins");
 assert.equal(cyrLang("Те сакам", "mk"), "sr");
 
 // ---- Russisch
@@ -36,7 +36,7 @@ assert.equal(greek("μπορώ"), "boro");
 assert.equal(greek("αυτός"), "aftos");
 assert.equal(greek("αύριο"), "avrio");
 assert.equal(greek("παιδί"), "pedi");
-assert.equal(greek("γάιδαρος"), "gaidaros", "Akzent auf dem ersten Vokal: kein Doppellaut");
+assert.equal(greek("γάιδαρος"), "gaidaros", "accent on the first vowel: no diphthong");
 assert.equal(greek("Αγγελική"), "Angeliki");
 assert.equal(greek("πέντε"), "pende");
 assert.equal(greek("σ' αγαπώ, μάτια μου"), "s' agapo, matia mou");

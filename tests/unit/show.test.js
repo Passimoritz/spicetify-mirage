@@ -56,8 +56,8 @@ function blinderTimes(extraSt) {
   return times;
 }
 const hits = blinderTimes({});
-assert.ok(hits.length > 30, "der Blinder zündet überhaupt (" + hits.length + ")");
-for (const h of hits) assert.ok(hits.filter((x) => x >= h && x < h + 1).length <= 3, "mehr als 3 Blinder in einer Sekunde");
+assert.ok(hits.length > 30, "the blinder fires at all (" + hits.length + ")");
+for (const h of hits) assert.ok(hits.filter((x) => x >= h && x < h + 1).length <= 3, "more than 3 blinders in one second");
 // ohne Freigabe aus dem Hauptthread und mit ausgeschalteten Blitzen: gar keiner
 assert.equal(blinderTimes({ flashGo: false }).length, 0);
 assert.equal(blinderTimes({ flash: false }).length, 0);

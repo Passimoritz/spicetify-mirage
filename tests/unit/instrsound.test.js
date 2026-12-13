@@ -59,50 +59,50 @@ const at = (m, kind, sec) => m[kind]?.[Math.floor(sec / HEARD_STEP)] || 0;
 // 1) Klavier-Intro (20 s), dann Band mit Schlagzeug (40 s): Klavier nur im Intro
 {
   const m = heardMoments(song([[20, "piano"], [40, "band"]]));
-  assert.ok(m.kinds.includes("piano"), "Klavier-Intro erkannt");
-  assert.ok(at(m, "piano", 10) > 0.4, "Pegel mitten im Intro");
-  assert.equal(at(m, "piano", 40), 0, "kein Klavier, wenn das Schlagzeug spielt");
-  assert.ok(secondsOf(m, "piano") >= 12 && secondsOf(m, "piano") <= 22, "ungefähr die Länge des Intros: " + secondsOf(m, "piano"));
-  assert.ok(!m.kinds.includes("guitar"), "keine Gitarre");
+  assert.ok(m.kinds.includes("piano"), "piano intro detected");
+  assert.ok(at(m, "piano", 10) > 0.4, "level in the middle of the intro");
+  assert.equal(at(m, "piano", 40), 0, "no piano while the drums play");
+  assert.ok(secondsOf(m, "piano") >= 12 && secondsOf(m, "piano") <= 22, "roughly the length of the intro: " + secondsOf(m, "piano"));
+  assert.ok(!m.kinds.includes("guitar"), "no guitar");
 }
 // 2) Nur Flächen (Streicher/Synth-Pad): zu wenige Einsätze → kein Klavier
 {
   const m = heardMoments(song([[60, "pad"]]));
-  assert.deepEqual([...m.kinds], [], "Flächen sind kein Klavier");
+  assert.deepEqual([...m.kinds], [], "pads are not piano");
 }
 // 3) Nur Band mit Schlagzeug: nichts
 {
   const m = heardMoments(song([[60, "band"]]));
-  assert.deepEqual([...m.kinds], [], "Band ohne Muster: nichts");
+  assert.deepEqual([...m.kinds], [], "band without a pattern: nothing");
 }
 // 4) Leise Strophe, dann verzerrte Gitarre im Refrain (20 s)
 {
   const m = heardMoments(song([[25, "quiet"], [20, "guitar"], [25, "quiet"]]));
-  assert.ok(m.kinds.includes("guitar"), "Power Chords erkannt");
-  assert.ok(at(m, "guitar", 35) > 0.4, "Pegel im Refrain");
-  assert.equal(at(m, "guitar", 10), 0, "keine Gitarre in der leisen Strophe");
-  assert.ok(!m.kinds.includes("piano"), "kein Klavier");
+  assert.ok(m.kinds.includes("guitar"), "power chords detected");
+  assert.ok(at(m, "guitar", 35) > 0.4, "level in the chorus");
+  assert.equal(at(m, "guitar", 10), 0, "no guitar in the quiet verse");
+  assert.ok(!m.kinds.includes("piano"), "no piano");
 }
 // 5) Durchgehend verzerrt (ganzer Song): Gitarre trotzdem erkannt, obwohl sie der Normalfall des Songs ist
 {
   const m = heardMoments(song([[60, "guitar"]]));
-  assert.ok(m.kinds.includes("guitar"), "durchgehende Gitarre erkannt");
+  assert.ok(m.kinds.includes("guitar"), "continuous guitar detected");
 }
 // 6) Zu kurz: 4 s Klavier zwischen Band-Teilen zählt nicht (mindestens 6 s am Stück)
 {
   const m = heardMoments(song([[30, "band"], [4, "piano"], [30, "band"]]));
-  assert.ok(!m.kinds.includes("piano"), "4 s Klavier sind zu kurz");
+  assert.ok(!m.kinds.includes("piano"), "4 s of piano is too short");
 }
 // 7) Nur Stimme und Bass (leise, tonal, ohne Schlagzeug): kein Klavier – zu wenige Akkorde
 {
   const m = heardMoments(song([[60, "quiet"]]));
-  assert.deepEqual([...m.kinds], [], "Stimme und Bass sind kein Klavier");
+  assert.deepEqual([...m.kinds], [], "vocals and bass are not piano");
 }
 // 8) Kaputte oder fehlende Daten
 {
   assert.deepEqual([...heardMoments(null).kinds], []);
   assert.deepEqual([...heardMoments([]).kinds], []);
   const noPitch = song([[60, "piano"]]).map((s) => ({ ...s, p: [] }));
-  assert.deepEqual([...heardMoments(noPitch).kinds], [], "ohne Tonhöhen keine Aussage");
+  assert.deepEqual([...heardMoments(noPitch).kinds], [], "no pitches, no verdict");
 }
 console.log("instrsound: ok");

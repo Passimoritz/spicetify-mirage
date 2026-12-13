@@ -68,11 +68,11 @@ assert.deepStrictEqual(Object.values(BOUND).flat().sort(), [...SECRET].sort());
   const S = win("file:///C:/app/overlay/settings.html"), O = win("file:///C:/app/overlay/overlay.html");
   const ev = (wc, f) => ({ sender: wc, senderFrame: f });
   assert.strictEqual(senderIs(ev(S.wc, S.main), S.w, "settings.html"), true);
-  assert.strictEqual(senderIs(ev(S.wc, S.main), S.w, "setup.html"), false, "falsche Seite");
-  assert.strictEqual(senderIs(ev(O.wc, O.main), S.w, "settings.html"), false, "anderes Fenster");
-  assert.strictEqual(senderIs(ev(S.wc, frame("file:///C:/app/overlay/settings.html")), S.w, "settings.html"), false, "Unterframe");
+  assert.strictEqual(senderIs(ev(S.wc, S.main), S.w, "setup.html"), false, "wrong page");
+  assert.strictEqual(senderIs(ev(O.wc, O.main), S.w, "settings.html"), false, "other window");
+  assert.strictEqual(senderIs(ev(S.wc, frame("file:///C:/app/overlay/settings.html")), S.w, "settings.html"), false, "subframe");
   assert.strictEqual(senderIs(ev(S.wc, null), S.w, "settings.html"), false);
-  assert.strictEqual(senderIs(ev(S.wc, S.main), null, "settings.html"), false, "Fenster zu");
+  assert.strictEqual(senderIs(ev(S.wc, S.main), null, "settings.html"), false, "window closed");
   assert.strictEqual(senderIs(ev(S.wc, S.main), { ...S.w, isDestroyed: () => true }, "settings.html"), false);
   // eine Seite, die woandershin navigiert ist (z. B. http), zählt nicht
   const N = win("https://evil.example/settings.html");

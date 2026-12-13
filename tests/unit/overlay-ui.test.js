@@ -92,7 +92,7 @@ function parse(html) {
   for (const m of html.matchAll(/<!--[\s\S]*?-->|<\/([a-z0-9]+)>|<([a-z0-9]+)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*\/?>|[^<]+/gi)) {
     if (m[0].startsWith("<!--")) continue;
     if (m[1]) {
-      assert.strictEqual(cur.tag, m[1].toLowerCase(), `schließendes </${m[1]}> passt zu <${cur.tag}>`);
+      assert.strictEqual(cur.tag, m[1].toLowerCase(), `closing </${m[1]}> matches <${cur.tag}>`);
       cur = cur.parentElement;
     } else if (m[2]) {
       const attrs = {};
@@ -102,7 +102,7 @@ function parse(html) {
       if (!VOID.has(el.tag)) cur = el;
     } else if (m[0].trim()) cur.append(m[0]);
   }
-  assert.strictEqual(cur, root, "alle Elemente geschlossen");
+  assert.strictEqual(cur, root, "all elements closed");
   return root;
 }
 // Seite → { body, lade(make) }: die genannten Funktionen aus dem Skript der Seite, an die Attrappe gebunden
@@ -111,7 +111,7 @@ function page(file, names) {
   const body = parse(/<body>([\s\S]*?)<script/.exec(html)[1]);
   const src = names.map((n) => {
     const m = new RegExp(`\\n  function ${n}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}`).exec(html);
-    assert.ok(m, `${file}: function ${n} gefunden`);
+    assert.ok(m, `${file}: function ${n} found`);
     return m[0];
   }).join("\n");
   return { html, body, src };
@@ -123,7 +123,7 @@ const { make, I18N } = (() => {
   return mod.exports;
 })();
 const LANGS = Object.keys(I18N);
-assert.ok(LANGS.length >= 14 && LANGS.includes("en") && LANGS.includes("de"), "Sprachen gelesen");
+assert.ok(LANGS.length >= 14 && LANGS.includes("en") && LANGS.includes("de"), "languages read");
 
 /* ---- 1) Einstellungen: jedes Feld hat einen Namen, der Hinweis hängt daran, der Text schaltet den Schalter */
 const set = page("overlay/settings.html", ["translate", "titleScreens", "say", "labelRows"]);
@@ -149,7 +149,7 @@ ui.labelRows(doc);
 
 const byId = (id) => {
   const hits = set.body.querySelectorAll(`[id="${id}"]`);
-  assert.strictEqual(hits.length, 1, `id „${id}“ gibt es genau einmal (${hits.length})`);
+  assert.strictEqual(hits.length, 1, `id "${id}" exists exactly once (${hits.length})`);
   return hits[0];
 };
 // Name, wie ihn ein Vorleseprogramm bildet: aria-labelledby (das Feld selbst zählt mit seinem aria-label) vor aria-label
@@ -160,17 +160,17 @@ const nameOf = (el) => {
 };
 {
   const fields = set.body.querySelectorAll("input, select, textarea");
-  assert.ok(fields.length >= 40, `alle Felder gefunden (${fields.length})`);
+  assert.ok(fields.length >= 40, `all fields found (${fields.length})`);
   const seen = new Map();
   for (const f of fields) {
     const what = `<${f.tag} ${f.id ? "#" + f.id : f.dataset.key ? "data-key=" + f.dataset.key : f.type}>`;
     const name = nameOf(f);
-    assert.ok(name.length >= 2, `${what} hat einen Namen`);
+    assert.ok(name.length >= 2, `${what} has a name`);
     // zwei gleichartige Felder dürfen nicht gleich heißen (z. B. die beiden Abstands-Regler, „von“ und „bis“)
     const key = f.type + "|" + name;
-    assert.ok(!seen.has(key), `${what} heißt wie ${seen.get(key)}: „${name}“`);
+    assert.ok(!seen.has(key), `${what} has the same name as ${seen.get(key)}: "${name}"`);
     seen.set(key, what);
-    for (const id of (f.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean)) assert.strictEqual(byId(id).tag, "small", `${what}: Beschreibung ist der Hinweis der Zeile`);
+    for (const id of (f.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean)) assert.strictEqual(byId(id).tag, "small", `${what}: description is the row's hint`);
   }
   const key = (k) => set.body.querySelector(`[data-key="${k}"]`);
   assert.strictEqual(nameOf(key("onPlayPause")), "Also on play / pause");
@@ -200,15 +200,15 @@ const nameOf = (el) => {
   assert.ok(text.classList.contains("tap") && text.listeners.click?.length === 1);
   const clickOn = (target) => text.listeners.click[0]({ target });
   clickOn(b);
-  assert.ok(key("showAlbum").checked && key("showAlbum").clicks === 1, "Klick auf den Namen schaltet um");
+  assert.ok(key("showAlbum").checked && key("showAlbum").clicks === 1, "clicking the name toggles");
   selection = "Show album";
   clickOn(b);
-  assert.strictEqual(key("showAlbum").clicks, 1, "Text markieren schaltet nicht um");
+  assert.strictEqual(key("showAlbum").clicks, 1, "selecting text does not toggle");
   selection = "";
   const q = key("quietOn").closest(".row");
-  assert.ok(q.querySelector("b").parentElement.listeners.click, "Ruhezeiten: ein Schalter neben zwei Uhrzeiten zählt");
+  assert.ok(q.querySelector("b").parentElement.listeners.click, "quiet hours: a switch next to two times counts");
   const dur = key("duration").closest(".row");
-  assert.ok(!dur.querySelector("b").parentElement.listeners.click, "Zeile mit Regler: kein Klick-Schalter");
+  assert.ok(!dur.querySelector("b").parentElement.listeners.click, "row with a slider: no click toggle");
 
   // keine fest englischen Namen mehr; Statuszeilen der Lampen melden sich alle gleich
   assert.ok(!/aria-label="(Device|ms)"/.test(set.html) && !/setAttribute\("aria-label", `\$\{v\} \$\{h\}`\)/.test(set.html));
@@ -221,17 +221,17 @@ const nameOf = (el) => {
 /* ---- 2) translate() lässt eine Statuszeile mit laufendem Stand in Ruhe */
 {
   const govee = byId("goveeState"), lifx = byId("lifxState"), en = make("en"), de = make("de");
-  assert.strictEqual(govee.textContent, en("goveeHint"), "ohne Stand steht der Hinweis da");
+  assert.strictEqual(govee.textContent, en("goveeHint"), "without a status the hint is shown");
   ui.say("#goveeState", "12 Govee devices found");
   ui.translate();
-  assert.strictEqual(govee.textContent, "12 Govee devices found", "translate() (z. B. nach „lang“) wischt den Stand nicht weg");
+  assert.strictEqual(govee.textContent, "12 Govee devices found", "translate() (e.g. after 'lang') does not wipe the status");
   // Sprachwechsel: alles andere wird übersetzt, der Stand bleibt
   ui.lang("de");
   ui.translate();
   assert.strictEqual(govee.textContent, "12 Govee devices found");
-  assert.strictEqual(lifx.textContent, de("lifxHint"), "Zeilen ohne Stand bekommen den Hinweis in der neuen Sprache");
+  assert.strictEqual(lifx.textContent, de("lifxHint"), "rows without a status get the hint in the new language");
   assert.strictEqual(set.body.querySelector('[data-t="secLights"]').textContent, de("secLights"));
-  assert.strictEqual(byId("haToken").getAttribute("aria-label"), de("haToken"), "eigene Namen (data-al) werden mit übersetzt");
+  assert.strictEqual(byId("haToken").getAttribute("aria-label"), de("haToken"), "own names (data-al) are translated too");
   assert.strictEqual(byId("grid9").children[0].getAttribute("aria-label"), "oben links");
   // leerer Text gibt die Zeile frei und holt den Hinweis zurück
   ui.say("#goveeState", "");
@@ -248,13 +248,13 @@ const nameOf = (el) => {
   const resize = /addEventListener\("resize", \(\) => \{([^}]*)\}\)/.exec(set.html);
   assert.ok(resize && /buildScreens\(/.test(resize[1]) && /titleScreens\(\)/.test(resize[1]) && !/translate\(\)/.test(resize[1]));
   // wer in eine Zeile mit Hinweis schreibt, tut es über say()/sayDev()
-  for (const id of ["goveeState", "haState", "nanoleafState", "lifxState", "yeelightState"]) assert.ok(!new RegExp(`\\$\\("#${id}"\\)\\.textContent = `).test(set.html), `${id} wird nicht mehr direkt beschrieben`);
+  for (const id of ["goveeState", "haState", "nanoleafState", "lifxState", "yeelightState"]) assert.ok(!new RegExp(`\\$\\("#${id}"\\)\\.textContent = `).test(set.html), `${id} is no longer written directly`);
 
   // Assistent: dieselbe Regel
   const wz = read("overlay/setup.html");
   assert.ok(/if \(!el\.dataset\.live\) el\.textContent = t\(el\.dataset\.t\)/.test(wz) && /dataset\.live = "1"/.test(wz));
   assert.ok(!/aria-label="Token"/.test(wz) && !/setAttribute\("aria-label", `\$\{v\} \$\{h\}`\)/.test(wz));
-  assert.ok(/s\.inert = n !== step/.test(wz), "unsichtbare Schritte bleiben aus der Tab-Reihenfolge");
+  assert.ok(/s\.inert = n !== step/.test(wz), "hidden steps stay out of the tab order");
 }
 
 /* ---- 3) Texte: die neuen Schlüssel gibt es in jeder Sprache, und jede Seite nennt nur Schlüssel, die es gibt */
@@ -262,9 +262,9 @@ const nameOf = (el) => {
   const NEW = ["posTop", "posMiddle", "posBottom", "posLeft", "posCenter", "posRight", "axisX", "axisY", "ctlPrev", "ctlToggle", "ctlNext", "noteDismiss"];
   for (const l of LANGS) for (const k of NEW) assert.ok(typeof I18N[l][k] === "string" && I18N[l][k].trim(), `${l}.${k}`);
   // Anzahl gleich: keine Sprache hat einen Schlüssel mehr oder weniger als Englisch
-  for (const l of LANGS) assert.deepStrictEqual(Object.keys(I18N[l]).filter((k) => !(k in I18N.en)), [], `${l}: nur bekannte Schlüssel`);
+  for (const l of LANGS) assert.deepStrictEqual(Object.keys(I18N[l]).filter((k) => !(k in I18N.en)), [], `${l}: only known keys`);
   for (const l of LANGS) for (const k of NEW) assert.ok(k in I18N[l]);
-  for (const f of ["overlay/settings.html", "overlay/setup.html"]) for (const m of read(f).matchAll(/data-(?:t|al)="(\w+)"/g)) assert.ok(m[1] in I18N.en, `${f}: Schlüssel ${m[1]}`);
+  for (const f of ["overlay/settings.html", "overlay/setup.html"]) for (const m of read(f).matchAll(/data-(?:t|al)="(\w+)"/g)) assert.ok(m[1] in I18N.en, `${f}: key ${m[1]}`);
   // Overlay: die Knöpfe bekommen ihren Namen vom Hauptprozess, nicht fest auf Englisch
   const ov = read("overlay/overlay.html"), main = read("overlay/main.js");
   assert.ok(!/aria-label="(Previous|Play\/Pause|Next)"/.test(ov) && /nameButtons\(text\)/.test(ov));
@@ -274,9 +274,9 @@ const nameOf = (el) => {
 /* ---- 4) Hauptprozess: wer darf was schicken */
 {
   const main = read("overlay/main.js"), cast = read("overlay/cast.js");
-  assert.ok(/ipcMain\.on\("preview", \(e\) => fromUi\(e\) && preview\(\)\)/.test(main), "Vorschau nur aus Einstellungen/Assistent");
-  assert.ok(/ipcMain\.on\("openCss", \(e\) => fromSettings\(e\) && openCss\(\)\)/.test(main), "CSS-Datei nur aus den Einstellungen");
-  assert.ok(/ipcMain\.on\("checkUpdate", \(e\) => fromSettings\(e\) && \(/.test(main), "Update nur aus den Einstellungen");
+  assert.ok(/ipcMain\.on\("preview", \(e\) => fromUi\(e\) && preview\(\)\)/.test(main), "preview only from settings/wizard");
+  assert.ok(/ipcMain\.on\("openCss", \(e\) => fromSettings\(e\) && openCss\(\)\)/.test(main), "CSS file only from settings");
+  assert.ok(/ipcMain\.on\("checkUpdate", \(e\) => fromSettings\(e\) && \(/.test(main), "update only from settings");
   assert.ok(!/ipcMain\.on\("(preview|openCss)", (preview|openCss)\)/.test(main));
   // der Tray ruft preview() weiter ohne Argument
   assert.ok(/click: \(\) => preview\(\)/.test(main));
@@ -292,7 +292,7 @@ const nameOf = (el) => {
   assert.ok(/const MAX_BACKLOG = 8 \* 1024 \* 1024;/.test(cast) && /if \(stream\.writableLength > MAX_BACKLOG\) \{[^}]*stream\.destroy\(\)/.test(cast));
   // „close“ hängt an der Antwort, bevor zum ersten Mal gewartet wird
   const handler = cast.slice(cast.indexOf("http.createServer(async (req, res) => {"), cast.indexOf("srv.listen("));
-  assert.ok(handler.indexOf('res.on("close"') > 0 && handler.indexOf('res.on("close"') < handler.indexOf("await "), "Zuhörer vor dem ersten await");
+  assert.ok(handler.indexOf('res.on("close"') > 0 && handler.indexOf('res.on("close"') < handler.indexOf("await "), "listener before the first await");
   // Server nur, solange übertragen wird: schließen, wenn nichts mehr läuft; der nächste Start öffnet ihn wieder
   assert.ok(/function idle\(keep\) \{[\s\S]*?if \(!keep\) closeServer\(\);\s*\}/.test(cast));
   assert.ok(/function closeServer\(\) \{[\s\S]*?server = null;[\s\S]*?srv\.close\(\);/.test(cast));
@@ -306,12 +306,12 @@ const nameOf = (el) => {
   // Statuszeile für Hinweise, die keine Benachrichtigung zeigen konnte: wird vorgelesen, Knopf zum Ausblenden hat einen Namen
   const note = byId("note");
   assert.strictEqual(note.getAttribute("role"), "status");
-  assert.ok(note.hasAttribute("hidden"), "ohne Hinweis unsichtbar");
-  assert.ok(LANGS.some((l) => I18N[l].noteDismiss === byId("noteX").getAttribute("aria-label")), "„Ausblenden“ hat seinen Namen aus den Texten");
-  assert.ok(/ipcMain\.on\("noteRun", \(e, kind\) => fromSettings\(e\) &&/.test(main) && /ipcMain\.on\("noteDrop", \(e, kind\) => fromSettings\(e\) &&/.test(main), "Hinweise bedient nur das Einstellungsfenster");
+  assert.ok(note.hasAttribute("hidden"), "hidden without a note");
+  assert.ok(LANGS.some((l) => I18N[l].noteDismiss === byId("noteX").getAttribute("aria-label")), "'Dismiss' takes its name from the texts");
+  assert.ok(/ipcMain\.on\("noteRun", \(e, kind\) => fromSettings\(e\) &&/.test(main) && /ipcMain\.on\("noteDrop", \(e, kind\) => fromSettings\(e\) &&/.test(main), "notes are handled only by the settings window");
   // keine Benachrichtigung mehr an notes.js vorbei, und die abgekündigten synchronen safeStorage-Aufrufe sind weg
-  assert.ok(!/new Notification\(/.test(main), "Benachrichtigungen nur über notes.show");
-  for (const f of ["overlay/main.js", "overlay/secrets.js"]) assert.ok(!/\.(isEncryptionAvailable|encryptString|decryptString)\(/.test(read(f)), `${f}: nur asynchrones safeStorage`);
+  assert.ok(!/new Notification\(/.test(main), "notifications only via notes.show");
+  for (const f of ["overlay/main.js", "overlay/secrets.js"]) assert.ok(!/\.(isEncryptionAvailable|encryptString|decryptString)\(/.test(read(f)), `${f}: only async safeStorage`);
   // Start: erst die Einstellungen laden, dann Tray, Server und Fenster
   const start = main.slice(main.indexOf("app.whenReady().then(async () => {"));
   assert.ok(start.indexOf("await load();") > 0 && start.indexOf("await load();") < start.indexOf("buildTray();") && start.indexOf("buildTray();") < start.indexOf("startServer();"));
@@ -320,12 +320,12 @@ const nameOf = (el) => {
   for (const f of ["overlay/settings.html", "overlay/setup.html"]) {
     const head = /\n  header \{[^}]*\}/.exec(read(f))[0];
     assert.ok(/env\(titlebar-area-x, 0px\)/.test(head) && /env\(titlebar-area-width, calc\(100vw - \d+px\)\)/.test(head), `${f}: titlebar-area-*`);
-    assert.ok(!/padding: 0 1[56]0px 0/.test(head), `${f}: kein fester Platz rechts mehr`);
+    assert.ok(!/padding: 0 1[56]0px 0/.test(head), `${f}: no fixed space on the right anymore`);
   }
   // was main.js lädt, muss im gebauten Paket liegen
-  for (const m of main.matchAll(/require\("\.\/([\w-]+?)(?:\.js)?"\)/g)) assert.ok(pkg.build.files.includes(m[1] + ".js"), `${m[1]}.js fehlt in build.files`);
+  for (const m of main.matchAll(/require\("\.\/([\w-]+?)(?:\.js)?"\)/g)) assert.ok(pkg.build.files.includes(m[1] + ".js"), `${m[1]}.js missing from build.files`);
   // Prüfhaken und Testaktionen gibt es nur mit MIRAGE_TEST
   assert.ok(/const testHook = TEST\s*\? require\("\.\/testhook\.js"\)/.test(main) && /else testHook\?\.onControl\(ws, m\);/.test(main));
 }
 
-console.log("overlay-ui: ok (Namen der Felder, Klick auf den Text, Statuszeilen, Texte in " + LANGS.length + " Sprachen, Absender-Prüfungen)");
+console.log("overlay-ui: ok (field names, click on the text, status lines, texts in " + LANGS.length + " languages, sender checks)");

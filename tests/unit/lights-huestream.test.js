@@ -29,14 +29,14 @@ const AREA = "1a8d99cc-967b-44f2-9202-43f976c0fa6b";
 /* ---- 2) Einzelheiten: 16-Bit-Werte, Überlauf der Nummer, Grenzen */
 {
   const f = encodeFrame(AREA, 256 + 3, [{ id: 4, rgb: [128, 1, 300] }, { id: 9, rgb: [-5, NaN, 254.6] }]);
-  assert.strictEqual(f[11], 3, "laufende Nummer läuft bei 256 über");
+  assert.strictEqual(f[11], 3, "sequence number wraps at 256");
   assert.strictEqual(f.subarray(16, 52).toString("ascii"), AREA);
   assert.strictEqual(f[52], 4);
   assert.strictEqual(f.readUInt16BE(53), 128 * 257);
   assert.strictEqual(f.readUInt16BE(55), 257);
-  assert.strictEqual(f.readUInt16BE(57), 65535, "über 255 wird gekappt");
+  assert.strictEqual(f.readUInt16BE(57), 65535, "above 255 is clamped");
   assert.strictEqual(f[59], 9);
-  assert.strictEqual(f.readUInt16BE(60), 0, "unter 0 wird gekappt");
+  assert.strictEqual(f.readUInt16BE(60), 0, "below 0 is clamped");
   assert.strictEqual(f.readUInt16BE(62), 0);
   assert.strictEqual(f.readUInt16BE(64), Math.round(254.6 * 257));
   // leeres Bild (nur Kopf) hält den Stream offen
@@ -54,7 +54,7 @@ const AREA = "1a8d99cc-967b-44f2-9202-43f976c0fa6b";
   const ch = (n) => Array.from({ length: n }, (_, id) => ({ id, x: 0, y: 0, z: 0 }));
   const list = [{ id: "a", channels: [] }, { id: "b", channels: ch(25) }, { id: "c", channels: ch(3) }, { id: "d", channels: ch(20) }];
   assert.strictEqual(pickArea(list, "d").id, "d");
-  assert.strictEqual(pickArea(list, "b").id, "c", "zu viele Kanäle: nächster passender");
+  assert.strictEqual(pickArea(list, "b").id, "c", "too many channels: next one that fits");
   assert.strictEqual(pickArea(list, "").id, "c");
   assert.strictEqual(pickArea([list[0], list[1]], "a"), null);
   assert.strictEqual(pickArea(null, "a"), null);

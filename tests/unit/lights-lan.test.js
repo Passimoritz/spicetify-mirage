@@ -26,17 +26,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 {
   const g = createGate(100, 1000);
   assert.strictEqual(g.ok("a", 0, "x"), true);
-  assert.strictEqual(g.ok("a", 50, "y"), false, "zu früh");
-  assert.strictEqual(g.ok("b", 50, "y"), true, "anderes Gerät hat eigene Drossel");
-  assert.strictEqual(g.ok("a", 150, "x"), false, "nichts Neues");
+  assert.strictEqual(g.ok("a", 50, "y"), false, "too early");
+  assert.strictEqual(g.ok("b", 50, "y"), true, "other device has its own throttle");
+  assert.strictEqual(g.ok("a", 150, "x"), false, "nothing new");
   assert.strictEqual(g.ok("a", 160, "z"), true);
   assert.strictEqual(g.ok("a", 1159, "z"), false);
-  assert.strictEqual(g.ok("a", 1160, "z"), true, "nach keep ms auch ohne Änderung");
+  assert.strictEqual(g.ok("a", 1160, "z"), true, "after keep ms even without a change");
   g.forget("a");
   assert.strictEqual(g.ok("a", 1161, "z"), true);
   const plain = createGate(50);
   assert.strictEqual(plain.ok("a", 0, "s"), true);
-  assert.strictEqual(plain.ok("a", 5000, "s"), false, "ohne keep: gleiche Farbe nie doppelt");
+  assert.strictEqual(plain.ok("a", 5000, "s"), false, "without keep: same color never twice");
   // HSV
   assert.deepStrictEqual(hsv([0, 0, 255]), { h: 240, s: 1, v: 1 });
   assert.deepStrictEqual(hsv([0, 0, 0]), { h: 0, s: 0, v: 0 });
@@ -84,12 +84,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const colors = got.filter((g) => g.type === T.SetColor);
   // während des Blinkens: weiß (keine Sättigung), Dauer 0, abwechselnd hell und dunkel; zuletzt zurück (Farbton 123, 800 ms)
   const blink = colors.slice(0, -2), bris = blink.map((c) => c.payload.readUInt16LE(5));
-  assert.ok(blink.length >= 4, "kein Blinken");
+  assert.ok(blink.length >= 4, "no blinking");
   for (const c of blink) {
     assert.strictEqual(c.payload.readUInt16LE(3), 0);
     assert.strictEqual(c.payload.readUInt32LE(9), 0);
   }
-  assert.ok(Math.max(...bris) > 60000 && Math.min(...bris) < 6000, `hell/dunkel fehlt: ${bris}`);
+  assert.ok(Math.max(...bris) > 60000 && Math.min(...bris) < 6000, `bright/dark missing: ${bris}`);
   for (const c of colors.slice(-2)) assert.deepStrictEqual([c.payload.readUInt16LE(1), c.payload.readUInt32LE(9)], [123, 800]);
   sock.close();
   console.log("lights-lan: ok");

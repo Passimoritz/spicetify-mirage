@@ -119,14 +119,14 @@ assert.strictEqual(bucket(".a"), "ok");
 assert.strictEqual(bucket("div:not(.c)"), "ok");
 assert.strictEqual(bucket('[data-encore-id="chip"]'), "ok");
 assert.strictEqual(bucket('[class*="chip__inner"]'), "class-attr");
-assert.strictEqual(bucket('button[class*="chip--"]'), "class-attr", "ein Tag davor hilft nicht: das Attribut-Fach geht vor");
-assert.strictEqual(bucket('button[class*="chip--"][aria-checked="true"]'), "ok", "das zuletzt genannte Attribut bestimmt das Fach");
+assert.strictEqual(bucket('button[class*="chip--"]'), "class-attr", "a tag before it does not help: the attribute bucket wins");
+assert.strictEqual(bucket('button[class*="chip--"][aria-checked="true"]'), "ok", "the last attribute decides the bucket");
 assert.strictEqual(bucket("*"), "universal");
 assert.strictEqual(bucket("::selection"), "universal");
 assert.strictEqual(bucket("*::before"), "universal");
 assert.strictEqual(bucket("::placeholder"), "ok");
 assert.strictEqual(bucket("::-webkit-scrollbar-thumb"), "universal");
-assert.strictEqual(bucket("span:not(:not([class*=\"chip__inner\"]))"), "ok", "so geschrieben zählt das Tag");
+assert.strictEqual(bucket("span:not(:not([class*=\"chip__inner\"]))"), "ok", "written like this the tag counts");
 assert.strictEqual(bucket(":is(.a, .b)"), "universal");
 assert.strictEqual(bucket(":is(.a)"), "ok");
 assert.strictEqual(bucket(":hover"), "universal");
@@ -134,9 +134,9 @@ assert.strictEqual(bucket(":focus-visible"), "ok");
 assert.ok(own("html.mirage-light #mirage-immersive *") && own(".m-enter .x > *") && !own("html.mirage-calm .Root *") && !own(".main-card-card"));
 assert.ok(classAttrBefore('[class*="a"] > [class*="b"]') && classAttrBefore('.card:has([class*="ircular"]) img') && !classAttrBefore('.card img:not([class*="ircular"])'));
 const all = rules(css);
-assert.ok(all.length > 1200, `Regeln gelesen: ${all.length}`);
+assert.ok(all.length > 1200, `rules read: ${all.length}`);
 assert.ok(all.some((r) => r.selectors.includes(".main-card-card") && /isolation: isolate/.test(r.body)));
-assert.ok(!all.some((r) => r.selectors.some((s) => /^(from|to|\d+%)$/.test(s))), "@keyframes werden übersprungen");
+assert.ok(!all.some((r) => r.selectors.some((s) => /^(from|to|\d+%)$/.test(s))), "@keyframes are skipped");
 
 /* ---- 1) Regeln für Spotifys Oberfläche: das Ziel trägt Klasse, ID, Tag oder ein Attribut (nicht class) */
 // Ausnahmen, je mit Grund. Wer hier etwas ergänzt, misst vorher (npm run perf:selectors).
@@ -174,28 +174,28 @@ for (const r of all) {
       if (b !== "ok") ownUniversal++;
       continue;
     }
-    const why = b === "universal" ? "wird an jedem Element probiert (Ziel ohne Klasse, ID, Tag oder Attribut)"
-      : b === "class-attr" ? "wird an jedem Element mit class-Attribut probiert ([class…] am Ziel: data-encore-id oder feste Klasse nehmen, oder ein zweites Attribut dahinter)"
-      : classAttrBefore(sel) ? "[class…] vor dem Ziel: jede Klassen-Änderung irgendwo berechnet den Unterbaum neu" : "";
+    const why = b === "universal" ? "tried on every element (target without class, ID, tag or attribute)"
+      : b === "class-attr" ? "tried on every element with a class attribute ([class…] on the target: use data-encore-id or a stable class, or add a second attribute after it)"
+      : classAttrBefore(sel) ? "[class…] before the target: any class change anywhere recomputes the subtree" : "";
     if (!why) continue;
     if (ALLOW[sel]) seen.add(sel);
-    else bad.push(`Zeile ${r.line}: ${sel}\n      ${why}`);
+    else bad.push(`line ${r.line}: ${sel}\n      ${why}`);
   }
 }
-assert.deepStrictEqual(bad, [], "teure Selektoren für Spotifys Oberfläche:\n  " + bad.join("\n  ") + "\n");
-for (const k of Object.keys(ALLOW)) assert.ok(seen.has(k), `Ausnahme ohne Regel (aus ALLOW streichen): ${k}`);
+assert.deepStrictEqual(bad, [], "expensive selectors for Spotify's UI:\n  " + bad.join("\n  ") + "\n");
+for (const k of Object.keys(ALLOW)) assert.ok(seen.has(k), `exception without a rule (remove it from ALLOW): ${k}`);
 
 /* ---- 2) Mirages eigene Bausteine: Regeln ohne Klasse/ID/Tag/Attribut am Ziel (#mirage-immersive * …) werden auch an
         jedem Spotify-Element probiert – sofort verworfen, aber nicht umsonst. Die Zahl soll nicht wachsen. */
 const OWN_MAX = 30;
-assert.ok(ownUniversal <= OWN_MAX, `${ownUniversal} eigene Regeln enden auf „*“ oder :is(.a, .b) (Grenze ${OWN_MAX}): das Ziel bitte mit Klasse schreiben`);
+assert.ok(ownUniversal <= OWN_MAX, `${ownUniversal} own rules end in "*" or :is(.a, .b) (limit ${OWN_MAX}): please give the target a class`);
 
 /* ---- 3) Übergänge an Spotifys Karten, Zeilen und Knöpfen nennen ihre Eigenschaften (nie „all“): sonst startet
         jede Farbänderung des Covers Übergänge an Hunderten Elementen */
 for (const r of all) {
   if (r.selectors.every(own)) continue;
   const t = /(?:^|;)\s*transition:\s*([^;]+)/.exec(r.body);
-  if (t) assert.ok(!/(^|,)\s*(all\b|[\d.]+m?s)/.test(t[1].trim()), `Zeile ${r.line}: transition ohne Eigenschaft oder mit „all“ (${r.selectors[0]})`);
+  if (t) assert.ok(!/(^|,)\s*(all\b|[\d.]+m?s)/.test(t[1].trim()), `line ${r.line}: transition without a property or with "all" (${r.selectors[0]})`);
 }
 
-console.log(`selectorcost: ok (${all.length} Regeln, ${Object.keys(ALLOW).length} begründete Ausnahmen, ${ownUniversal} eigene Sammel-Regeln)`);
+console.log(`selectorcost: ok (${all.length} rules, ${Object.keys(ALLOW).length} justified exceptions, ${ownUniversal} own catch-all rules)`);

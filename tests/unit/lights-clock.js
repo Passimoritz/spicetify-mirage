@@ -131,7 +131,7 @@ function install(start = 1_700_000_000_000) {
         fire(t);
         await settle();
       } else {
-        if (real.now() - t0 > 20000) throw new Error("clock.wait: Promise wird nicht fertig (kein Zeitgeber mehr fällig)");
+        if (real.now() - t0 > 20000) throw new Error("clock.wait: promise never settles (no timer left to fire)");
         await realSleep(2);
       }
     }

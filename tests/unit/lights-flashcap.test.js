@@ -14,7 +14,7 @@ const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function perSecond(times, max, what) {
   for (let i = 0; i < times.length; i++) {
     const n = times.filter((h) => h >= times[i] && h < times[i] + 1).length;
-    assert.ok(n <= max, `${what}: ${n} in einer Sekunde (ab ${times[i].toFixed(2)} s)`);
+    assert.ok(n <= max, `${what}: ${n} in one second (from ${times[i].toFixed(2)} s)`);
   }
 }
 // Blitze, wie man sie im Ergebnis sieht: Schlag-Pegel steigt über 0,55 (nach unter 0,4) oder Drop über 0,85
@@ -52,11 +52,11 @@ function party(bpm, fps, secs, nf, jitter = 0) {
     const cap = createFlashCap(), hits = [];
     for (let i = 0; i < fps * 20; i++) if (cap.take(i / fps)) hits.push(i / fps);
     assert.ok(hits.length > 20);
-    perSecond(hits, 3, `Schranke ${fps} fps`);
+    perSecond(hits, 3, `gate ${fps} fps`);
   }
   const c = createFlashCap();
   assert.strictEqual(c.take(100), true);
-  assert.strictEqual(c.take(5), false, "Uhr springt zurück: kein Blitz direkt danach");
+  assert.strictEqual(c.take(5), false, "clock jumps back: no flash right after");
   assert.strictEqual(c.take(5.2), false);
   assert.strictEqual(c.take(5.35), true);
 }
@@ -73,7 +73,7 @@ for (const bpm of [60, 120, 174, 200, 300, 600]) {
     if (bpm <= 150) {
       // langsam genug: kein Schlag geht verloren
       const beats = frames.filter((f) => f.s.beat).length;
-      assert.ok(beats >= Math.floor((30 * bpm) / 60) - 2, `${bpm} BPM: nur ${beats} Schläge durchgelassen`);
+      assert.ok(beats >= Math.floor((30 * bpm) / 60) - 2, `${bpm} BPM: only ${beats} beats let through`);
     }
   }
 }
@@ -86,7 +86,7 @@ for (const bpm of [60, 120, 174, 200, 300, 600]) {
   assert.strictEqual(held.pulse, false);
   assert.ok(held.k <= 0.35);
   const later = g({ k: 1, a: 0, e: 0, d: 0 }, 0.6);
-  assert.strictEqual(later.pulse, false, "derselbe Schlag darf nicht nachträglich blitzen");
+  assert.strictEqual(later.pulse, false, "the same beat must not flash afterwards");
   assert.ok(later.k <= 0.35);
   // Drop und Schlag im selben Bild: ein Blitz
   const g2 = createPartyGuard();
@@ -99,7 +99,7 @@ for (const bpm of [60, 120, 174, 200, 300, 600]) {
 /* ---- 3) nf: keine Spitzen, kein Drop, Energie geglättet, Farbwechsel höchstens alle 0,6 s */
 for (const bpm of [90, 128, 300]) {
   const frames = party(bpm, 30, 20, true);
-  assert.deepStrictEqual(visibleFlashes(frames), [], `${bpm} BPM mit nf: es blitzt`);
+  assert.deepStrictEqual(visibleFlashes(frames), [], `${bpm} BPM with nf: it flashes`);
   for (const f of frames) {
     assert.strictEqual(f.s.nf, 1);
     assert.strictEqual(f.s.pulse, false);
@@ -108,9 +108,9 @@ for (const bpm of [90, 128, 300]) {
     assert.ok(f.s.k <= 0.3);
   }
   // die Energie springt mit 7 rad/s hin und her – ankommen darf nur eine ruhige Kurve
-  for (let i = 1; i < frames.length; i++) assert.ok(Math.abs(frames[i].s.e - frames[i - 1].s.e) < 0.05, "Energie springt");
+  for (let i = 1; i < frames.length; i++) assert.ok(Math.abs(frames[i].s.e - frames[i - 1].s.e) < 0.05, "energy jumps");
   const beats = frames.filter((f) => f.s.beat).map((f) => f.t);
-  assert.ok(beats.length > 5, "mit nf sollen die Farben trotzdem wechseln");
+  assert.ok(beats.length > 5, "with nf the colors should still change");
   for (let i = 1; i < beats.length; i++) assert.ok(beats[i] - beats[i - 1] >= CALM_GAP - 1e-9);
 }
 // andere Felder (Palette, edge) kommen unverändert durch; Unsinn wird zu 0
@@ -164,8 +164,8 @@ function fakeHue(user) {
     await sleep(33);
   }
   await sleep(300);
-  perSecond(hue.puts.map((p) => p.at / 1000), 3, "Hue ohne nf");
-  assert.ok(hue.puts.length >= 2, "Hue hat nichts bekommen");
+  perSecond(hue.puts.map((p) => p.at / 1000), 3, "Hue without nf");
+  assert.ok(hue.puts.length >= 2, "Hue received nothing");
   await clock.wait(lights.stopAll());
 
   // b) nf: Drop und harte Kicks – nie Weiß, langes Überblenden, WLED ohne Weiß-Anteil und ohne harte Sprünge
@@ -177,20 +177,20 @@ function fakeHue(user) {
   }
   await sleep(200);
   const party = hue.puts.filter((p) => p.body.transitiontime !== 10); // 10 = Wiederherstellen
-  assert.ok(party.length >= 2, "mit nf sollen die Farben weiter wechseln");
+  assert.ok(party.length >= 2, "with nf the colors should keep changing");
   for (const p of party) {
-    assert.notStrictEqual(JSON.stringify(p.body.xy), WHITE, "nf: Hue wird weiß");
+    assert.notStrictEqual(JSON.stringify(p.body.xy), WHITE, "nf: Hue turns white");
     assert.strictEqual(p.body.transitiontime, 8);
   }
   for (let i = 1; i < party.length; i++) assert.ok(party[i].at - party[i - 1].at >= CALM_GAP * 1000 - 50);
-  assert.ok(frames.length > 10, "keine WLED-Bilder");
+  assert.ok(frames.length > 10, "no WLED frames");
   for (const { b } of frames) {
     // reines Rot/Grün/Blau gemischt, ohne Weiß: in jeder LED bleibt ein Kanal bei 0
-    for (let i = 0; i < 6; i++) assert.strictEqual(Math.min(b[2 + i * 3], b[3 + i * 3], b[4 + i * 3]), 0, "nf: WLED wird weiß");
+    for (let i = 0; i < 6; i++) assert.strictEqual(Math.min(b[2 + i * 3], b[3 + i * 3], b[4 + i * 3]), 0, "nf: WLED turns white");
   }
   // Helligkeit von Bild zu Bild: keine Sprünge (max. Kanal der mittleren LED)
   const mid = frames.map(({ b }) => Math.max(b[2 + 3 * 3], b[3 + 3 * 3], b[4 + 3 * 3]));
-  for (let i = 1; i < mid.length; i++) assert.ok(Math.abs(mid[i] - mid[i - 1]) <= 40, `WLED springt: ${mid[i - 1]} → ${mid[i]}`);
+  for (let i = 1; i < mid.length; i++) assert.ok(Math.abs(mid[i] - mid[i - 1]) <= 40, `WLED jumps: ${mid[i - 1]} → ${mid[i]}`);
   await clock.wait(lights.stopAll());
 
   hue.srv.close();

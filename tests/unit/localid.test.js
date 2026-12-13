@@ -72,9 +72,9 @@ const cases = [
 ];
 for (const [[a, al, t], [title, artist, ver]] of cases) {
   const id = idOf(a, al, t, 200);
-  assert.strictEqual(id.title, title, `Titel aus „${t}“`);
-  assert.strictEqual(id.artist, artist, `Künstler aus „${a}“ / „${t}“`);
-  assert.deepStrictEqual(id.ver, ver, `Fassung aus „${t}“`);
+  assert.strictEqual(id.title, title, `title from "${t}"`);
+  assert.strictEqual(id.artist, artist, `artist from "${a}" / "${t}"`);
+  assert.deepStrictEqual(id.ver, ver, `version from "${t}"`);
 }
 // Gäste: aus dem Titel in die Künstlerliste
 {
@@ -110,7 +110,7 @@ assert.ok(idOf("", "", "x".repeat(600) + ".mp3", 10).title.length === 600);
 // ---- Zerlegen von Titeln (auch für Suchtreffer)
 assert.deepStrictEqual(splitTitle("Regen - Remastered 2011").base, "Regen");
 assert.deepStrictEqual(splitTitle("Regen (Live)").ver, ["live"]);
-assert.deepStrictEqual(splitTitle("Live Forever").ver, [], "„Live“ im Titel selbst ist keine Fassung");
+assert.deepStrictEqual(splitTitle("Live Forever").ver, [], "\"Live\" in the title itself is not a version");
 assert.strictEqual(splitTitle("Regen (Paul K Remix)").mixer, "paulk");
 assert.strictEqual(dice("regen", "regen"), 1);
 assert.ok(dice(norm("Hello"), norm("Hello Kitty")) < 0.9);
@@ -120,27 +120,27 @@ const me = idOf("Die Kometen", "Sternstaub", "Regen", 240);
 const yes = (c, why) => assert.strictEqual(scoreMatch(me, c).ok, true, why + ": " + scoreMatch(me, c).why);
 const no = (c, why) => assert.strictEqual(scoreMatch(me, c).ok, false, why);
 // echte Treffer
-yes({ title: "Regen", artist: "Die Kometen", sec: 240 }, "genau gleich");
-yes({ title: "Regen", artist: "Die Kometen", sec: 242 }, "zwei Sekunden daneben");
-yes({ title: "Regen - Remastered 2011", artist: "Die Kometen", sec: 241 }, "Remaster ist dieselbe Aufnahme");
-yes({ title: "Regen (feat. Mara Lind)", artists: ["Die Kometen", "Mara Lind"], sec: 240 }, "Gast in Klammern");
-yes({ title: "Regen", artist: "Kometen", sec: 240 }, "Artikel im Namen");
-yes({ title: "Regen", artist: "Die Kométen", sec: 240 }, "Akzent");
-yes({ title: "Regen", artist: "Die Kometen", sec: 246 }, "sechs Sekunden: noch dieselbe Aufnahme, bei genau gleichem Titel");
+yes({ title: "Regen", artist: "Die Kometen", sec: 240 }, "exactly equal");
+yes({ title: "Regen", artist: "Die Kometen", sec: 242 }, "two seconds off");
+yes({ title: "Regen - Remastered 2011", artist: "Die Kometen", sec: 241 }, "remaster is the same recording");
+yes({ title: "Regen (feat. Mara Lind)", artists: ["Die Kometen", "Mara Lind"], sec: 240 }, "guest in parentheses");
+yes({ title: "Regen", artist: "Kometen", sec: 240 }, "article in the name");
+yes({ title: "Regen", artist: "Die Kométen", sec: 240 }, "accent");
+yes({ title: "Regen", artist: "Die Kometen", sec: 246 }, "six seconds: still the same recording, with exactly the same title");
 // knapp daneben
-no({ title: "Regen (Live)", artist: "Die Kometen", sec: 240 }, "Live-Fassung");
-no({ title: "Regen - Live at Rockpalast", artist: "Die Kometen", sec: 240 }, "Live-Fassung ohne Klammer");
-no({ title: "Regen (Paul K Remix)", artist: "Die Kometen", sec: 240 }, "Remix");
-no({ title: "Regen (Acoustic)", artist: "Die Kometen", sec: 240 }, "Akustik-Fassung");
-no({ title: "Regen (Instrumental)", artist: "Die Kometen", sec: 240 }, "Instrumental");
-no({ title: "Regen (Sped Up)", artist: "Die Kometen", sec: 200 }, "beschleunigt");
-no({ title: "Regen", artist: "Mara Lind", sec: 240 }, "gleicher Titel, anderer Künstler (Cover)");
-no({ title: "Regen", artist: "Karaoke Stars", album: "Karaoke Hits", sec: 240 }, "Karaoke-Album");
-no({ title: "Regen", artist: "Die Kometen Tribute Band", sec: 240 }, "Tribute-Band");
-no({ title: "Regenbogen", artist: "Die Kometen", sec: 240 }, "anderer, längerer Titel");
-no({ title: "Regen", artist: "Die Kometen", sec: 251 }, "elf Sekunden daneben: andere Fassung");
-no({ title: "Regen", artist: "Die Kometen", sec: 120 }, "halbe Länge");
-no({ title: "", artist: "Die Kometen", sec: 240 }, "leer");
+no({ title: "Regen (Live)", artist: "Die Kometen", sec: 240 }, "live version");
+no({ title: "Regen - Live at Rockpalast", artist: "Die Kometen", sec: 240 }, "live version without parentheses");
+no({ title: "Regen (Paul K Remix)", artist: "Die Kometen", sec: 240 }, "remix");
+no({ title: "Regen (Acoustic)", artist: "Die Kometen", sec: 240 }, "acoustic version");
+no({ title: "Regen (Instrumental)", artist: "Die Kometen", sec: 240 }, "instrumental");
+no({ title: "Regen (Sped Up)", artist: "Die Kometen", sec: 200 }, "sped up");
+no({ title: "Regen", artist: "Mara Lind", sec: 240 }, "same title, other artist (cover)");
+no({ title: "Regen", artist: "Karaoke Stars", album: "Karaoke Hits", sec: 240 }, "karaoke album");
+no({ title: "Regen", artist: "Die Kometen Tribute Band", sec: 240 }, "tribute band");
+no({ title: "Regenbogen", artist: "Die Kometen", sec: 240 }, "different, longer title");
+no({ title: "Regen", artist: "Die Kometen", sec: 251 }, "eleven seconds off: different version");
+no({ title: "Regen", artist: "Die Kometen", sec: 120 }, "half the length");
+no({ title: "", artist: "Die Kometen", sec: 240 }, "empty");
 // Tippfehler im Titel nur mit passender Länge
 assert.strictEqual(scoreMatch(idOf("Nordlicht", "", "Kalte Haende im Winter", 200), { title: "Kalte Hände im Winter", artist: "Nordlicht", sec: 201 }).ok, true);
 assert.strictEqual(scoreMatch(idOf("Nordlicht", "", "Kalte Haende im Winter", 200), { title: "Kalte Hände im Winter", artist: "Nordlicht", sec: 206 }).ok, false);
@@ -160,8 +160,8 @@ assert.strictEqual(scoreMatch(idOf("Nordlicht", "", "Kalte Haende", 0), { title:
   assert.strictEqual(scoreMatch(anon, { title: "Kalte Hände", artist: "Nordlicht", sec: 201 }).ok, true);
   assert.strictEqual(scoreMatch(anon, { title: "Kalte Hände", artist: "Nordlicht", sec: 204 }).ok, false);
   assert.strictEqual(rankMatches(anon, [{ id: 1, title: "Kalte Hände", artist: "Nordlicht", sec: 200 }], [], "itunes").length, 1);
-  assert.strictEqual(rankMatches(anon, [{ id: 1, title: "Kalte Hände", artist: "Nordlicht", sec: 200 }, { id: 2, title: "Kalte Hände", artist: "Südwind", sec: 200 }], [], "itunes").length, 0, "zwei Künstler: mehrdeutig");
-  assert.strictEqual(scoreMatch(idOf("", "", "Regen", 200), { title: "Regen", artist: "X", sec: 200 }).ok, false, "kurzer Allerweltstitel ohne Künstler");
+  assert.strictEqual(rankMatches(anon, [{ id: 1, title: "Kalte Hände", artist: "Nordlicht", sec: 200 }, { id: 2, title: "Kalte Hände", artist: "Südwind", sec: 200 }], [], "itunes").length, 0, "two artists: ambiguous");
+  assert.strictEqual(scoreMatch(idOf("", "", "Regen", 200), { title: "Regen", artist: "X", sec: 200 }).ok, false, "short generic title without artist");
 }
 // Reihenfolge und Ablehnungen
 {

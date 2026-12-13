@@ -15,20 +15,20 @@ const scan = (code) => {
   return found.map((x) => x.split(": ")[1].split(" ")[0]);
 };
 
-test("Emojis in Strings und Templates werden gefunden", () => {
+test("emojis in strings and templates are found", () => {
   assert.deepStrictEqual(scan('const a = "🥇 " + name;'), ["🥇"]);
   assert.deepStrictEqual(scan("const b = `${x} 🔒`;"), ["🔒"]);
   // auch Zeichen aus dem BMP, die als Emoji erscheinen (⏱ ✋ ⚡ ▶ ♥)
   assert.deepStrictEqual(scan('x("⏱️", "✋", "⚡", "▶", "♥")'), ["⏱", "✋", "⚡", "▶", "♥"]);
 });
 
-test("Kommentare, Escapes und typografische Pfeile zählen nicht", () => {
+test("comments, escapes and typographic arrows do not count", () => {
   assert.deepStrictEqual(scan('// früher stand hier 🎤\nconst a = 1; /* 🎶 */'), []);
   assert.deepStrictEqual(scan('send({ e: "\\u2764\\ufe0f" });'), []);
   assert.deepStrictEqual(scan('const s = "PC ↔ Handy ↕ © Mirage";'), []);
 });
 
-test("HTML: Markup und Skripte zählen, Kommentare nicht", () => {
+test("HTML: markup and scripts count, comments do not", () => {
   const f = path.join(os.tmpdir(), "mirage-emoji-probe.html");
   fs.writeFileSync(f, '<!-- 🎉 --><style>/* 🎨 */ a{}</style><button>👑</button><script>// 🙈\nconst t = "🔇";</script>');
   found.length = 0;
@@ -37,13 +37,13 @@ test("HTML: Markup und Skripte zählen, Kommentare nicht", () => {
   assert.deepStrictEqual(found.map((x) => x.split(": ")[1].split(" ")[0]), ["🔇", "👑"]);
 });
 
-test("die echten Quellen sind frei von Emojis, das Sprite passt zu icons.js", () => {
+test("the real sources are emoji-free, the sprite matches icons.js", () => {
   const out = execFileSync(process.execPath, [path.join(__dirname, "..", "..", "tools", "check-emoji.js")], { encoding: "utf8" });
-  assert.match(out, /Keine Emojis/);
-  assert.match(out, /Sprite der Handy-Seite passt/);
+  assert.match(out, /No emojis/);
+  assert.match(out, /Phone page sprite matches/);
 });
 
-test("Sprite: jedes Symbol der Handy-Seite gibt es, Strich-Stil wie im Theme", () => {
+test("sprite: every phone-page symbol exists, stroke style as in the theme", () => {
   const s = sprite();
   for (const k of PHONE_UI) assert.ok(s.includes(`id="i-${k}"`), k);
   assert.ok(s.includes('id="i-g-karaoke"') && s.includes('id="i-g-dwheel"'));

@@ -8,7 +8,7 @@ const { mixColor, mixPalette, rgb2oklab, oklab2rgb, createFlow, createTrail, cre
 
 /* ---- 1) Farbraum: hin und zurück verlustfrei (auf ganze Werte) */
 for (const c of [[0, 0, 0], [255, 255, 255], [255, 0, 0], [0, 255, 0], [0, 0, 255], [182, 156, 255], [18, 200, 97], [250, 240, 10], [127, 127, 127]]) {
-  assert.deepEqual(oklab2rgb(rgb2oklab(c)), c, "hin und zurück: " + c);
+  assert.deepEqual(oklab2rgb(rgb2oklab(c)), c, "round trip: " + c);
 }
 
 /* ---- 2) Mischen: Enden exakt, auch jenseits von 0 und 1; die Eingaben bleiben unberührt */
@@ -18,7 +18,7 @@ for (const c of [[0, 0, 0], [255, 255, 255], [255, 0, 0], [0, 255, 0], [0, 0, 25
   assert.deepEqual(mixColor(a, b, 1), b);
   assert.deepEqual(mixColor(a, b, -0.3), a);
   assert.deepEqual(mixColor(a, b, 1.7), b);
-  assert.notStrictEqual(mixColor(a, b, 0), a, "eine Kopie, nicht dasselbe Feld");
+  assert.notStrictEqual(mixColor(a, b, 0), a, "a copy, not the same array");
   assert.deepEqual([a, b], [[255, 80, 120], [80, 160, 255]]);
   // gleiche Farbe bleibt in jedem Schritt dieselbe
   for (let t = 0; t <= 1; t += 0.1) assert.deepEqual(mixColor(a, a, t), a);
@@ -37,18 +37,18 @@ for (const [a, b] of PAIRS) {
   for (let i = 0; i <= 100; i++) {
     const c = mixColor(a, b, i / 100), L = rgb2oklab(c)[0];
     // (Rundung auf ganze Farbwerte: ein Hauch Spiel)
-    assert.ok(up ? L >= last - 0.006 : L <= last + 0.006, `Helligkeit monoton ${a} → ${b} bei ${i} %: ${last} → ${L}`);
+    assert.ok(up ? L >= last - 0.006 : L <= last + 0.006, `lightness monotonic ${a} → ${b} at ${i} %: ${last} → ${L}`);
     last = L;
     if (lastC) worst = Math.max(worst, Math.hypot(...rgb2oklab(c).map((v, k) => v - rgb2oklab(lastC)[k])));
     lastC = c;
   }
   const whole = Math.hypot(...rgb2oklab(a).map((v, k) => v - rgb2oklab(b)[k]));
-  assert.ok(worst < Math.max(0.03, whole * 0.06), `kein Sprung ${a} → ${b}: größter Schritt ${worst.toFixed(4)} von ${whole.toFixed(3)}`);
+  assert.ok(worst < Math.max(0.03, whole * 0.06), `no jump ${a} → ${b}: largest step ${worst.toFixed(4)} of ${whole.toFixed(3)}`);
 }
 // kein grauer Umweg: zwischen zwei kräftigen Farben bleibt die Mitte kräftig (sRGB-Mittel von Rot und Cyan wäre Grau)
 {
   const mid = mixColor([255, 0, 0], [0, 255, 255], 0.5);
-  assert.ok(chromaOf(mid) > 0.12, "die Mitte bleibt bunt: " + mid + " (" + chromaOf(mid).toFixed(3) + ")");
+  assert.ok(chromaOf(mid) > 0.12, "the midpoint stays colourful: " + mid + " (" + chromaOf(mid).toFixed(3) + ")");
 }
 
 /* ---- 4) Farbton auf dem kurzen Bogen – auch über die Naht bei ±180° hinweg */
@@ -65,21 +65,21 @@ for (const [a, b] of PAIRS) {
     return best;
   };
   const a = find(168), b = find(-168);
-  assert.ok(hueOf(a) > 150 && hueOf(b) < -150, "Testfarben liegen beiderseits der Naht");
+  assert.ok(hueOf(a) > 150 && hueOf(b) < -150, "test colours lie on both sides of the seam");
   for (let i = 1; i < 20; i++) {
     const h = hueOf(mixColor(a, b, i / 20));
-    assert.ok(Math.abs(h) > 150, `über die Naht statt durch den ganzen Kreis: ${h.toFixed(1)}° bei ${i * 5} %`);
+    assert.ok(Math.abs(h) > 150, `across the seam, not around the whole circle: ${h.toFixed(1)}° at ${i * 5} %`);
   }
   // und der Bogen ist nie länger als ein halber Kreis: Rot (≈29°) → Blau (≈−96°) läuft über Magenta, nicht über Grün
   for (let i = 1; i < 20; i++) {
     const h = hueOf(mixColor([255, 0, 0], [0, 0, 255], i / 20));
-    assert.ok(h < 40 && h > -100 && !(h > 60), "kurzer Bogen Rot → Blau: " + h.toFixed(1));
+    assert.ok(h < 40 && h > -100 && !(h > 60), "short arc red → blue: " + h.toFixed(1));
   }
   // Grau hat keinen Farbton: es übernimmt den der anderen Farbe (kein Abstecher durch fremde Farben)
   const target = [80, 160, 255], ht = hueOf(target);
   for (let i = 2; i < 20; i++) {
     const c = mixColor([128, 128, 128], target, i / 20);
-    if (chromaOf(c) > 0.03) assert.ok(Math.abs(hueOf(c) - ht) < 12, "Grau → Blau bleibt im Blau: " + hueOf(c).toFixed(1));
+    if (chromaOf(c) > 0.03) assert.ok(Math.abs(hueOf(c) - ht) < 12, "grey → blue stays blue: " + hueOf(c).toFixed(1));
   }
 }
 
@@ -105,21 +105,21 @@ const A = [[255, 80, 120], [80, 160, 255], [255, 220, 90]], B = [[20, 200, 120],
   assert.equal(r.queue.size, 0);
   assert.deepEqual(r.done, [A]);
   r.flow.to(B);
-  assert.equal(r.queue.size, 1, "eine Bildfunktion angemeldet");
+  assert.equal(r.queue.size, 1, "one frame callback registered");
   let frames = 0;
   while (r.queue.size) {
-    assert.ok(r.queue.size <= 1, "nie mehr als eine Bildfunktion");
+    assert.ok(r.queue.size <= 1, "never more than one frame callback");
     r.frame();
-    assert.ok(++frames < 200, "die Schleife endet von selbst");
+    assert.ok(++frames < 200, "the loop ends on its own");
   }
-  assert.ok(Math.abs(frames * 16 - DUR) <= 32, "dauert DUR: " + frames * 16);
-  assert.deepEqual(r.done[r.done.length - 1], B, "Endstand exakt");
+  assert.ok(Math.abs(frames * 16 - DUR) <= 32, "takes DUR: " + frames * 16);
+  assert.deepEqual(r.done[r.done.length - 1], B, "exact final state");
   assert.equal(r.flow.busy, false);
   assert.equal(r.flow.pending, false);
   // jeder Zwischenstand liegt zwischen den Enden (Helligkeit der ersten Farbe monoton)
   const Ls = r.applied.map((p) => rgb2oklab(p[0])[0]);
   for (let i = 1; i < Ls.length; i++) assert.ok(Ls[i] <= Ls[i - 1] + 0.006 || Ls[i] >= Ls[i - 1] - 0.006);
-  assert.ok(r.applied.length > 40, "in jedem Bild ein Zwischenstand");
+  assert.ok(r.applied.length > 40, "an intermediate state in every frame");
   // dieselbe Palette noch einmal: nichts passiert
   const n = r.done.length;
   r.flow.to(B.map((c) => c.slice()));
@@ -134,11 +134,11 @@ const A = [[255, 80, 120], [80, 160, 255], [255, 220, 90]], B = [[20, 200, 120],
   for (let i = 0; i < 6; i++) r.frame();
   const seenB = r.applied[r.applied.length - 1];
   r.flow.to(C);
-  assert.equal(r.queue.size, 1, "der alte Fluss ist abgemeldet, nur der neue läuft");
+  assert.equal(r.queue.size, 1, "the old flow is unregistered, only the new one runs");
   r.frame();
   const first = r.applied[r.applied.length - 1];
   const step = Math.hypot(...rgb2oklab(first[0]).map((v, k) => v - rgb2oklab(seenB[0])[k]));
-  assert.ok(step < 0.03, "der neue Fluss beginnt am sichtbaren Stand: Schritt " + step.toFixed(4));
+  assert.ok(step < 0.03, "the new flow starts from the visible state: step " + step.toFixed(4));
   for (let i = 0; i < 5; i++) r.frame();
   r.flow.to(D);
   assert.equal(r.queue.size, 1);
@@ -148,10 +148,10 @@ const A = [[255, 80, 120], [80, 160, 255], [255, 220, 90]], B = [[20, 200, 120],
     r.frame();
     assert.ok(++guard < 200);
   }
-  assert.deepEqual(r.done[r.done.length - 1], D, "am Ende steht der letzte Song");
+  assert.deepEqual(r.done[r.done.length - 1], D, "the last song is shown at the end");
   assert.deepEqual(r.flow.shown, D);
-  assert.equal(r.done.filter((p) => p !== A && p !== D && JSON.stringify(p) !== JSON.stringify(A) && JSON.stringify(p) !== JSON.stringify(D)).length, 0, "unterbrochene Flüsse melden kein Ende");
-  assert.equal(r.flow.pending, false, "keine Bildfunktion bleibt angemeldet");
+  assert.equal(r.done.filter((p) => p !== A && p !== D && JSON.stringify(p) !== JSON.stringify(A) && JSON.stringify(p) !== JSON.stringify(D)).length, 0, "interrupted flows report no end");
+  assert.equal(r.flow.pending, false, "no frame callback stays registered");
 }
 {
   // sehr viele Sprünge, in jedem Bild einer: nie mehr als eine Bildfunktion; danach kommt alles zur Ruhe
@@ -176,16 +176,16 @@ const A = [[255, 80, 120], [80, 160, 255], [255, 220, 90]], B = [[20, 200, 120],
   r.flow.to(B, { instant: true });
   assert.equal(r.queue.size, 0);
   assert.deepEqual(r.done[r.done.length - 1], B);
-  assert.equal(r.applied.length, 0, "kein Zwischenstand");
+  assert.equal(r.applied.length, 0, "no intermediate state");
   r.flow.to(C);
   r.frame();
   r.frame();
   r.flow.settle();
-  assert.equal(r.queue.size, 0, "abgemeldet");
+  assert.equal(r.queue.size, 0, "unregistered");
   assert.deepEqual(r.done[r.done.length - 1], C);
   assert.equal(r.flow.busy, false);
   r.flow.settle();
-  assert.equal(r.done.filter((p) => JSON.stringify(p) === JSON.stringify(C)).length, 1, "settle ohne Fluss tut nichts");
+  assert.equal(r.done.filter((p) => JSON.stringify(p) === JSON.stringify(C)).length, 1, "settle without a flow does nothing");
   // danach fließt der nächste wieder von dort
   r.flow.to(D);
   assert.equal(r.queue.size, 1);
@@ -208,20 +208,20 @@ const A = [[255, 80, 120], [80, 160, 255], [255, 220, 90]], B = [[20, 200, 120],
     frames++;
   }
   assert.ok(Math.abs(frames * 16 - DUR) <= 32);
-  assert.ok(applied.length >= 18 && applied.length <= 24, "gut 20 Farbschritte: " + applied.length);
+  assert.ok(applied.length >= 18 && applied.length <= 24, "about 20 colour steps: " + applied.length);
   assert.deepEqual(done[done.length - 1], B);
 }
 
 /* ---- 6) Richtung: weiter, zurück, gleicher Song */
 {
   const trail = createTrail();
-  assert.equal(trail("a"), 0, "der erste Song ist kein Wechsel");
-  assert.equal(trail("a"), 0, "derselbe Song noch einmal: nichts");
+  assert.equal(trail("a"), 0, "the first song is not a change");
+  assert.equal(trail("a"), 0, "same song again: nothing");
   assert.equal(trail("b"), 1);
   assert.equal(trail("c"), 1);
-  assert.equal(trail("b"), -1, "zurück zum vorigen");
-  assert.equal(trail("a"), -1, "und noch einen zurück");
-  assert.equal(trail("b"), 1, "wieder vor");
+  assert.equal(trail("b"), -1, "back to the previous one");
+  assert.equal(trail("a"), -1, "and one more back");
+  assert.equal(trail("b"), 1, "forward again");
   assert.equal(trail(""), 0);
   assert.equal(trail("x"), 1);
   assert.equal(trail("b"), -1);
@@ -230,21 +230,21 @@ const A = [[255, 80, 120], [80, 160, 255], [255, 220, 90]], B = [[20, 200, 120],
 /* ---- 7) Kranz: legt sich zum Kreis, wächst wieder; in der Party erst auf der ersten Eins */
 {
   const ring = createRing();
-  assert.equal(ring.gain(5000), 1, "ohne Wechsel volle Ausschläge");
+  assert.equal(ring.gain(5000), 1, "full swings without a change");
   ring.hit(10000);
   assert.equal(ring.gain(10000), 0);
-  assert.equal(ring.gain(10000 + REST - 1), 0, "ruht kurz");
+  assert.equal(ring.gain(10000 + REST - 1), 0, "rests briefly");
   let last = 0;
   for (let t = 10000 + REST; t <= 10000 + REST + GROW; t += 16) {
     const g = ring.gain(t);
-    assert.ok(g >= last && g <= 1, "wächst monoton");
+    assert.ok(g >= last && g <= 1, "grows monotonically");
     last = g;
   }
   assert.equal(ring.gain(10000 + REST + GROW + 1), 1);
   // Party mit Übergabe: bleibt unten bis zur ersten Eins
   ring.hit(20000, true);
-  assert.equal(ring.gain(20000 + 1500), 0, "wartet auf die Eins");
-  assert.equal(ring.gain(20000 + 1800, true), 0, "die Eins: ab hier wächst er");
+  assert.equal(ring.gain(20000 + 1500), 0, "waits for the downbeat");
+  assert.equal(ring.gain(20000 + 1800, true), 0, "the downbeat: grows from here");
   assert.ok(ring.gain(20000 + 1800 + GROW / 2) > 0.3);
   assert.equal(ring.gain(20000 + 1800 + GROW + 1), 1);
   // … höchstens aber MAX_WAIT (kein Taktraster): dann wächst er von selbst

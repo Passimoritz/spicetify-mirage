@@ -50,12 +50,12 @@ const pct = (arr, q) => Float32Array.from(arr).sort()[Math.floor(q * (arr.length
   };
   const neg = (r) => r.g === "nobass" || r.g === "high", pos = (r) => !neg(r) && r.g !== "lowclass";
   if (process.env.BASS_EVAL_PRINT) for (const r of rows) console.log(r.g.padEnd(10), "r", r.r.toFixed(2), "kick r", r.rk.toFixed(2), "miss", r.miss.toFixed(2), "mean", r.mean.toFixed(2));
-  assert.ok(avg(() => true, "r") >= 0.45, "Bass folgt dem Tiefband: r = " + avg(() => true, "r").toFixed(2));
-  assert.ok(avg(() => true, "r") >= avg(() => true, "rk") + 0.25, "deutlich besser als die Kick-Hülle");
-  assert.ok(avg(pos, "miss") <= 0.15, "kräftiger Bass bleibt kaum unsichtbar: " + avg(pos, "miss").toFixed(2));
+  assert.ok(avg(() => true, "r") >= 0.45, "bass follows the low band: r = " + avg(() => true, "r").toFixed(2));
+  assert.ok(avg(() => true, "r") >= avg(() => true, "rk") + 0.25, "clearly better than the kick envelope");
+  assert.ok(avg(pos, "miss") <= 0.15, "strong bass is rarely invisible: " + avg(pos, "miss").toFixed(2));
   // Songs ohne nennenswerten Bass (Solo-Violine, Klavier, A-cappella …): wenig Bass-Licht
-  assert.ok(avg(neg, "mean") < 0.5 * avg(pos, "mean"), "ohne Bass wenig Licht: " + avg(neg, "mean").toFixed(2) + " vs " + avg(pos, "mean").toFixed(2));
-  console.log("bass eval: r", avg(() => true, "r").toFixed(2), "(Kick", avg(() => true, "rk").toFixed(2) + ")", "miss", avg(pos, "miss").toFixed(2));
+  assert.ok(avg(neg, "mean") < 0.5 * avg(pos, "mean"), "no bass, little light: " + avg(neg, "mean").toFixed(2) + " vs " + avg(pos, "mean").toFixed(2));
+  console.log("bass eval: r", avg(() => true, "r").toFixed(2), "(kick", avg(() => true, "rk").toFixed(2) + ")", "miss", avg(pos, "miss").toFixed(2));
 }
 
 // ---- Pforte aus der Hörprobe: Anteil < 150 Hz
@@ -71,10 +71,10 @@ assert.strictEqual(B.gateOf(-20), 0);
     return B.bassProfile(G);
   };
   const a = mk(-2), b = mk(-25);
-  assert.ok(a.gate === 1 && b.gate === 0, "Pforte: " + a.gate + " / " + b.gate);
+  assert.ok(a.gate === 1 && b.gate === 0, "gate: " + a.gate + " / " + b.gate);
   assert.strictEqual(a.lvl.length, 400);
-  assert.ok(Math.max(...a.lvl) === 255 && Math.min(...a.lvl) < 120, "Verlauf je Zelle");
-  assert.strictEqual(B.bassProfile({ bands: false, r: 20, n: 400 }), null, "ohne Bänder (Spotify-Raster): kein Profil");
+  assert.ok(Math.max(...a.lvl) === 255 && Math.min(...a.lvl) < 120, "gradient per cell");
+  assert.strictEqual(B.bassProfile({ bands: false, r: 20, n: 400 }), null, "no bands (Spotify grid): no profile");
 }
 
 // ---- Zielwert: Quellen
@@ -83,19 +83,19 @@ assert.strictEqual(B.gateOf(-20), 0);
   for (let i = 0; i < 200; i++) segs.push({ t: i * 0.25, l: i % 4 ? -14 : -6, b: i % 4 ? 40 : -20 });
   const d = { segs };
   const loud = B.bassTarget(10.05, d, null, null), quiet = B.bassTarget(10.3, d, null, null);
-  assert.ok(loud.v > 0.6 && quiet.v < 0.15 && loud.src === "spotify", "laut+dunkel = Bass: " + JSON.stringify([loud, quiet]));
-  assert.ok(Math.abs(loud.v - 0.7) < 0.01, "ohne Hörprobe gedämpft (0,7)");
+  assert.ok(loud.v > 0.6 && quiet.v < 0.15 && loud.src === "spotify", "loud+dark = bass: " + JSON.stringify([loud, quiet]));
+  assert.ok(Math.abs(loud.v - 0.7) < 0.01, "damped without a preview (0.7)");
   // Hörprobe im Song: dort ihr gemessener Verlauf
   const prof = { gate: 1, r: 20, lvl: new Uint8Array(600).fill(255) };
   const al = { off: 20, end: 50 };
-  assert.ok(B.bassTarget(35.3, d, prof, al).v > 0.99 && B.bassTarget(35.3, d, prof, al).src === "preview", "Hörprobe gilt in ihrem Ausschnitt");
-  assert.ok(B.bassTarget(10.3, d, prof, al).v < 0.15, "außerhalb nicht");
+  assert.ok(B.bassTarget(35.3, d, prof, al).v > 0.99 && B.bassTarget(35.3, d, prof, al).src === "preview", "preview applies within its excerpt");
+  assert.ok(B.bassTarget(10.3, d, prof, al).v < 0.15, "not outside it");
   // Schätzung (Takt geraten): ohne Hörprobe nichts, mit Hörprobe nur ruhiger Charakter
   const est = { ...d, synthetic: true };
   assert.strictEqual(B.bassTarget(10, est, null, null).v, 0);
   const e = B.bassTarget(10, est, { gate: 1 }, null, 0.8, 0);
   assert.ok(e.v > 0.6 && e.v <= 1 && e.src === "estimate");
-  assert.strictEqual(B.bassTarget(10, est, { gate: 0 }, null, 0.8, 0).v, 0, "Song ohne Bass: nichts");
+  assert.strictEqual(B.bassTarget(10, est, { gate: 0 }, null, 0.8, 0).v, 0, "song without bass: nothing");
   assert.strictEqual(B.bassTarget(10, null, null, null).v, 0);
 }
 
@@ -103,18 +103,18 @@ assert.strictEqual(B.gateOf(-20), 0);
 {
   const env = B.createBassEnv();
   let o = env.step(1, 1 / 60);
-  assert.ok(o.pulse > 0.9, "Anschlag");
+  assert.ok(o.pulse > 0.9, "attack");
   for (let i = 0; i < 6; i++) o = env.step(1, 1 / 60);
-  assert.ok(o.bass > 0.9, "nach 0,1 s fast oben: " + o.bass);
+  assert.ok(o.bass > 0.9, "after 0.1 s almost at the top: " + o.bass);
   for (let i = 0; i < 6; i++) o = env.step(0, 1 / 60);
-  assert.ok(o.bass > 0.35 && o.bass < 0.6, "nach 0,1 s ohne Bass noch sichtbar, aber fallend: " + o.bass);
+  assert.ok(o.bass > 0.35 && o.bass < 0.6, "0.1 s without bass: still visible but falling: " + o.bass);
   for (let i = 0; i < 60; i++) o = env.step(0, 1 / 60);
-  assert.ok(o.bass === 0 && o.pulse < 0.01, "nach 1 s aus");
+  assert.ok(o.bass === 0 && o.pulse < 0.01, "off after 1 s");
   // gehaltener Ton: kein neuer Anschlag
   const e2 = B.createBassEnv();
   e2.step(0.8, 0.05);
   for (let i = 0; i < 40; i++) o = e2.step(0.8, 0.05);
-  assert.ok(o.pulse < 0.01 && Math.abs(o.bass - 0.8) < 0.01, "gehaltener Bass bleibt stehen");
+  assert.ok(o.pulse < 0.01 && Math.abs(o.bass - 0.8) < 0.01, "sustained bass holds");
 }
 
 // ---- Hörprobe im Song: fein auf 25 ms statt nur auf die Viertelsekunde
@@ -125,14 +125,14 @@ assert.strictEqual(B.gateOf(-20), 0);
   const r = 21.5, off = 101.37, np = Math.round(30 * r), prev = new Float32Array(np);
   for (let x = 0; x < np; x++) prev[x] = f(off + x / r);
   const a = S.alignPreview({ r: 20, n, loud }, { r, n: np, loud: prev });
-  assert.ok(a && Math.abs(a.off - off) <= 0.02 && a.r > 0.9, "feine Lage: " + JSON.stringify(a));
+  assert.ok(a && Math.abs(a.off - off) <= 0.02 && a.r > 0.9, "fine alignment: " + JSON.stringify(a));
   // gemerkt: einmal gerechnet, danach ohne Rechnen abrufbar
   const segs = [];
   for (let x = 0; x < n; x += 5) segs.push({ t: x / 20, l: loud[x], b: 0, f: 0, k: 0, p: [] });
   const grid = { r, n: np, loud: prev };
-  assert.strictEqual(S.alignedOf(segs, grid), undefined, "noch nicht gerechnet");
+  assert.strictEqual(S.alignedOf(segs, grid), undefined, "not computed yet");
   const al = S.alignFor(segs, grid);
-  assert.ok(al && Math.abs(al.off - off) < 0.15 && Math.abs(al.end - (al.off + 30)) < 0.1, "Lage aus Segmenten: " + JSON.stringify(al));
-  assert.strictEqual(S.alignedOf(segs, grid), al, "gemerkt");
+  assert.ok(al && Math.abs(al.off - off) < 0.15 && Math.abs(al.end - (al.off + 30)) < 0.1, "alignment from segments: " + JSON.stringify(al));
+  assert.strictEqual(S.alignedOf(segs, grid), al, "cached");
 }
 console.log("bass: ok");

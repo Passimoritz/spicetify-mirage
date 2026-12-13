@@ -20,7 +20,7 @@ const PAL = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
   assert.strictEqual(d.model, "color");
   assert.ok(d.support.includes("set_scene"));
   assert.strictEqual(parseSsdp(res.replace(":55443", ":5000")).ip, "192.168.1.239:5000");
-  assert.strictEqual(parseSsdp(res.replace("192.168.1.239", "52.1.2.3")), null, "nur Heimnetz");
+  assert.strictEqual(parseSsdp(res.replace("192.168.1.239", "52.1.2.3")), null, "home network only");
   assert.strictEqual(parseSsdp("HTTP/1.1 200 OK\r\nLocation: http://192.168.1.5/\r\n"), null);
   // Befehlszeile: JSON, abgeschlossen mit CRLF
   assert.strictEqual(line(1, "set_scene", ["color", 65280, 70]), '{"id":1,"method":"set_scene","params":["color",65280,70]}\r\n');
@@ -134,19 +134,19 @@ function perMinuteOk(times, max) {
   // Musikmodus: Farben mit Helligkeit in einem Befehl, höchstens 10 pro Sekunde, nie heller als lightMax
   const scenes = A.musicLines.filter((x) => x.method === "set_scene");
   // Helligkeit steht hier am Deckel (lightMax): neue Befehle nur mit neuer Farbe, also etwa einer je Schlag
-  assert.ok(scenes.length >= 6, `Musikmodus: nur ${scenes.length} Befehle`);
-  for (let i = 1; i < scenes.length; i++) assert.ok(scenes[i].at - scenes[i - 1].at >= 90, "Musikmodus zu schnell");
+  assert.ok(scenes.length >= 6, `music mode: only ${scenes.length} commands`);
+  for (let i = 1; i < scenes.length; i++) assert.ok(scenes[i].at - scenes[i - 1].at >= 90, "music mode too fast");
   for (const s of scenes) {
     assert.strictEqual(s.params[0], "color");
-    assert.ok(s.params[2] >= 1 && s.params[2] <= 50, `zu hell: ${s.params[2]}`);
+    assert.ok(s.params[2] >= 1 && s.params[2] <= 50, `too bright: ${s.params[2]}`);
   }
-  assert.ok(!A.ctrl.some((x) => x.method === "set_scene"), "im Musikmodus nichts über die Steuerverbindung");
+  assert.ok(!A.ctrl.some((x) => x.method === "set_scene"), "in music mode nothing over the control connection");
   // B: kein Musikmodus → höchstens ein Befehl pro Sekunde, unter 60 pro Minute
   const bScenes = B.ctrl.filter((x) => x.method === "set_scene");
-  assert.ok(bScenes.length >= 3, "B bekommt nichts");
-  for (let i = 1; i < bScenes.length; i++) assert.ok(bScenes[i].at - bScenes[i - 1].at >= 1000, "Steuerverbindung zu schnell");
+  assert.ok(bScenes.length >= 3, "B receives nothing");
+  for (let i = 1; i < bScenes.length; i++) assert.ok(bScenes[i].at - bScenes[i - 1].at >= 1000, "control connection too fast");
   perMinuteOk(B.ctrl.map((x) => x.at), 60);
-  assert.ok(!B.ctrl.some((x) => x.method === "set_power"), "B war schon an");
+  assert.ok(!B.ctrl.some((x) => x.method === "set_power"), "B was already on");
 
   /* ---- 4) „Keine Blitze“: kein Weiß beim Drop */
   A.musicLines.length = 0;
@@ -155,7 +155,7 @@ function perMinuteOk(times, max) {
   assert.ok(calm.length >= 2);
   for (const s of calm) {
     const v = s.params[1], rgb = [v >> 16, (v >> 8) & 255, v & 255];
-    assert.strictEqual(Math.min(...rgb), 0, "nf: Yeelight wird weiß");
+    assert.strictEqual(Math.min(...rgb), 0, "nf: Yeelight turns white");
   }
 
   /* ---- 5) Abbruch: A wirft die Verbindung ab → nach kurzer Zeit neu verbunden, Musikmodus wieder da */
@@ -163,13 +163,13 @@ function perMinuteOk(times, max) {
   for (const s of A.ctrlSocks) s.destroy();
   A.musicSock?.destroy();
   for (let i = 0; i < 6; i++) await beat(false);
-  assert.ok(A.conns > conns, "nicht neu verbunden");
+  assert.ok(A.conns > conns, "not reconnected");
   assert.ok(logs.some((l) => l.includes(`${A.addr} offline`)));
   // der gemerkte Zustand ist der von vor der Party (nicht noch einmal gelesen)
   assert.strictEqual(A.ctrl.filter((x) => x.method === "get_prop").length, 1);
   A.musicLines.length = 0;
   for (let i = 0; i < 3; i++) await beat(false);
-  assert.ok(A.musicLines.some((x) => x.method === "set_scene"), "nach dem Wiederverbinden kein Musikmodus");
+  assert.ok(A.musicLines.some((x) => x.method === "set_scene"), "no music mode after reconnecting");
 
   /* ---- 6) Party vorbei: Musikmodus aus, Farbe/Weiß, Helligkeit, an/aus wie vorher */
   await clock.wait(lights.stopAll());
@@ -177,10 +177,10 @@ function perMinuteOk(times, max) {
   assert.ok(A.ctrl.some((x) => x.method === "set_music" && x.params[0] === 0));
   assert.deepStrictEqual([B.props.power, B.props.bright, B.props.ct, B.props.color_mode], ["on", "80", "2700", "2"]);
   await sleep(100);
-  assert.strictEqual(A.ctrlSocks.size + B.ctrlSocks.size, 0, "Verbindungen bleiben offen");
+  assert.strictEqual(A.ctrlSocks.size + B.ctrlSocks.size, 0, "connections stay open");
   const n = A.ctrl.length + A.musicLines.length + B.ctrl.length;
   await sleep(300);
-  assert.strictEqual(A.ctrl.length + A.musicLines.length + B.ctrl.length, n, "nach der Party kommen noch Befehle");
+  assert.strictEqual(A.ctrl.length + A.musicLines.length + B.ctrl.length, n, "commands still arrive after the party");
 
   /* ---- 7) Lampe nicht erreichbar: kein Absturz, kein Test ohne Adresse im Heimnetz */
   const dead = net.createServer();

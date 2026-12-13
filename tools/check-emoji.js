@@ -34,7 +34,7 @@ function scanJs(file, code, offset = 0, full = code) {
       tokens = espree.tokenize(code, { ecmaVersion: "latest", sourceType, range: true });
       break;
     } catch (e) {
-      if (sourceType === "script") throw new Error(`${path.relative(ROOT, file)}: nicht lesbar (${e.message})`);
+      if (sourceType === "script") throw new Error(`${path.relative(ROOT, file)}: cannot parse (${e.message})`);
     }
   }
   for (const t of tokens) if (PICTO.test(t.value)) scanText(file, t.value, offset + t.range[0], full);
@@ -67,17 +67,17 @@ function main() {
   scanJs(path.join(ROOT, "overlay", "i18n.js"), fs.readFileSync(path.join(ROOT, "overlay", "i18n.js"), "utf8"));
 
   if (bad.length) {
-    console.error(`Emojis in der Oberfläche (${bad.length}) – bitte ein SVG-Symbol aus src/icons.js nehmen:\n  ` + bad.join("\n  "));
+    console.error(`Emojis in the UI (${bad.length}) – use an SVG icon from src/icons.js instead:\n  ` + bad.join("\n  "));
     process.exitCode = 1;
-  } else console.log("Keine Emojis in src/, docs/live/index.html, overlay/*.html, overlay/i18n.js");
+  } else console.log("No emojis in src/, docs/live/index.html, overlay/*.html, overlay/i18n.js");
 
   // das Sprite der Handy-Seite muss zu icons.js passen
   const { sprite, toLf } = require("./build-icons.js");
   const page = toLf(fs.readFileSync(path.join(ROOT, "docs", "live", "index.html"), "utf8"));
   if (!page.includes(sprite())) {
-    console.error("docs/live/index.html: das Symbol-Sprite passt nicht zu src/icons.js – npm run icons");
+    console.error("docs/live/index.html: the icon sprite does not match src/icons.js – npm run icons");
     process.exitCode = 1;
-  } else console.log("Sprite der Handy-Seite passt zu src/icons.js");
+  } else console.log("Phone page sprite matches src/icons.js");
 }
 if (require.main === module) main();
 // für tests/unit/emoji.test.js

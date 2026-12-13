@@ -27,11 +27,11 @@ const shuffle = (a) => a.map((x) => [rnd(), x]).sort((x, y) => x[0] - y[0]).map(
   // Größe: auch das größte erlaubte Foto passt in wenige Stücke, jede Nachricht (verschlüsselt, mit allen
   // Feldern wie vom Handy) bleibt deutlich unter 32 KB
   const max = await makeChunks(jpeg(PHOTO.MAX_BYTES), "abcdefghij");
-  assert.ok(max.length <= PHOTO.MAX_CHUNKS, `${max.length} Stücke`);
+  assert.ok(max.length <= PHOTO.MAX_CHUNKS, `${max.length} chunks`);
   for (const m of max) {
     const wire = JSON.stringify({ v: 1, id: "x".repeat(24), s: Date.now(), ...m, nm: "ÄÖÜ".repeat(7), c: 9 });
     const bytes = Buffer.byteLength(wire) + 12 + 16;
-    assert.ok(bytes < 32 * 1024 - 1024, `Nachricht ${bytes} Bytes`);
+    assert.ok(bytes < 32 * 1024 - 1024, `message ${bytes} bytes`);
     assert.ok(m.d.length <= PHOTO.CHUNK && m.d.length % 4 === 0 || m.i === m.n - 1);
   }
 
@@ -42,11 +42,11 @@ const shuffle = (a) => a.map((x) => [rnd(), x]).sort((x, y) => x[0] - y[0]).map(
     const res = [];
     for (const m of copies) res.push(await asm.add("guestA", m));
     const done = res.filter((r) => r.st === "done");
-    assert.strictEqual(done.length, 1, "genau einmal fertig");
+    assert.strictEqual(done.length, 1, "done exactly once");
     assert.deepStrictEqual(done[0].bytes, big);
     assert.ok(res.filter((r) => r.st === "part").length >= parts.length - 1);
-    assert.ok(res.some((r) => r.st === "part" && r.first), "der erste Treffer meldet einen neuen Satz");
-    assert.strictEqual((await asm.add("guestA", parts[0])).st, "dup", "späte Kopie: nur bestätigen");
+    assert.ok(res.some((r) => r.st === "part" && r.first), "the first hit reports a new set");
+    assert.strictEqual((await asm.add("guestA", parts[0])).st, "dup", "late copy: only acknowledge");
     assert.strictEqual(asm.open.size, 0);
     // derselbe Satz von einem anderen Gast ist ein eigener
     for (const m of parts.slice(0, -1)) assert.strictEqual((await asm.add("guestB", m)).st, "part");
@@ -88,11 +88,11 @@ const shuffle = (a) => a.map((x) => [rnd(), x]).sort((x, y) => x[0] - y[0]).map(
     const asm = createAssembler();
     let r;
     for (const m of await makeChunks(jpeg(PHOTO.MAX_BYTES + 3000), "photo04")) r = await asm.add("g", m);
-    assert.strictEqual(r.st, "bad", "zu groß");
+    assert.strictEqual(r.st, "bad", "too large");
     const png = jpeg(4000);
     png.set([0x89, 0x50, 0x4e, 0x47]);
     for (const m of await makeChunks(png, "photo05")) r = await asm.add("g", m);
-    assert.strictEqual(r.st, "bad", "kein JPEG");
+    assert.strictEqual(r.st, "bad", "not a JPEG");
   }
 
   // Zeitlimit: ein halber Satz verfällt, später ankommende Reste setzen nichts mehr zusammen
@@ -103,8 +103,8 @@ const shuffle = (a) => a.map((x) => [rnd(), x]).sort((x, y) => x[0] - y[0]).map(
     assert.strictEqual(asm.open.size, 1);
     t += PHOTO.TIMEOUT + 1;
     asm.sweep();
-    assert.strictEqual(asm.open.size, 0, "halber Satz ist weg");
-    assert.strictEqual((await asm.add("g", parts[parts.length - 1])).st, "part", "der Rest allein ergibt kein Foto");
+    assert.strictEqual(asm.open.size, 0, "half set is gone");
+    assert.strictEqual((await asm.add("g", parts[parts.length - 1])).st, "part", "the rest alone makes no photo");
   }
 
   // je Gast ein offener Satz, insgesamt höchstens maxOpen
@@ -112,7 +112,7 @@ const shuffle = (a) => a.map((x) => [rnd(), x]).sort((x, y) => x[0] - y[0]).map(
     const asm = createAssembler({ maxOpen: 3 }), a = await makeChunks(big, "photo07"), b = await makeChunks(big, "photo08");
     await asm.add("g", a[0]);
     await asm.add("g", b[0]);
-    assert.strictEqual(asm.open.size, 1, "der neue Satz ersetzt den alten desselben Gastes");
+    assert.strictEqual(asm.open.size, 1, "the new set replaces the same guest's old one");
     for (const id of ["h1", "h2", "h3", "h4"]) await asm.add(id, a[0]);
     assert.strictEqual(asm.open.size, 3);
     asm.drop("h4", "photo07");
@@ -129,7 +129,7 @@ const shuffle = (a) => a.map((x) => [rnd(), x]).sort((x, y) => x[0] - y[0]).map(
     lim.take("a");
     const slow = lim.check("a", 0);
     assert.strictEqual(slow.st, "slow");
-    assert.ok(slow.w > 25 && slow.w <= 30, "Wartezeit in Sekunden: " + slow.w);
+    assert.ok(slow.w > 25 && slow.w <= 30, "wait time in seconds: " + slow.w);
     t += PHOTO.GAP - 1000;
     assert.strictEqual(lim.check("a", 0).st, "slow");
     t += 1000;
@@ -139,7 +139,7 @@ const shuffle = (a) => a.map((x) => [rnd(), x]).sort((x, y) => x[0] - y[0]).map(
       t += PHOTO.GAP;
     }
     assert.deepStrictEqual(lim.check("a", 0), { st: "max", n: PHOTO.PER_GUEST });
-    assert.strictEqual(lim.check("b", PHOTO.QUEUE).st, "full", "Warteschlange voll");
+    assert.strictEqual(lim.check("b", PHOTO.QUEUE).st, "full", "queue full");
     // viele Gäste auf einmal: nach dem kurzen Schwall nur noch eines je REFILL
     const lim2 = createLimiter({ now: () => t });
     let ok = 0;

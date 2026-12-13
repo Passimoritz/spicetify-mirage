@@ -15,11 +15,11 @@ const pairs = {
 for (const [lang, list] of Object.entries(pairs))
   for (const [a, b] of list) {
     const ka = P.rhymeKey(a, lang), kb = P.rhymeKey(b, lang);
-    assert.ok(ka && ka === kb, `${lang}: „${a}“ (${ka}) reimt sich auf „${b}“ (${kb})`);
+    assert.ok(ka && ka === kb, `${lang}: „${a}“ (${ka}) rhymes with „${b}“ (${kb})`);
   }
 const apart = { en: [["night", "time"], ["fire", "fly"], ["love", "move"], ["day", "me"], ["home", "gone"], ["him", "time"]], de: [["Herz", "Nacht"], ["Liebe", "Leben"]], es: [["amor", "vida"], ["fuego", "noche"]], fr: [["amour", "cœur"], ["nuit", "moi"]] };
 for (const [lang, list] of Object.entries(apart))
-  for (const [a, b] of list) assert.notEqual(P.rhymeKey(a, lang), P.rhymeKey(b, lang), `${lang}: „${a}“ und „${b}“ reimen sich nicht`);
+  for (const [a, b] of list) assert.notEqual(P.rhymeKey(a, lang), P.rhymeKey(b, lang), `${lang}: „${a}“ and „${b}“ do not rhyme`);
 // Füllwörter tragen keinen Reim, Zahlen und fremde Schriften auch nicht
 for (const w of ["yeah", "oh", "uh", "skrrt", "ayy", "baby", "42", "愛"]) assert.equal(P.rhymeKey(w, "en"), "", w);
 
@@ -35,41 +35,41 @@ const verse = ["I been running through the night", "Every corner full of light, 
 const chorus = ["We go up, we go up", "Never gonna stop"];
 const lines = [...verse.map((t) => ({ texts: sp(t), set: "is-p-verse" })), ...chorus.map((t) => ({ texts: sp(t), set: "is-p-chorus" }))];
 const g = P.rhymeGroups(lines, "en");
-assert.deepEqual(g.slice(0, 6).map((x) => x && x.c), [0, 0, 1, 1, 2, 2], "drei Reimpaare, drei Farben: " + JSON.stringify(g));
-assert.equal(g[1].k, 4, "„light“, nicht „yeah“ trägt den Reim");
-assert.equal(g[5].k, 5, "„feel“, nicht „skrrt“");
-assert.equal(g[6], null, "der Refrain ist ein eigener Block (up/stop reimen sich nicht)");
+assert.deepEqual(g.slice(0, 6).map((x) => x && x.c), [0, 0, 1, 1, 2, 2], "three rhyme pairs, three colours: " + JSON.stringify(g));
+assert.equal(g[1].k, 4, "„light“, not „yeah“, carries the rhyme");
+assert.equal(g[5].k, 5, "„feel“, not „skrrt“");
+assert.equal(g[6], null, "the chorus is its own block (up/stop do not rhyme)");
 // dasselbe Wort am Ende ist kein Reim; weit auseinander (mehr als vier Zeilen) auch nicht
 const same = P.rhymeGroups(["Hold me tonight", "Love me tonight"].map((t) => ({ texts: sp(t), set: "v" })), "en");
 assert.deepEqual(same, [null, null]);
 const far = P.rhymeGroups(["one night", "a", "b", "c", "d", "e", "the light"].map((t) => ({ texts: sp(t), set: "v" })), "en");
-assert.ok(!far[0] && !far[6], "sechs Zeilen auseinander: kein sichtbarer Reim");
+assert.ok(!far[0] && !far[6], "six lines apart: no visible rhyme");
 // Deutsch und Spanisch im selben Block
 const de = P.rhymeGroups(["Du bist mein Herz", "Und mein Schmerz", "Die ganze Nacht", "Hab ich gelacht"].map((t) => ({ texts: sp(t), set: "v" })), "de");
 // (Herz/Schmerz eine Farbe, Nacht/gelacht – Schlüssel „acht“ – die zweite; streng verglichen: das lockere deepEqual
 // ließ unter Node 24 eine falsche Erwartung durch, CI unter einer anderen Node-Version nicht)
-assert.deepStrictEqual(de.map((x) => x && x.c), [0, 0, 1, 1], "Herz/Schmerz und Nacht/gelacht: " + JSON.stringify(de));
+assert.deepStrictEqual(de.map((x) => x && x.c), [0, 0, 1, 1], "Herz/Schmerz and Nacht/gelacht: " + JSON.stringify(de));
 
 // ---- Echo
 assert.deepEqual(P.echoSteps(sp("baby baby baby come back")), [0, 1, 2, 0, 0]);
 assert.deepEqual(P.echoSteps(sp("no no no no no")), [0, 1, 2, 3, 3]);
 assert.deepEqual(P.echoSteps(sp("la la la la")), [0, 1, 2, 3]);
-assert.deepEqual(P.echoSteps(sp("Boom boom boom here we come")), [0, 0, 0, 0, 0, 0], "Inhaltswörter steigern sich weiter (lyricstyle wordRepeats)");
-assert.deepEqual(P.echoSteps(sp("baby I love you baby")), [0, 0, 0, 0, 0], "nur direkt hintereinander");
+assert.deepEqual(P.echoSteps(sp("Boom boom boom here we come")), [0, 0, 0, 0, 0, 0], "content words keep building (lyricstyle wordRepeats)");
+assert.deepEqual(P.echoSteps(sp("baby I love you baby")), [0, 0, 0, 0, 0], "only directly in a row");
 
 // ---- Zurufe am Ende
 assert.deepEqual([...P.trailingAdlibs(sp("Ride all night long, skrrt"))], [4]);
 assert.deepEqual([...P.trailingAdlibs(sp("We came to win it all yeah uh"))].sort(), [6, 7]);
-assert.equal(P.trailingAdlibs(sp("oh yeah")).size, 0, "ganze Zeile aus Zurufen: das ist die Zeile");
-assert.equal(P.trailingAdlibs(sp("I said yeah")).size, 0, "zu kurz davor");
-assert.equal(P.trailingAdlibs(sp("Take me higher (yeah)"), [false, false, false, true]).size, 0, "Klammern sind schon Hintergrundgesang");
+assert.equal(P.trailingAdlibs(sp("oh yeah")).size, 0, "whole line of ad-libs: that is the line");
+assert.equal(P.trailingAdlibs(sp("I said yeah")).size, 0, "too short before it");
+assert.equal(P.trailingAdlibs(sp("Take me higher (yeah)"), [false, false, false, true]).size, 0, "parentheses are already backing vocals");
 
 // ---- Atem
 const ws = [{ a: 0, b: 300 }, { a: 350, b: 700 }, { a: 750, b: 2400 }, { a: 2600, b: 2900 }];
 const br = P.breaths(ws, 4000);
-assert.ok(br[2] >= 1600 && br[0] === 0 && br[1] === 0, "das lange Wort atmet bis zum nächsten Einsatz " + br);
-assert.equal(P.breaths([{ a: 0, b: 200 }, { a: 1500, b: 1700 }], 3000)[0], 0, "verstummt früh: eine Pause, kein Ton");
-assert.equal(P.breaths([{ a: 0, b: 1500, est: true }, { a: 1600, b: 1700 }], 3000)[0], 0, "geschätzte Zeiten wissen nichts");
+assert.ok(br[2] >= 1600 && br[0] === 0 && br[1] === 0, "the long word breathes until the next entry " + br);
+assert.equal(P.breaths([{ a: 0, b: 200 }, { a: 1500, b: 1700 }], 3000)[0], 0, "falls silent early: a pause, not a note");
+assert.equal(P.breaths([{ a: 0, b: 1500, est: true }, { a: 1600, b: 1700 }], 3000)[0], 0, "estimated times know nothing");
 
 // ---- Hook
 assert.equal(P.hookText([{ text: "Verse line" }, { text: "Light me up (hey), light me up" }, { text: "Light me up (hey), light me up" }], ["is-p-verse", "is-p-chorus", "is-p-chorus"], [false, true, true]), "Light me up, light me up");
@@ -91,18 +91,18 @@ assert.equal(P.hookText([{ text: "Only once" }], ["is-p-chorus"], [false]), "");
   const parts = [{ t0: 0, t1: 8, kind: "verse" }, { t0: 8, t1: 16, kind: "chorus" }, { t0: 16, t1: 30, kind: "verse" }];
   const plan = planPlayful(L, W, null, { level: "playful", seed: "t", parts });
   const cls = (i, k) => plan[i].words[k].cls;
-  assert.ok(cls(0, 3).some((c) => c.startsWith("is-k-rh")) && cls(1, 3).some((c) => c.startsWith("is-k-rh")), "night/light in derselben Reimfarbe " + cls(0, 3) + " | " + cls(1, 3));
-  assert.ok(cls(1, 4).includes("is-p-al"), "„skrrt“ ist eine zweite Stimme");
-  assert.ok(cls(2, 1).includes("is-p-ech") && cls(2, 2).includes("is-p-ech") && !cls(2, 0).includes("is-p-ech"), "baby baby baby klingt aus");
+  assert.ok(cls(0, 3).some((c) => c.startsWith("is-k-rh")) && cls(1, 3).some((c) => c.startsWith("is-k-rh")), "night/light in the same rhyme colour " + cls(0, 3) + " | " + cls(1, 3));
+  assert.ok(cls(1, 4).includes("is-p-al"), "„skrrt“ is a second voice");
+  assert.ok(cls(2, 1).includes("is-p-ech") && cls(2, 2).includes("is-p-ech") && !cls(2, 0).includes("is-p-ech"), "baby baby baby fades out");
   const z = [0, 1, 2].map((k) => Number(plan[2].words[k].vars["--pz"] || 1));
-  assert.ok(z[1] < z[0] && z[2] < z[1] && z[2] >= 0.84, "Echo wird kleiner: " + z);
-  assert.ok(cls(3, 2).includes("is-p-br") && cls(3, 2).includes("is-p-brg") && parseInt(plan[3].words[2].vars["--pbr"]) >= 1200, "„note“ atmet " + JSON.stringify(plan[3].words[2]));
-  assert.equal(plan.hook, "Running through the night", "die wiederholte Zeile (in der Strophe: die Hook), ohne Zuruf am Ende");
+  assert.ok(z[1] < z[0] && z[2] < z[1] && z[2] >= 0.84, "echo gets smaller: " + z);
+  assert.ok(cls(3, 2).includes("is-p-br") && cls(3, 2).includes("is-p-brg") && parseInt(plan[3].words[2].vars["--pbr"]) >= 1200, "„note“ breathes " + JSON.stringify(plan[3].words[2]));
+  assert.equal(plan.hook, "Running through the night", "the repeated line (in the verse: the hook), without the trailing ad-lib");
   const sub = planPlayful(L, W, null, { level: "subtle", seed: "t", parts });
-  assert.ok(!sub[0].words[3].cls.some((c) => c.startsWith("is-k-rh")), "Dezent: keine Reimfarben");
-  assert.ok(sub[3].words[2].cls.includes("is-p-br") && !sub[3].words[2].cls.includes("is-p-brg"), "Dezent: atmen ja, Schein nein");
+  assert.ok(!sub[0].words[3].cls.some((c) => c.startsWith("is-k-rh")), "Subtle: no rhyme colours");
+  assert.ok(sub[3].words[2].cls.includes("is-p-br") && !sub[3].words[2].cls.includes("is-p-brg"), "Subtle: breathing yes, glow no");
   const still = planPlayful(L, W, null, { level: "playful", seed: "t", parts, still: true });
-  assert.ok(!still[3].words[2].cls.includes("is-p-br"), "ohne Bewegung kein Atem");
+  assert.ok(!still[3].words[2].cls.includes("is-p-br"), "no breathing without motion");
   // Hook: wiederholte Zeile im Refrain
   const L2 = ["Walking down the road", "Thinking of you", "Light me up (hey), light me up", "Light me up (hey), light me up"].map((text, i) => ({ t: i * 4000, text }));
   const p2 = planPlayful(L2, [[], [], [], []], null, { level: "playful", seed: "t", parts: [{ t0: 0, t1: 8, kind: "verse" }, { t0: 8, t1: 20, kind: "chorus" }] });
@@ -115,12 +115,12 @@ assert.equal(P.hookText([{ text: "Only once" }], ["is-p-chorus"], [false]), "");
   for (const pal of pals) {
     const cols = meaningColors(pal);
     const g = lyricGrounds(pal);
-    for (const k of ["rh0", "rh1", "rh2"]) for (const bg of g) assert.ok(contrast(cols[k], bg) >= 4.5, k + " lesbar");
+    for (const k of ["rh0", "rh1", "rh2"]) for (const bg of g) assert.ok(contrast(cols[k], bg) >= 4.5, k + " readable");
     const hue = (c) => load("lyriccolor.js").rgb2hsl(c)[0];
     const h = ["rh0", "rh1", "rh2"].map((k) => hue(cols[k]));
     const dist = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
     // (graue Cover: Farbton ohne Bedeutung – dort reicht die Lesbarkeit)
-    if (pal !== pals[1]) assert.ok(dist(h[0], h[1]) >= 30 && dist(h[0], h[2]) >= 30 && dist(h[1], h[2]) >= 30, "drei unterscheidbare Reimfarben " + h.map(Math.round));
+    if (pal !== pals[1]) assert.ok(dist(h[0], h[1]) >= 30 && dist(h[0], h[2]) >= 30 && dist(h[1], h[2]) >= 30, "three distinguishable rhyme colours " + h.map(Math.round));
   }
 }
-console.log("lyricplay: Reime (en/de/es/fr), Gruppen, Echo, Zurufe, Atem, Hook, Plan, Farben ok");
+console.log("lyricplay: rhymes (en/de/es/fr), groups, echo, ad-libs, breathing, hook, plan, colours ok");

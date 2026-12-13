@@ -98,9 +98,9 @@ function readFrame(b) {
   /* ---- 2) Koppeln */
   {
     const lights = createLights(() => ({}), () => {});
-    assert.deepStrictEqual(await clock.wait(lights.nanoleafPair("8.8.8.8")), { error: "ip" }, "nur Heimnetz");
+    assert.deepStrictEqual(await clock.wait(lights.nanoleafPair("8.8.8.8")), { error: "ip" }, "home network only");
     assert.deepStrictEqual(await clock.wait(lights.nanoleafPair("nanoleaf.example.com")), { error: "ip" });
-    assert.deepStrictEqual(await clock.wait(lights.nanoleafPair(ip)), { error: "button" }, "nicht im Kopplungsmodus → 403");
+    assert.deepStrictEqual(await clock.wait(lights.nanoleafPair(ip)), { error: "button" }, "not in pairing mode → 403");
     dev.pairing = true;
     assert.deepStrictEqual(await clock.wait(lights.nanoleafPair(ip)), { token: TOKEN });
     // niemand da
@@ -160,19 +160,19 @@ function readFrame(b) {
   // zuerst an + volle Helligkeit, dann extControl v2
   assert.deepStrictEqual(dev.puts[0].body, { on: { value: true }, brightness: { value: 100, duration: 0 } });
   assert.deepStrictEqual(dev.puts[1], { at: dev.puts[1].at, p: "/effects", body: { write: { command: "display", animType: "extControl", extControlVersion: "v2" } } });
-  assert.ok(dev.frames.length > 8, "keine Bilder");
+  assert.ok(dev.frames.length > 8, "no frames");
   for (const { b } of dev.frames) {
     const f = readFrame(b);
     // nur die drei Paneele mit Licht, nie heller als lightMax
     assert.deepStrictEqual(f.map((p) => p.id), [11, 22, 33]);
     for (const p of f) {
-      assert.ok(Math.max(...p.rgb) <= Math.round(255 * 0.6), `Nanoleaf zu hell: ${p.rgb}`);
+      assert.ok(Math.max(...p.rgb) <= Math.round(255 * 0.6), `Nanoleaf too bright: ${p.rgb}`);
       assert.strictEqual(p.w, 0);
       assert.strictEqual(p.t, 1);
     }
   }
   // höchstens 10 Bilder pro Sekunde
-  for (let i = 1; i < dev.frames.length; i++) assert.ok(dev.frames[i].at - dev.frames[i - 1].at >= 90, "Nanoleaf zu schnell");
+  for (let i = 1; i < dev.frames.length; i++) assert.ok(dev.frames[i].at - dev.frames[i - 1].at >= 90, "Nanoleaf too fast");
   // Verlauf: links und rechts verschiedene Farben
   assert.ok(dev.frames.some(({ b }) => { const f = readFrame(b); return f[0].rgb.join() !== f[2].rgb.join(); }));
 
@@ -182,18 +182,18 @@ function readFrame(b) {
   assert.ok(dev.frames.length > 3);
   for (const { b } of dev.frames) for (const p of readFrame(b)) {
     assert.strictEqual(p.t, 5);
-    assert.strictEqual(Math.min(...p.rgb), 0, "nf: Nanoleaf wird weiß");
+    assert.strictEqual(Math.min(...p.rgb), 0, "nf: Nanoleaf turns white");
   }
 
   /* ---- 6) Gerät weg und wieder da: neu verbinden, der gemerkte Zustand bleibt der von vorher */
   dev.down = true;
   for (let i = 0; i < 3; i++) await beat(false);
-  assert.notStrictEqual(lights.nanoleafState(), "stream", "Ausfall nicht bemerkt");
+  assert.notStrictEqual(lights.nanoleafState(), "stream", "outage not noticed");
   assert.ok(logs.some((l) => /nanoleaf: offline/.test(l)));
   dev.down = false;
   const gets = dev.gets;
   for (let i = 0; i < 4; i++) await beat(false);
-  assert.strictEqual(lights.nanoleafState(), "stream", "nicht neu verbunden");
+  assert.strictEqual(lights.nanoleafState(), "stream", "not reconnected");
   assert.ok(dev.gets > gets);
 
   /* ---- 7) Party vorbei: Effekt, Helligkeit und „aus“ zurück */
@@ -203,8 +203,8 @@ function readFrame(b) {
   assert.strictEqual(dev.state.on.value, false);
   const n = dev.frames.length;
   await sleep(250);
-  assert.strictEqual(dev.frames.length, n, "nach der Party kommen noch Bilder");
-  assert.ok(!logs.join("\n").includes(TOKEN), "Schlüssel im Protokoll");
+  assert.strictEqual(dev.frames.length, n, "frames still arrive after the party");
+  assert.ok(!logs.join("\n").includes(TOKEN), "key in the log");
 
   /* ---- 8) ohne extControl (alte Firmware): REST, höchstens 2 Befehle pro Sekunde; danach feste Farbe zurück */
   dev.extOk = false;
@@ -213,8 +213,8 @@ function readFrame(b) {
   for (let i = 0; i < 8; i++) await beat(false);
   assert.strictEqual(lights.nanoleafState(), "rest");
   const rest = dev.puts.filter((p) => p.p === "/state" && p.body.hue);
-  assert.ok(rest.length >= 3, "REST bekommt nichts");
-  for (let i = 1; i < rest.length; i++) assert.ok(rest[i].at - rest[i - 1].at >= 480, "REST zu schnell");
+  assert.ok(rest.length >= 3, "REST receives nothing");
+  for (let i = 1; i < rest.length; i++) assert.ok(rest[i].at - rest[i - 1].at >= 480, "REST too fast");
   for (const r of rest) assert.ok(r.body.brightness.value <= 60);
   await clock.wait(lights.stopAll());
   assert.deepStrictEqual([dev.state.hue.value, dev.state.sat.value, dev.state.brightness.value, dev.state.on.value], [200, 50, 70, true]);

@@ -43,13 +43,13 @@ const grid = (bpm, to, phase = 0) => {
   assert.equal(countMarks(10000, 10000 - GAP_MS + 1, d), null);
   // geschätztes Raster ohne bekannte Phase: keiner; mit bekannter Phase: ja
   assert.equal(countMarks(10000, 2000, { beats: grid(120, 30000), synthetic: true, phaseKnown: false, bpm: 120 }), null);
-  assert.equal(countMarks(10000, 2000, { beats: grid(120, 30000), synthetic: true, phaseKnown: false }, { bpm: 120 }), null, "auch nicht aus dem Tempo");
+  assert.equal(countMarks(10000, 2000, { beats: grid(120, 30000), synthetic: true, phaseKnown: false }, { bpm: 120 }), null, "not from the tempo either");
   assert.ok(countMarks(10000, 2000, { beats: grid(120, 30000), synthetic: true, phaseKnown: true }));
   // ohne Schlagliste: aus dem Tempo, vom Einsatz zurückgezählt
   const tm = countMarks(10000, 2000, null, { bpm: 100 });
   assert.equal(tm.src, "tempo");
   assert.deepEqual(tm.at, [7600, 8200, 8800, 9400]);
-  assert.equal(countMarks(10000, 2000, null), null, "weder Schläge noch Tempo");
+  assert.equal(countMarks(10000, 2000, null), null, "neither beats nor tempo");
   assert.equal(countMarks(10000, 2000, { beats: [] }, { bpm: 0 }), null);
   // Raster mit Loch vor dem Einsatz (Tempowechsel, Stille): lieber nichts als falsche Marken
   const holes = grid(120, 30000).filter((b) => b.t < 8.2 || b.t > 9.3);
@@ -67,17 +67,17 @@ const grid = (bpm, to, phase = 0) => {
   for (let k = 1; k < plan.length; k++) assert.ok(plan[k].onset > plan[k - 1].onset);
   const long = plan.filter((e) => e.long);
   // Intro (16 s) und das lange Zwischenspiel vor dem letzten Refrain
-  assert.equal(long.length, 2, "zwei lange Pausen: " + long.map((e) => e.i));
+  assert.equal(long.length, 2, "two long gaps: " + long.map((e) => e.i));
   assert.equal(long[0].i, 0);
   assert.equal(s.kinds[long[1].i], "chorus");
   assert.equal(s.kinds[long[1].i - 1], "verse");
   for (const e of long) {
-    assert.ok(e.marks, "Einzähler in der langen Pause");
+    assert.ok(e.marks, "count-in in the long gap");
     assert.equal(e.marks.at.length, 4);
     // jede Marke liegt auf einem Schlag des Rasters, die letzte genau einen Schlag vor dem ersten Wort
-    for (const t of e.marks.at) assert.ok(s.beats.some((b) => Math.abs(b.t * 1000 - t) < 1), "Marke neben dem Raster: " + t);
-    assert.ok(Math.abs(e.onset - e.marks.at[3] - 500) <= 1, "letzte Marke einen Schlag vor dem Einsatz");
-    assert.ok(e.from < e.marks.at[0] && e.from < e.onset - GAP_MS + 1000, "die Zeile ist die ganze Pause über die nächste");
+    for (const t of e.marks.at) assert.ok(s.beats.some((b) => Math.abs(b.t * 1000 - t) < 1), "mark off the grid: " + t);
+    assert.ok(Math.abs(e.onset - e.marks.at[3] - 500) <= 1, "last mark one beat before the entry");
+    assert.ok(e.from < e.marks.at[0] && e.from < e.onset - GAP_MS + 1000, "the line stays next for the whole gap");
   }
   // die übrigen Zeilen hellen READ_MS vorher auf (nie vor dem Ende der Zeile davor), ohne Marken
   const read = plan.filter((e) => !e.long);
@@ -113,8 +113,8 @@ const grid = (bpm, to, phase = 0) => {
   assert.deepEqual(heldAt(ws), [2]);
   const est = ws.map((w) => ({ ...w, est: true }));
   est.est = true;
-  assert.deepEqual(heldAt(est), [], "geschätzte Wortzeiten wissen nichts von gehaltenen Tönen");
-  assert.deepEqual(heldAt([{ text: "a", a: 0, b: 300 }, { text: "b", a: 350, b: 600 }, { text: "c", a: 650, b: 650 + HELD_MS - 200 }]), [], "zu kurz für den Strich");
+  assert.deepEqual(heldAt(est), [], "estimated word times know nothing about held notes");
+  assert.deepEqual(heldAt([{ text: "a", a: 0, b: 300 }, { text: "b", a: 350, b: 600 }, { text: "c", a: 650, b: 650 + HELD_MS - 200 }]), [], "too short for the bar");
   assert.deepEqual(heldAt([]), []);
   assert.deepEqual(heldAt(null), []);
 }
@@ -152,7 +152,7 @@ const grid = (bpm, to, phase = 0) => {
   // dieselbe Stelle noch einmal (nächstes Bild): kein einziger Klassenwechsel, kein neues Element
   const w0 = writes, m0 = made;
   for (let k = 0; k < 50; k++) sing.tick(e0.from + 10 + k, lines, true, root);
-  assert.equal(writes, w0, "Klassen ohne Schwelle geschrieben");
+  assert.equal(writes, w0, "classes written without a threshold");
   assert.equal(made, m0);
   // zwei Schläge vor der ersten Marke: sichtbar, noch leer
   sing.tick(M[0] - 2 * e0.marks.per + 5, lines, true, root);
@@ -160,9 +160,9 @@ const grid = (bpm, to, phase = 0) => {
   // je Schlag füllt sich eine Marke – genau ab dem Schlag
   for (let k = 0; k < 4; k++) {
     sing.tick(M[k] - 1, lines, true, root);
-    assert.equal(box.kids.filter((d) => d.set.has("is-on")).length, k, "vor Schlag " + k);
+    assert.equal(box.kids.filter((d) => d.set.has("is-on")).length, k, "before beat " + k);
     sing.tick(M[k], lines, true, root);
-    assert.equal(box.kids.filter((d) => d.set.has("is-on")).length, k + 1, "auf Schlag " + k);
+    assert.equal(box.kids.filter((d) => d.set.has("is-on")).length, k + 1, "on beat " + k);
     assert.ok(box.kids[k].set.has("is-on"));
   }
   // kurz nach dem Einsatz: Marken blenden aus, dann räumt der Läufer auf und nimmt die nächste Zeile
@@ -185,4 +185,4 @@ const grid = (bpm, to, phase = 0) => {
   assert.ok(!lines.some((l) => l.set.has("is-sa-next")));
 }
 
-console.log("singalong: Pausen, Marken auf den Schlägen, ohne Phase keiner, Läufer, ok");
+console.log("singalong: gaps, marks on the beats, none without phase, runner, ok");

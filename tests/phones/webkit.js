@@ -63,7 +63,7 @@ async function launchWebkit(playwright) {
       close: () => context.close(),
     };
   }
-  return { name: "WebKit " + browser.version() + (linuxlike ? " (wie Linux: stummes Web Audio, ohne Vibration)" : ""), open, close: () => browser.close() };
+  return { name: "WebKit " + browser.version() + (linuxlike ? " (Linux-like: muted Web Audio, no vibration)" : ""), open, close: () => browser.close() };
 }
 
 module.exports = { loadPlaywright, launchWebkit };
