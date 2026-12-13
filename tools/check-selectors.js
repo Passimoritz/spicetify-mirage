@@ -1,9 +1,9 @@
-// Prüft, ob die Selektoren des Themes im Spotify-Client noch etwas treffen. Liest nur Dateien.
-//   npm run check:selectors                       installiertes Spotify (von Spicetify entpackt)
-//   node tools/check-selectors.js --xpui <Ordner> --cssmap <css-map.json>
-// Mit --cssmap wird ein frisch entpackter Client geprüft: Spicetifys Namensliste sagt, welche lesbaren Namen
-// (main-trackList-…) es für die Zufallsnamen dieser Version gibt.
-// Ende mit Code 1, wenn eine Regel oder ein Eintrag aus SEL gar nichts mehr trifft und nicht in KNOWN steht.
+// Checks whether the theme's selectors still match anything in the Spotify client. Only reads files.
+//   npm run check:selectors                       installed Spotify (unpacked by Spicetify)
+//   node tools/check-selectors.js --xpui <folder> --cssmap <css-map.json>
+// With --cssmap a freshly unpacked client is checked: Spicetify's name list says which readable names
+// (main-trackList-…) exist for this version's random names.
+// Exits with code 1 when a rule or an entry in SEL no longer matches anything and is not listed in KNOWN.
 const fs = require("fs"), path = require("path");
 
 const arg = (name) => {
@@ -13,23 +13,23 @@ const arg = (name) => {
 const repo = path.join(__dirname, "..");
 const xpui = arg("xpui") || path.join(process.env.APPDATA || "", "Spotify", "Apps", "xpui");
 if (!fs.existsSync(xpui)) {
-  // ausdrücklich genannter Ordner fehlt: das ist ein Fehler (CI), kein „nichts zu prüfen“
+  // an explicitly given folder is missing: that is an error (CI), not "nothing to check"
   if (arg("xpui")) {
-    console.error("Ordner aus --xpui nicht gefunden: " + xpui);
+    console.error("Folder from --xpui not found: " + xpui);
     process.exit(2);
   }
-  console.log("Spotify nicht gefunden (" + xpui + "), nichts zu prüfen.");
+  console.log("Spotify not found (" + xpui + "), nothing to check.");
   process.exit(0);
 }
 
-// alles, was der Client an Text mitbringt – ohne das, was Mirage selbst hineinlegt
+// all the text the client ships – without what Mirage puts in itself
 let hay = "";
 (function walk(dir) {
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, f.name);
     if (f.isDirectory()) walk(p);
-    // Spicetify legt eigene Dateien dazu (xpui-modules.js enthält eine eigene, teils veraltete Namensliste): die zählen
-    // nicht als Spotify, sonst gilt ein Name als vorhanden, den Spotify längst nicht mehr hat
+    // Spicetify adds files of its own (xpui-modules.js has its own, partly outdated name list): they don't count
+    // as Spotify, otherwise a name would count as present that Spotify dropped long ago
     else if (/\.(css|js)$/.test(f.name) && !/^(theme\.js|user\.css|colors\.css|xpui-modules\.js)$|^spicetify-/.test(f.name) && !/extensions|[\\/]helper[\\/]/.test(p)) hay += fs.readFileSync(p, "utf8") + "\n";
   }
 })(xpui);
@@ -42,23 +42,32 @@ if (cssmap) {
     hay += " " + name;
     n++;
   }
-  console.log(`Namensliste: ${n} von ${Object.keys(map).length} Namen gibt es in dieser Version`);
-  // Spicetifys Liste gehört zu einer bestimmten Spotify-Version (bei passender Version treffen über 450 Namen).
-  // Trifft kaum etwas, wäre jede lesbare Klasse „verloren“ – dann nichts behaupten, sondern eigens melden (Code 3)
+  console.log(`Name list: ${n} of ${Object.keys(map).length} names exist in this version`);
+  // Spicetify's list belongs to one specific Spotify version (with the matching version over 450 names match).
+  // If hardly anything matches, every readable class would count as "lost" – then claim nothing, report it separately (code 3)
   if (n < 350) {
-    console.log("Die Namensliste passt nicht zu dieser Spotify-Version, darum keine Aussage über die Regeln.");
+    console.log("The name list does not fit this Spotify version, so nothing is said about the rules.");
     process.exit(3);
   }
 }
 
-// eigene Klassen von Mirage und Zustände gehören nicht zu Spotify
+// Mirage's own classes and states don't belong to Spotify
 const OWN = /^(m|is|has|mirage|tabs)-|^mirage/i;
-// Encores Bausteine (ButtonSecondary, Chip …) stehen seit Client 1.3 nur noch in xpui-modules.js. Die Datei zählt für
-// Klassennamen nicht (siehe oben), wohl aber für die Werte von data-encore-id: die schreibt Encore selbst hinein
-// („ButtonSecondary:"buttonSecondary"“), Spicetifys Namensliste berührt sie nicht.
+// Spicetify builds its popup (PopupModal) itself – with its own classes and two readable names that Spotify
+// does not have (any more). In a freshly unpacked client (CI) they are necessarily missing.
+const SPICETIFY = /^spicetify-|^main-trackCreditsModal-mainSection$|^main-embedWidgetGenerator-container$/;
+// Since client 1.3.13 Encore's components and libraries (notistack) live in the V8 snapshot instead of xpui.spa. Spicetify
+// stores them locally as xpui-modules.js (see below); without that file (CI) they cannot be checked, so instead of
+// reporting "missing" these known names count as present.
+const SNAPSHOT = new Set(["buttonSecondary", "notistack-SnackbarContainer"]);
+// Since client 1.3 Encore's components (ButtonSecondary, Chip …) are only in xpui-modules.js. The file doesn't count for
+// class names (see above), but it does for the values of data-encore-id: Encore writes those itself
+// (ButtonSecondary:"buttonSecondary"), Spicetify's name list doesn't touch them.
 const modulesFile = path.join(xpui, "xpui-modules.js");
 const encoreIds = new Set(fs.existsSync(modulesFile) ? [...fs.readFileSync(modulesFile, "utf8").matchAll(/\b[A-Z]\w*:"([a-z][A-Za-z]+)"/g)].map((m) => m[1]) : []);
-const dead = (token) => !OWN.test(token) && !/^\d/.test(token) && !hay.includes(token) && !encoreIds.has(token);
+const modulesHay = fs.existsSync(modulesFile) ? fs.readFileSync(modulesFile, "utf8") : "";
+const unverifiable = (token) => (modulesHay ? token.startsWith("notistack-") && modulesHay.includes(token) : SNAPSHOT.has(token));
+const dead = (token) => !OWN.test(token) && !SPICETIFY.test(token) && !/^\d/.test(token) && !hay.includes(token) && !encoreIds.has(token) && !unverifiable(token);
 function tokens(selector) {
   const cls = [...selector.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].map((m) => m[1]);
   const att = [...selector.matchAll(/\[(?:data-testid|data-encore-id)[*^$~|]?=["']?([^"'\]]+)/g)].map((m) => m[1]);
@@ -66,10 +75,10 @@ function tokens(selector) {
 }
 const parts = (selector) => selector.split(/,(?![^()]*\))/).map((s) => s.trim()).filter(Boolean);
 
-// Bekannt und hingenommen: trifft in aktuellen Versionen nichts, ist aber nur Zierde
+// Known and accepted: matches nothing in current versions, but is only decoration
 const KNOWN = [".main-shelf-header a:hover h2, .main-shelf-title:hover"];
 
-/* ---- Regeln im Stylesheet */
+/* ---- Rules in the stylesheet */
 const css = fs.readFileSync(path.join(repo, "Mirage", "user.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
 const gone = [];
 let partly = 0, rules = 0;
@@ -88,10 +97,10 @@ for (const m of css.matchAll(/([^{}]+)\{/g)) {
   const flat = sel.replace(/\s+/g, " ");
   if (KNOWN.includes(flat)) continue;
   const line = css.slice(0, m.index).split("\n").length + (m[1].match(/^\s*/)[0].split("\n").length - 1);
-  gone.push(`user.css:${line}  ${flat.slice(0, 160)}\n      fehlt: ${[...new Set(bad.flat())].join(", ")}`);
+  gone.push(`user.css:${line}  ${flat.slice(0, 160)}\n      missing: ${[...new Set(bad.flat())].join(", ")}`);
 }
 
-/* ---- Einträge in SEL (src/selectors.js) */
+/* ---- Entries in SEL (src/selectors.js) */
 const src = fs.readFileSync(path.join(repo, "src", "selectors.js"), "utf8");
 const body = src.slice(src.indexOf("const SEL = {") + 12, src.indexOf("};", src.indexOf("const SEL = {")) + 1);
 const SEL = new Function("return " + body)();
@@ -100,9 +109,9 @@ for (const [key, sel] of Object.entries(SEL)) {
   if (ps.every((p) => tokens(p).some(dead))) gone.push(`SEL.${key}  ${sel.slice(0, 160)}`);
 }
 
-console.log(`${rules} Regeln geprüft · ${partly} mit einzelnen veralteten Zweitnamen · ${gone.length} ohne Wirkung`);
+console.log(`${rules} rules checked · ${partly} with some outdated alternative names · ${gone.length} without effect`);
 if (gone.length) {
-  console.log("\nOhne Wirkung:\n" + gone.map((g) => "  " + g).join("\n"));
+  console.log("\nWithout effect:\n" + gone.map((g) => "  " + g).join("\n"));
   process.exit(1);
 }
-console.log("Alle Regeln treffen noch etwas.");
+console.log("All rules still match something.");

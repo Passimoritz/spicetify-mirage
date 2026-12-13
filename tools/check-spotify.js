@@ -1,12 +1,12 @@
-// Vergleicht den Spotify-Nachbau der Tests (tests/e2e/fake-spotify.js) mit der installierten Spotify- und Spicetify-Version.
-// Liest nur Dateien. Nach einem Spotify-Update ausführen: npm run check:spotify
-//   node tools/check-spotify.js --xpui <Ordner>   ein frisch entpackter Client ohne Spicetify (nächtliche Prüfung auf GitHub):
-//                                                 dann nur die Prüfungen am Client, die am Spicetify-Wrapper entfallen
-//   node tools/check-spotify.js --port 9222       Port der Live-Prüfung (Spotify mit --remote-debugging-port gestartet)
-// Dazu ein Bericht ohne Einfluss auf das Ergebnis: welche Schlüssel des Produktzustands
-// (Spicetify.Platform.ProductStateAPI.getValues()) zum Filter für explizite Inhalte gehören könnten – im Client
-// (alle Schlüssel mit „explicit“, die neben dem Produktzustand stehen) und, wenn Spotify mit offenem Debug-Port
-// läuft, live aus getValues() selbst.
+// Compares the tests' Spotify fake (tests/e2e/fake-spotify.js) with the installed Spotify and Spicetify versions.
+// Only reads files. Run it after a Spotify update: npm run check:spotify
+//   node tools/check-spotify.js --xpui <folder>   a freshly unpacked client without Spicetify (nightly check on GitHub):
+//                                                 then only the checks on the client; those on the Spicetify wrapper are skipped
+//   node tools/check-spotify.js --port 9222       port of the live check (Spotify started with --remote-debugging-port)
+// Plus a report that does not affect the result: which keys of the product state
+// (Spicetify.Platform.ProductStateAPI.getValues()) might belong to the explicit content filter – in the client
+// (all keys containing "explicit" that sit next to the product state) and, when Spotify runs with an open debug
+// port, live from getValues() itself.
 const fs = require("fs"), path = require("path"), http = require("http");
 
 const arg = (name) => {
@@ -17,12 +17,12 @@ const wrapperPath = path.join(process.env.LOCALAPPDATA || "", "spicetify", "jsHe
 const xpuiDir = arg("xpui") || path.join(process.env.APPDATA || "", "Spotify", "Apps", "xpui");
 const hasWrapper = !arg("xpui") && fs.existsSync(wrapperPath);
 if (arg("xpui") && !fs.existsSync(xpuiDir)) {
-  // ausdrücklich genannter Ordner fehlt: das ist ein Fehler (CI), kein „nichts zu prüfen“
-  console.error("Ordner aus --xpui nicht gefunden: " + xpuiDir);
+  // an explicitly given folder is missing: that is an error (CI), not "nothing to check"
+  console.error("Folder from --xpui not found: " + xpuiDir);
   process.exit(2);
 }
 if (!fs.existsSync(xpuiDir) || (!arg("xpui") && !hasWrapper)) {
-  console.log("Spotify oder Spicetify nicht gefunden, nichts zu prüfen.");
+  console.log("Spotify or Spicetify not found, nothing to check.");
   process.exit(0);
 }
 const wrapper = hasWrapper ? fs.readFileSync(wrapperPath, "utf8") : "";
@@ -33,61 +33,63 @@ const read = (f) => {
   return texts.get(f);
 };
 const inClient = (text) => files.some((f) => read(f).includes(text));
-// die genaue Version steht im Client selbst (seit 1.3 in xpui-modules.js)
+// the exact version is in the client itself (since 1.3 in xpui-modules.js)
 const version = files.filter((f) => f.endsWith(".js")).map((f) => /clientVersion:"(\d+\.\d+\.\d+\.\d+\.g[0-9a-f]+)"/.exec(read(f))).find(Boolean)?.[1];
-console.log(`Spotify ${version || "(Version unbekannt)"}${hasWrapper ? "" : " – ohne Spicetify, nur Prüfungen am Client"}\n`);
+console.log(`Spotify ${version || "(version unknown)"}${hasWrapper ? "" : " – without Spicetify, client checks only"}\n`);
 
-// so verhält sich der Nachbau (Stand: Spotify 1.3.10.2586, Spicetify 2.46.7); ändert sich hier etwas, muss er angepasst werden.
-// Ein „W:“ vorne heißt: prüft den Spicetify-Wrapper (entfällt mit --xpui)
+// this is how the fake behaves (as of Spotify 1.3.10.2586, Spicetify 2.46.7); if anything here changes, the fake must be updated.
+// A leading "W:" means: checks the Spicetify wrapper (skipped with --xpui)
 const CHECKS = [
-  ["W:setMute klickt auf .volume-bar__icon-button", () => wrapper.includes('setMute:e=>{e!==Spicetify.Player.getMute()&&document.querySelector(".volume-bar__icon-button")?.click()}')],
-  ["diesen Knopf gibt es im Client nicht (darum Lautstärke statt setMute)", () => !inClient("volume-bar__icon-button")],
-  ["W:getMute liest die Lautstärke", () => wrapper.includes("getMute:()=>Spicetify.Player.getVolume()===0")],
-  ["W:getVolume liest PlaybackAPI._volume", () => wrapper.includes("getVolume:()=>Spicetify.Platform.PlaybackAPI._volume")],
-  ["W:setVolume geht an PlaybackAPI.setVolume", () => wrapper.includes("setVolume:e=>{Spicetify.Platform.PlaybackAPI.setVolume(e)}")],
-  // seit 1.3.10: setVolume schickt nur an den Dienst (mit source und connectLoggingParams), der neue Wert kommt erst
-  // über subVolume zurück; _volume ist ein Getter/Setter um __volume, der Setter meldet sich beim MuteHelper
-  ["PlaybackAPI.setVolume schickt nur an den Dienst", () => inClient("async setVolume(e){this._playbackService.setVolume({source:") && inClient("volume:e,connectLoggingParams:void 0})}")],
-  ["PlaybackAPI._volume ist Getter/Setter um __volume", () => inClient("get _volume(){return this.__volume}set _volume(e){this._muteHelper.onVolumeChange(e),this.__volume=e}")],
-  ["der neue Wert kommt über subVolume", () => inClient("this._playbackService.subVolume({},") && inClient("this._isVolumeAdjustable&&(this._volume=t)")],
-  ["MuteHelper: Lautstärke 0 heißt stumm, merkt sich die letzte", () => inClient("onVolumeChange(e){0!==e&&(this._volumeBehindMute=e),this.setMuted(0===e)}")],
-  ["getVolume() der PlaybackAPI ist async und liefert -1 ohne regelbares Gerät", () => inClient("async getVolume(){return this.getVolumeInternal()}") && inClient("getVolumeInternal(){return this._isAvailable&&this._isVolumeAdjustable?this._volume:-1}")],
-  ["W:Queue ist origin._queue._state ?? _queue._queue", () => wrapper.includes("Spicetify.Player.origin?._queue?._state??Spicetify.Player.origin?._queue?._queue")],
-  ["die Warteschlange hat _queue und kein _state", () => inClient("_queue=null;_queueState;") && !inClient("_queue=null;_queueState;_state")],
-  ["W:next ruft skipToNext", () => wrapper.includes("next:()=>{Spicetify.Player.origin.skipToNext()}")],
-  ["W:seek behandelt Kommazahlen von 0 bis 1 als Anteil", () => wrapper.includes("!Number.isInteger(e)&&e>=0&&e<=1?Math.round(e*Spicetify.Player.origin._state.duration):e")],
-  ["W:play ruft resume, pause ruft pause", () => wrapper.includes("play:()=>{Spicetify.Player.origin.resume()}") && wrapper.includes("pause:()=>{Spicetify.Player.origin.pause()}")],
-  ["W:getProgress rechnet aus timestamp und positionAsOfTimestamp", () => wrapper.includes("(e.isPaused?0:Date.now()-e.timestamp)+e.positionAsOfTimestamp")],
+  ["W:setMute clicks .volume-bar__icon-button", () => wrapper.includes('setMute:e=>{e!==Spicetify.Player.getMute()&&document.querySelector(".volume-bar__icon-button")?.click()}')],
+  ["the client has no such button (hence volume instead of setMute)", () => !inClient("volume-bar__icon-button")],
+  ["W:getMute reads the volume", () => wrapper.includes("getMute:()=>Spicetify.Player.getVolume()===0")],
+  ["W:getVolume reads PlaybackAPI._volume", () => wrapper.includes("getVolume:()=>Spicetify.Platform.PlaybackAPI._volume")],
+  ["W:setVolume goes to PlaybackAPI.setVolume", () => wrapper.includes("setVolume:e=>{Spicetify.Platform.PlaybackAPI.setVolume(e)}")],
+  // since 1.3.10: setVolume only sends to the service (with source and connectLoggingParams), the new value only comes
+  // back via subVolume; _volume is a getter/setter around __volume, the setter notifies the MuteHelper
+  ["PlaybackAPI.setVolume only sends to the service", () => inClient("async setVolume(e){this._playbackService.setVolume({source:") && inClient("volume:e,connectLoggingParams:void 0})}")],
+  ["PlaybackAPI._volume is a getter/setter around __volume", () => inClient("get _volume(){return this.__volume}set _volume(e){this._muteHelper.onVolumeChange(e),this.__volume=e}")],
+  ["the new value comes via subVolume", () => inClient("this._playbackService.subVolume({},") && inClient("this._isVolumeAdjustable&&(this._volume=t)")],
+  ["MuteHelper: volume 0 means muted, remembers the last one", () => inClient("onVolumeChange(e){0!==e&&(this._volumeBehindMute=e),this.setMuted(0===e)}")],
+  ["PlaybackAPI's getVolume() is async and returns -1 without an adjustable device", () => inClient("async getVolume(){return this.getVolumeInternal()}") && inClient("getVolumeInternal(){return this._isAvailable&&this._isVolumeAdjustable?this._volume:-1}")],
+  ["W:Queue is origin._queue._state ?? _queue._queue", () => wrapper.includes("Spicetify.Player.origin?._queue?._state??Spicetify.Player.origin?._queue?._queue")],
+  ["the queue has _queue and no _state", () => inClient("_queue=null;_queueState;") && !inClient("_queue=null;_queueState;_state")],
+  ["W:next calls skipToNext", () => wrapper.includes("next:()=>{Spicetify.Player.origin.skipToNext()}")],
+  ["W:seek treats fractions from 0 to 1 as a share", () => wrapper.includes("!Number.isInteger(e)&&e>=0&&e<=1?Math.round(e*Spicetify.Player.origin._state.duration):e")],
+  ["W:play calls resume, pause calls pause", () => wrapper.includes("play:()=>{Spicetify.Player.origin.resume()}") && wrapper.includes("pause:()=>{Spicetify.Player.origin.pause()}")],
+  ["W:getProgress computes from timestamp and positionAsOfTimestamp", () => wrapper.includes("(e.isPaused?0:Date.now()-e.timestamp)+e.positionAsOfTimestamp")],
 ];
-// Stellen, die die Hintergrundfarbe als Schrift nutzen: bei Mirage durchsichtig, darum in user.css einzeln behandelt
-const HANDLED = [".Psc6sReKFsPXwnz1kvAR", ".MhQ4IslqUKbPFP5sNq10", ".POWlFlLUUtmA_JBtM3Wo", "._ZnH9lmh923t4tl8cMA3", ".lZy6JZ8BZVFg6777c7tA"];
+// places that use the background color for text: transparent in Mirage, so handled one by one in user.css
+const HANDLED = [".Psc6sReKFsPXwnz1kvAR", ".MhQ4IslqUKbPFP5sNq10", ".POWlFlLUUtmA_JBtM3Wo", "._ZnH9lmh923t4tl8cMA3", ".lZy6JZ8BZVFg6777c7tA", ".Ft36YPR1lXFmnL4mDPp3",
+  // 1.3.13 snapshot divider marker: --background-tinted-base is a faint white in Mirage, so it stays as subtle as intended
+  ".DDSqWx_w9NPxYFTktDIq .f66tsKGSDyllM8qPmSZ1"];
 const usesBg = new Set();
 for (const f of files.filter((x) => x.endsWith(".css"))) {
-  // user.css und colors.css legt Spicetify dazu, die gehören nicht zu Spotify
+  // Spicetify adds user.css and colors.css, they don't belong to Spotify
   if (/^(user|colors)\.css$/.test(f)) continue;
   for (const m of read(f).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    // alle Encore-Flächenfarben, die Mirage durchsichtig oder fast durchsichtig macht (user.css, .encore-dark-theme)
+    // all Encore surface colors that Mirage makes transparent or nearly transparent (user.css, .encore-dark-theme)
     if (/(^|;)color:var\(--background-(base|press|highlight|tinted-base|tinted-highlight)\)/.test(m[2])) m[1].split(",").forEach((x) => usesBg.add(x.trim()));
   }
 }
 const fresh = [...usesBg].filter((x) => !HANDLED.includes(x));
-CHECKS.push([`keine neue Schrift in Hintergrundfarbe${fresh.length ? ": " + fresh.join(", ") : ""}`, () => !fresh.length]);
+CHECKS.push([`no new text in a background color${fresh.length ? ": " + fresh.join(", ") : ""}`, () => !fresh.length]);
 let bad = 0;
 for (const [label, test] of CHECKS) {
   const name = label.replace(/^W:/, "");
   if (name !== label && !hasWrapper) {
-    console.log(`-      ${name} (braucht Spicetify)`);
+    console.log(`-      ${name} (needs Spicetify)`);
     continue;
   }
   const pass = !!test();
   if (!pass) bad++;
-  console.log(`${pass ? "ok    " : "ANDERS"} ${name}`);
+  console.log(`${pass ? "ok    " : "DIFFER"} ${name}`);
 }
-console.log(bad ? `\n${bad} Abweichung(en): tests/e2e/fake-spotify.js und die Spiele prüfen.` : "\nDer Nachbau passt zu dieser Version.");
+console.log(bad ? `\n${bad} difference(s): check tests/e2e/fake-spotify.js and the games.` : "\nThe fake matches this version.");
 
-/* ---- Filter für explizite Inhalte: Schlüssel im Produktzustand (nur Bericht, ändert das Ergebnis nicht) */
-// Im Client: Zeichenketten mit „explicit“, die wie ein Schlüssel aussehen (keine Übersetzungs-Schlüssel mit Punkt)
-// und neben dem Produktzustand stehen (productState, ProductState, getValues, „static identifier=“ der Einstellungen)
+/* ---- Explicit content filter: keys in the product state (report only, does not change the result) */
+// In the client: strings containing "explicit" that look like a key (no translation keys with a dot)
+// and sit next to the product state (productState, ProductState, getValues, the settings' "static identifier=")
 const PS_NEAR = /productState|ProductState|product_state|getValues|static identifier=/;
 function explicitInClient() {
   const keys = new Map();
@@ -103,7 +105,7 @@ function explicitInClient() {
   }
   return keys;
 }
-// Live: Spotify mit --remote-debugging-port, getValues() über das DevTools-Protokoll (nur lesen)
+// Live: Spotify with --remote-debugging-port, getValues() over the DevTools protocol (read only)
 function getJson(url, ms) {
   return new Promise((ok) => {
     const req = http.get(url, { timeout: ms }, (res) => {
@@ -134,33 +136,33 @@ async function explicitLive(port) {
     return { total: Object.keys(v).length, hits: Object.fromEntries(Object.entries(v).filter(([k]) => /explicit/i.test(k))) };
   })()`;
   return new Promise((ok) => {
-    const t = setTimeout(() => (ws.close(), ok({ error: "keine Antwort" })), 5000);
+    const t = setTimeout(() => (ws.close(), ok({ error: "no answer" })), 5000);
     ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: expr, awaitPromise: true, returnByValue: true } }));
-    ws.onerror = () => (clearTimeout(t), ok({ error: "Verbindung fehlgeschlagen" }));
+    ws.onerror = () => (clearTimeout(t), ok({ error: "connection failed" }));
     ws.onmessage = (ev) => {
       const msg = JSON.parse(String(ev.data));
       if (msg.id !== 1) return;
       clearTimeout(t);
       ws.close();
-      ok(msg.result?.exceptionDetails ? { error: msg.result.exceptionDetails.text } : msg.result?.result?.value || { error: "leer" });
+      ok(msg.result?.exceptionDetails ? { error: msg.result.exceptionDetails.text } : msg.result?.result?.value || { error: "empty" });
     };
   });
 }
 (async () => {
-  console.log("\nFilter für explizite Inhalte (ProductStateAPI.getValues()) – nur Bericht:");
+  console.log("\nExplicit content filter (ProductStateAPI.getValues()) – report only:");
   const found = [...explicitInClient()].sort((a, b) => b[1].near - a[1].near || a[0].localeCompare(b[0]));
   const near = found.filter(([, e]) => e.near);
-  console.log(near.length ? `  im Client neben dem Produktzustand: ${near.map(([k]) => k).join(", ")}` : "  im Client: KEIN Schlüssel mit „explicit“ neben dem Produktzustand");
+  console.log(near.length ? `  in the client next to the product state: ${near.map(([k]) => k).join(", ")}` : "  in the client: NO key containing 'explicit' next to the product state");
   const other = found.filter(([, e]) => !e.near).map(([k]) => k);
-  if (other.length) console.log(`  weitere Kandidaten mit „explicit“: ${other.join(", ")}`);
+  if (other.length) console.log(`  other candidates containing 'explicit': ${other.join(", ")}`);
   if (arg("xpui")) return;
   const port = Number(arg("port")) || 9222;
   const live = await explicitLive(port);
-  if (!live) console.log(`  live: nicht geprüft (Spotify mit --remote-debugging-port=${port} starten)`);
-  else if (live.error) console.log(`  live: nicht geprüft (${live.error})`);
-  else if (live.missing) console.log("  live: Spicetify.Platform.ProductStateAPI.getValues fehlt");
+  if (!live) console.log(`  live: not checked (start Spotify with --remote-debugging-port=${port})`);
+  else if (live.error) console.log(`  live: not checked (${live.error})`);
+  else if (live.missing) console.log("  live: Spicetify.Platform.ProductStateAPI.getValues is missing");
   else {
     const hits = Object.entries(live.hits);
-    console.log(hits.length ? `  live in getValues() (${live.total} Schlüssel): ${hits.map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(", ")}` : `  live: getValues() (${live.total} Schlüssel) hat KEINEN Schlüssel mit „explicit“`);
+    console.log(hits.length ? `  live in getValues() (${live.total} keys): ${hits.map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(", ")}` : `  live: getValues() (${live.total} keys) has NO key containing 'explicit'`);
   }
 })().finally(() => process.exit(bad ? 1 : 0));

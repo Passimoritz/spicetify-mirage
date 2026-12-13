@@ -1,10 +1,10 @@
-// Prüfstand für den Einstellungs-Dialog: das echte Theme (Mirage/theme.js) mit dem Spotify-Nachbau der E2E-Tests,
-// Spicetifys echtem Fenster-Aufbau (PopupModal aus spicetifyWrapper.js: generic-modal, isLarge) und – falls Spotify
-// installiert ist – Spotifys echten Stylesheets. Öffnet den Dialog, klappt alle Gruppen auf und speichert Bilder je
-// Sprache, Schema und Fenstergröße; dazu eine Messung (Überlauf, Bedienelemente außerhalb ihrer Zeile, Höhen).
+// Test bench for the settings dialog: the real theme (Mirage/theme.js) with the E2E tests' Spotify fake,
+// Spicetify's real popup structure (PopupModal from spicetifyWrapper.js: generic-modal, isLarge) and – if Spotify
+// is installed – Spotify's real stylesheets. Opens the dialog, expands all groups and saves pictures per
+// language, scheme and window size; plus a measurement (overflow, controls outside their row, heights).
 //   npx electron tools/ui-harness/settings.js -- --out tests/e2e/out/settings-ui/after
 //   … --langs de,en --schemes Mirage,Pearl --sizes 1280x800,820x620,2560x1440 --theme <theme.js> --css <user.css>
-// Nichts geht ins Netz außer Google Fonts (Outfit, wie user.css es lädt).
+// Nothing goes to the network except Google Fonts (Outfit, as user.css loads it).
 const { app, BrowserWindow, session, net } = require("electron");
 const fs = require("fs");
 const http = require("http");
@@ -20,20 +20,20 @@ const OUT = path.resolve(arg("out", path.join(REPO, "tests", "e2e", "out", "sett
 const LANGS = arg("langs", "de,en").split(",");
 const SCHEMES = arg("schemes", "Mirage,Pearl").split(",");
 const SIZES = arg("sizes", "1280x800,820x620,2560x1440").split(",").map((s) => s.split("x").map(Number));
-// nur Bilder des sichtbaren Fensters (ohne die langen Bilder aller Gruppen)
+// only pictures of the visible window (without the long pictures of all groups)
 const QUICK = process.argv.includes("--quick");
-// --groups party,viz: nur diese Gruppen je als ganzes Bild (<id>-<gruppe>.png), ohne Messung
+// --groups party,viz: only these groups, each as a full picture (<id>-<group>.png), without measuring
 const GROUPS = arg("groups", "").split(",").filter(Boolean);
 const THEME = path.resolve(arg("theme", path.join(REPO, "Mirage", "theme.js")));
 const CSS = path.resolve(arg("css", path.join(REPO, "Mirage", "user.css")));
 const XPUI = arg("xpui", path.join(process.env.APPDATA || "", "Spotify", "Apps", "xpui"));
 const SETTINGS = JSON.parse(arg("settings", "{}"));
-// frisch entpacktes xpui.spa (nächtlicher Lauf): Spicetifys Namensliste macht aus den Zufallsnamen die lesbaren
+// freshly unpacked xpui.spa (nightly run): Spicetify's name list turns the random names into readable ones
 const CSSMAP = arg("cssmap", "");
-// --check: Ende mit Code 1, wenn die Messung Mängel findet
+// --check: exit with code 1 when the measurement finds problems
 const CHECK = process.argv.includes("--check");
 
-// jedes Bild in einem frischen Fenster: das Schließen des letzten darf den Lauf nicht beenden
+// every picture in a fresh window: closing the last one must not end the run
 app.on("window-all-closed", () => {});
 app.commandLine.appendSwitch("mute-audio");
 app.commandLine.appendSwitch("force-device-scale-factor", "1");
@@ -44,7 +44,7 @@ for (const ev of ["uncaughtException", "unhandledRejection"]) {
   });
 }
 
-// Spicetifys PopupModal (spicetifyWrapper.js, 2.4x): derselbe Aufbau und dieselben Grundstile
+// Spicetify's PopupModal (spicetifyWrapper.js, 2.4x): the same structure and the same base styles
 const POPUP_CSS = `
 generic-modal :where(.GenericModal__overlay) { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; background: rgba(0, 0, 0, .7); }
 generic-modal :where(.spicetify-popup) { display: flex; max-height: calc(100vh - 64px); border-radius: 8px; overflow: hidden; }
@@ -70,23 +70,23 @@ Spicetify.PopupModal = {
   hide() { document.querySelector("generic-modal")?.remove(); },
 };`;
 
-// Messung im Dialog: liefert eine Liste von Mängeln (leer = sauber)
+// Measurement in the dialog: returns a list of problems (empty = clean)
 const AUDIT = `(() => {
   const box = document.querySelector(".mirage-settings"), out = [];
-  if (!box) return ["kein Dialog"];
+  if (!box) return ["no dialog"];
   const sc = box.closest(".spicetify-popup-content") || box;
-  for (const s of [sc, box.querySelector(".m-scroll")].filter(Boolean)) if (s.scrollWidth > s.clientWidth + 1) out.push("waagrechter Überlauf: " + s.className + " " + s.scrollWidth + " > " + s.clientWidth);
-  // Suchfeld bündig mit den Gruppen darunter
+  for (const s of [sc, box.querySelector(".m-scroll")].filter(Boolean)) if (s.scrollWidth > s.clientWidth + 1) out.push("horizontal overflow: " + s.className + " " + s.scrollWidth + " > " + s.clientWidth);
+  // search field flush with the groups below
   const pill = box.querySelector(".m-search")?.getBoundingClientRect(), g1 = box.querySelector("details.m-group")?.getBoundingClientRect();
-  if (pill && g1 && (Math.abs(pill.left - g1.left) > 2 || Math.abs(pill.right - g1.right) > 2)) out.push("Suchfeld nicht bündig: " + [pill.left, pill.right, g1.left, g1.right].map(Math.round).join("/"));
+  if (pill && g1 && (Math.abs(pill.left - g1.left) > 2 || Math.abs(pill.right - g1.right) > 2)) out.push("search field not flush: " + [pill.left, pill.right, g1.left, g1.right].map(Math.round).join("/"));
   const br = box.getBoundingClientRect();
   const vis = (e) => e.getClientRects().length && !e.closest(".m-hide, [hidden]") && getComputedStyle(e).visibility !== "hidden";
   const name = (e) => (e.dataset?.key || e.closest("[data-key]")?.dataset.key || e.closest(".m-row")?.querySelector("b")?.textContent || e.className || e.tagName).toString().slice(0, 40);
-  // die Suchleiste reicht absichtlich über die Innenabstände des Fensters (volle Breite): nur sie nicht prüfen
+  // the search bar deliberately reaches across the window's padding (full width): skip only that one
   for (const e of box.querySelectorAll("*")) {
     if (!vis(e) || e.closest(".m-search-bar")) continue;
     const r = e.getBoundingClientRect();
-    if (r.width && (r.right > br.right + 1 || r.left < br.left - 1)) out.push("ragt aus dem Dialog: " + name(e) + " " + Math.round(r.left - br.left) + ".." + Math.round(r.right - br.left) + " / " + Math.round(br.width));
+    if (r.width && (r.right > br.right + 1 || r.left < br.left - 1)) out.push("sticks out of the dialog: " + name(e) + " " + Math.round(r.left - br.left) + ".." + Math.round(r.right - br.left) + " / " + Math.round(br.width));
   }
   for (const row of box.querySelectorAll(".m-row")) {
     if (!vis(row)) continue;
@@ -94,17 +94,17 @@ const AUDIT = `(() => {
     for (const c of row.querySelectorAll("input, select, button, .m-seg")) {
       if (!vis(c)) continue;
       const r = c.getBoundingClientRect();
-      if (r.right > rr.right + 1 || r.left < rr.left - 1 || r.bottom > rr.bottom + 1 || r.top < rr.top - 1) out.push("Bedienelement außerhalb der Zeile: " + name(c));
+      if (r.right > rr.right + 1 || r.left < rr.left - 1 || r.bottom > rr.bottom + 1 || r.top < rr.top - 1) out.push("control outside its row: " + name(c));
     }
   }
   for (const s of box.querySelectorAll(".m-seg")) {
     if (!vis(s)) continue;
     const hs = [...s.children].filter(vis).map((b) => Math.round(b.getBoundingClientRect().height));
-    if (Math.max(...hs) - Math.min(...hs) > 1) out.push("Knöpfe verschieden hoch in " + name(s) + ": " + [...new Set(hs)].join("/"));
+    if (Math.max(...hs) - Math.min(...hs) > 1) out.push("buttons of different heights in " + name(s) + ": " + [...new Set(hs)].join("/"));
   }
   for (const t of box.querySelectorAll("b, small, summary, button, span")) {
     if (!vis(t) || getComputedStyle(t).overflow === "visible") continue;
-    if (t.scrollWidth > t.clientWidth + 1 && !/ellipsis/.test(getComputedStyle(t).textOverflow)) out.push("abgeschnitten: " + name(t));
+    if (t.scrollWidth > t.clientWidth + 1 && !/ellipsis/.test(getComputedStyle(t).textOverflow)) out.push("cut off: " + name(t));
   }
   return [...new Set(out)];
 })()`;
@@ -133,7 +133,7 @@ async function until(js, wc, ms = 6000) {
     if (await wc.executeJavaScript(js).catch(() => false)) return true;
     await wait(80);
   }
-  throw new Error("Zeitüberschreitung: " + js);
+  throw new Error("Timed out: " + js);
 }
 
 app.whenReady().then(async () => {
@@ -162,7 +162,7 @@ app.whenReady().then(async () => {
         const win = new BrowserWindow({ width: w, height: h, useContentSize: true, show: false, webPreferences: { offscreen: true, partition: "mirage-settings-harness", backgroundThrottling: false, contextIsolation: false } });
         win.webContents.setAudioMuted(true);
         const wc = win.webContents;
-        // ein frisches Fenster bricht den ersten Ladeversuch manchmal ab (ERR_FAILED): kurz danach noch einmal
+        // a fresh window sometimes aborts the first load (ERR_FAILED): try again shortly after
         for (let k = 0; ; k++) {
           try {
             await win.loadURL(`${base}/page?${id}-${k}`);
@@ -179,41 +179,41 @@ app.whenReady().then(async () => {
         await wait(900);
         const shot = async (name) => fs.writeFileSync(path.join(OUT, `${id}-${name}.png`), (await wc.capturePage()).toPNG());
         if (GROUPS.length) {
-          // nur diese Gruppen, jede für sich aufgeklappt und als ganzes Bild (das Fenster so hoch wie der Dialog)
+          // only these groups, each expanded on its own and as a full picture (the window as tall as the dialog)
           for (const g of GROUPS) {
             const full = await wc.executeJavaScript(`(() => { const box = document.querySelector(".mirage-settings"); box.querySelectorAll("details.m-group").forEach((d) => (d.open = d.dataset.group === ${JSON.stringify(g)}));
               const c = box.querySelector(".m-scroll"); c.scrollTop = 0; return innerHeight + c.scrollHeight - c.clientHeight; })()`);
             win.setContentSize(w, Math.min(full + 40, 15000));
             await wait(700);
             const r = await wc.executeJavaScript(`(() => { const d = document.querySelector('.mirage-settings details[data-group=${JSON.stringify(g)}]'); if (!d) return null; const r = d.getBoundingClientRect(); return { x: Math.floor(r.x) - 8, y: Math.floor(r.y) - 8, w: Math.ceil(r.width) + 16, h: Math.ceil(r.height) + 16 }; })()`);
-            if (!r) { console.log(id, "keine Gruppe", g); continue; }
+            if (!r) { console.log(id, "no group", g); continue; }
             fs.writeFileSync(path.join(OUT, `${id}-${g}.png`), (await wc.capturePage({ x: r.x, y: r.y, width: r.w, height: Math.min(r.h, 14000) })).toPNG());
           }
-          // Zahl der Schalter je Gruppe (Schalter, Knopfreihen, Regler) zum Vergleichen vor/nach einem Umbau
+          // number of controls per group (switches, button rows, sliders) to compare before/after a rework
           const n = await wc.executeJavaScript(`Object.fromEntries([...document.querySelectorAll(".mirage-settings details.m-group")].map((d) => [d.dataset.group,
             [d.querySelectorAll('input[role="switch"]').length, d.querySelectorAll(".m-seg").length, d.querySelectorAll('input[type="range"]').length].join("/")]))`);
           win.destroy();
-          console.log(id, "Gruppen:", GROUPS.join(), "– Schalter/Knopfreihen/Regler:", JSON.stringify(n));
+          console.log(id, "groups:", GROUPS.join(), "– switches/button rows/sliders:", JSON.stringify(n));
           continue;
         }
         await shot("top");
-        // Suche aktiv
+        // search active
         await wc.executeJavaScript(`(() => { const s = document.querySelector(".mirage-settings .m-search"); s.focus(); s.value = ${JSON.stringify(lang === "de" ? "blitz" : "flash")}; s.dispatchEvent(new Event("input")); return 1; })()`);
         await wait(400);
         await shot("search");
         await wc.executeJavaScript(`(() => { const s = document.querySelector(".mirage-settings .m-search"); s.value = ""; s.dispatchEvent(new Event("input")); s.blur(); return 1; })()`);
         await wait(200);
-        // alle Gruppen offen, mit eingeschaltetem verspieltem Stil (Unter-Einstellung sichtbar)
+        // all groups open, with the playful style switched on (sub-setting visible)
         await wc.executeJavaScript(`(() => { const c = document.querySelector('.mirage-settings input[data-key="lyrPlayful"]'); if (c && !c.checked) c.click(); document.querySelectorAll(".mirage-settings details.m-group").forEach((d) => (d.open = true)); return 1; })()`);
         await wait(400);
-        // mitten in der Party-Gruppe: bleibt die Suche oben stehen?
+        // in the middle of the party group: does the search stay at the top?
         await wc.executeJavaScript(`(() => { document.querySelector('.mirage-settings input[data-key="partyFx"]')?.closest(".m-row").scrollIntoView({ block: "center" }); return 1; })()`);
         await wait(300);
         await shot("scrolled");
         report[id] = await wc.executeJavaScript(AUDIT);
         if (!QUICK && w <= 1280) {
-          // lange Bilder: das Fenster so hoch wie der ganze Dialog, in Kacheln über die Dialog-Fläche
-          // der Dialog läuft in seinem eigenen Bildlauf-Bereich (.m-scroll): das Fenster um dessen versteckten Teil höher
+          // long pictures: the window as tall as the whole dialog, in tiles across the dialog area
+          // the dialog scrolls in its own area (.m-scroll): make the window taller by its hidden part
           const full = await wc.executeJavaScript(`(() => { const c = document.querySelector(".mirage-settings .m-scroll") || document.querySelector(".spicetify-popup-content"); c.scrollTop = 0; return innerHeight + c.scrollHeight - c.clientHeight; })()`);
           win.setContentSize(w, Math.min(full + 40, 15000));
           await wait(700);
@@ -225,7 +225,7 @@ app.whenReady().then(async () => {
           }
         }
         win.destroy();
-        console.log(id, report[id].length ? "\n  " + report[id].join("\n  ") : "sauber");
+        console.log(id, report[id].length ? "\n  " + report[id].join("\n  ") : "clean");
       }
     }
   }

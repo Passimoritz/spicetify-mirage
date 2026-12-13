@@ -72,7 +72,7 @@ fs.writeFileSync(map, JSON.stringify({ AbCdEfGhIjKlMnOpQrSt: "main-trackList-tra
 /* ---- 4) watch.js: ein ausdrücklich genannter, fehlender Eingang ist ein Fehler (Code 2), kein „nichts zu prüfen“ */
 {
   const src = fs.readFileSync(path.join(ROOT, "tools", "ui-harness", "watch.js"), "utf8");
-  assert.ok(/if \(arg\("xpui", ""\)\) \{[\s\S]{0,160}process\.exit\(2\)/.test(src) && /--cssmap nicht gefunden[\s\S]{0,60}process\.exit\(2\)/.test(src));
+  assert.ok(/if \(arg\("xpui", ""\)\) \{[\s\S]{0,160}process\.exit\(2\)/.test(src) && /--cssmap not found[\s\S]{0,60}process\.exit\(2\)/.test(src));
   assert.ok(/xp\.mapped < 250[\s\S]{0,260}process\.exit\(3\)/.test(src), "unpassende Namensliste: Code 3, keine Aussage");
   assert.ok(/fresh\.length\) \{[\s\S]{0,260}app\.exit\(1\)/.test(src), "neue Befunde: Code 1");
   const known = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "visual", "known.json"), "utf8"));

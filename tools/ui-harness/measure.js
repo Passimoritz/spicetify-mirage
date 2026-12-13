@@ -1,7 +1,7 @@
-// Messung IN der Seite für die Sichtprüfung (tools/ui-harness/watch.js). Die Funktion wird als Text ins Fenster
-// geschickt (measure.toString()) – sie darf darum nichts von außen benutzen. Sie liefert Befunde zu Aufbau, Platten,
-// abgeschnittenen Elementen, Suchvorschlägen und Selektoren, dazu die Liste der sichtbaren Texte mit Farbe und
-// Lage; den Kontrast rechnet watch.js an den Pixeln des Bildschirmfotos nach (echter Hintergrund).
+// Measurement INSIDE the page for the visual check (tools/ui-harness/watch.js). The function is sent to the window
+// as text (measure.toString()) – so it must not use anything from outside. It returns findings on layout, plates,
+// cut-off elements, search suggestions and selectors, plus the list of visible texts with their color and
+// position; watch.js works out the contrast on the screenshot's pixels (real background).
 /* eslint-disable no-undef */
 function measure(SEL, EXPECT_PLATE) {
   const vw = innerWidth, vh = innerHeight;
@@ -12,7 +12,7 @@ function measure(SEL, EXPECT_PLATE) {
     return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height };
   };
   const px = (r) => `${Math.round(r.w)}x${Math.round(r.h)}`;
-  // Deckkraft einer berechneten Farbe: rgb()/rgba() und neue Schreibweisen mit „/ a“
+  // opacity of a computed color: rgb()/rgba() and the newer notation with "/ a"
   const parse = (c) => {
     if (!c || c === "transparent") return [0, 0, 0, 0];
     const m = /^rgba?\(([^)]+)\)$/.exec(c);
@@ -25,7 +25,7 @@ function measure(SEL, EXPECT_PLATE) {
     return null;
   };
   const alpha = (c) => (parse(c) || [0, 0, 0, 1])[3];
-  // lesbarer Name eines Elements aus Namen, die ein Spotify-Update überstehen (keine Zufallsnamen)
+  // readable name of an element, built from names that survive a Spotify update (no random names)
   const STABLE = /^(main-|Root__|playlist-|search-|playback-|player-|progress-|x-|standalone-|LayoutResizer|encore-internal)/;
   const own = (e) => {
     const cls = [...e.classList].map((c) => c.replace(/^e-\d+-/, "e-")).filter((c) => STABLE.test(c) || /^e-/.test(c)).slice(0, 2);
@@ -41,7 +41,7 @@ function measure(SEL, EXPECT_PLATE) {
   };
   const shown = (e, cs) => cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0.02 && e.getClientRects().length > 0;
 
-  /* ---- Flächen: da, groß genug, im Fenster, nicht übereinander */
+  /* ---- Panels: present, large enough, inside the window, not overlapping */
   const PANELS = [
     ["global-nav", ".Root__globalNav"],
     ["left-sidebar", ".Root__nav-bar"],
@@ -71,7 +71,7 @@ function measure(SEL, EXPECT_PLATE) {
   }
   if (document.documentElement.scrollWidth > vw + 1) add("layout", "page scrolls sideways", `document is ${document.documentElement.scrollWidth} px wide in a ${vw} px window`);
 
-  /* ---- Glasplatten: jede erwartete Fläche hat eine gefüllte Platte, und nichts Deckendes liegt darüber */
+  /* ---- Glass plates: every expected panel has a filled plate, and nothing opaque lies on top */
   const cover = (r, p) => (Math.max(0, Math.min(r.r, p.r) - Math.max(r.l, p.l)) * Math.max(0, Math.min(r.b, p.b) - Math.max(r.t, p.t))) / (p.w * p.h);
   for (const [id, el, pr] of live) {
     let plate = null, slab = null;
@@ -85,7 +85,7 @@ function measure(SEL, EXPECT_PLATE) {
       if (cv >= 0.8 && d <= 3 && !plate && (a >= 0.04 || img)) {
         plate = { el: own(e), alpha: +a.toFixed(2), image: img, radius: parseFloat(cs.borderTopLeftRadius) || 0, blur: (cs.backdropFilter || "none") !== "none" };
       }
-      // deckende Farbfläche ohne Bild über mehr als der halben Fläche: dahinter ist die Bühne nicht mehr zu sehen
+      // opaque color surface without an image over more than half the panel: the stage behind it can no longer be seen
       if (!slab && a >= 0.98 && !img) slab = { el: sig(e), color: cs.backgroundColor, depth: d };
       if (d < 7) for (const c of e.children) walk(c, d + 1);
     })(el, 0);
@@ -99,14 +99,14 @@ function measure(SEL, EXPECT_PLATE) {
   }
 
   const ddEl = document.querySelector("[data-h-dropdown]");
-  /* ---- abgeschnitten: Knöpfe, Felder, Zellen und Überschriften, die teilweise unter einer Kante verschwinden */
+  /* ---- Cut off: buttons, fields, cells and headings that partly disappear under an edge */
   const CUT = 'button, input, h1, h2, img, [role="gridcell"], [role="columnheader"], [data-encore-id="chip"]';
   const cuts = new Map();
   for (const [id, panel, pr] of live) {
     let n = 0;
     for (const e of panel.querySelectorAll(CUT)) {
       if (++n > 700) break;
-      // die Suchvorschläge hängen absichtlich aus der Kopfleiste heraus
+      // the search suggestions deliberately hang out of the top bar
       if (ddEl && ddEl.contains(e)) continue;
       const cs = getComputedStyle(e);
       if (!shown(e, cs)) continue;
@@ -126,9 +126,9 @@ function measure(SEL, EXPECT_PLATE) {
       }
       if (fade) continue;
       const lost = Math.max(0, L - r.l) + Math.max(0, r.r - Rr);
-      // ganz verdeckt ist Absicht (ausgeblendet, weggeschoben); teilweise ist ein Fehler
+      // fully hidden is intentional (hidden, pushed away); partly hidden is a bug
       const partlyX = lost > 4 && lost < r.w - 2 && !ell;
-      // Leisten mit fester Höhe: nichts darf oben oder unten hinausragen
+      // bars with a fixed height: nothing may stick out at the top or bottom
       const fixed = id === "now-playing-bar" || id === "global-nav";
       const outY = fixed ? Math.max(0, pr.t - r.t) + Math.max(0, r.b - pr.b) : 0;
       if (!partlyX && outY <= 4) continue;
@@ -144,7 +144,7 @@ function measure(SEL, EXPECT_PLATE) {
   }
   for (const [key, c] of cuts) add("overflow", key, `${key}: ${c.how} by ${c.worst} px (${c.n} element${c.n > 1 ? "s" : ""})`);
 
-  /* ---- Suchvorschläge: die Platte reicht bis unter die Liste und deckt */
+  /* ---- Search suggestions: the plate reaches below the list and is opaque */
   const dd = document.querySelector("[data-h-dropdown]");
   if (dd) {
     const cs = getComputedStyle(dd), r = rc(dd), list = dd.firstElementChild;
@@ -158,7 +158,7 @@ function measure(SEL, EXPECT_PLATE) {
     }
   }
 
-  /* ---- Selektoren aus src/selectors.js */
+  /* ---- Selectors from src/selectors.js */
   for (const k of Object.keys(SEL)) {
     try {
       out.selectors[k] = document.querySelectorAll(SEL[k]).length;
@@ -167,7 +167,7 @@ function measure(SEL, EXPECT_PLATE) {
     }
   }
 
-  /* ---- sichtbare Texte (für den Kontrast am Bildschirmfoto) */
+  /* ---- Visible texts (for the contrast on the screenshot) */
   const regions = live.map(([id, el]) => [id, el]);
   if (dd) regions.push(["search-dropdown", dd]);
   const seen = new Set();
@@ -178,7 +178,7 @@ function measure(SEL, EXPECT_PLATE) {
       const e = t.parentElement;
       if (!t.nodeValue.trim() || !e || seen.has(e)) continue;
       seen.add(e);
-      // der Kasten der Suchvorschläge hängt in der Kopfleiste: seine Texte zählen nur einmal, zum Kasten
+      // the search suggestions box hangs in the top bar: its texts count only once, for the box
       if (dd && id !== "search-dropdown" && dd.contains(e)) continue;
       const cs = getComputedStyle(e);
       if (!shown(e, cs) || parseFloat(cs.fontSize) < 6) continue;
@@ -199,7 +199,7 @@ function measure(SEL, EXPECT_PLATE) {
         }
       }
       if (r - l < 4 || b - tp < 4 || op < 0.05) continue;
-      // von etwas anderem verdeckt (z. B. Suchvorschläge über der Seite): dann ist der Text nicht zu sehen
+      // covered by something else (e.g. search suggestions over the page): then the text cannot be seen
       const hit = document.elementFromPoint((l + r) / 2, (tp + b) / 2);
       if (!hit || !(hit === e || e.contains(hit) || hit.contains(e))) continue;
       const fill = cs.webkitTextFillColor && cs.webkitTextFillColor !== cs.color ? parse(cs.webkitTextFillColor) : null;
